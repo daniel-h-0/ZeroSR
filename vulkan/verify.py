@@ -1,0 +1,491 @@
+"""Compare the Vulkan core against NumPy and exercise resets and pair identity."""
+
+import argparse
+import itertools
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+
+def fnv(frame):
+    value = 2166136261
+    for c in frame.tobytes():
+        value = ((value ^ c) * 16777619) & 0xFFFFFFFF
+    return value
+
+
+def records(frames, resets):
+    sums = [fnv(x) for x in frames]
+    return b"".join(
+        struct.pack("<8I", 0x314D535A, 1280, 720, i, 4 if i in resets else 2, a, b, 0)
+        + bytes(40 * 23 * 8)
+        for i, (a, b) in enumerate(itertools.pairwise(sums), 1)
+    )
+
+
+def scroll_guard(call, tmp, seed, test_half=False):
+    # A full integer camera scroll supplies no new sampling phases. A
+    # half-texel shift and exact repeats exercise the two opposite branches.
+    tex = seed.astype("u2")
+    clean = (tex + np.roll(tex, 1, axis=0) + np.roll(tex, 1, axis=1) + np.roll(tex, (1, 1), axis=(0, 1))) // 4
+    half = (clean + np.roll(clean, 1, axis=1)) // 2
+    shifted = np.roll(clean, 2, axis=1)
+    np.stack([clean, half, clean, shifted, shifted]).astype("u1").tofile(tmp / "input.rgba")
+    spatial = call("spatial", "16")
+    neutral = call("resolve2", "16")
+    detail = call("resolve2+", "16")
+    if not np.array_equal(neutral[0], spatial[0]):
+        raise AssertionError("Resolve 2 initial frame contains history")
+    if not np.array_equal(neutral[3:], spatial[3:]) or not np.array_equal(detail[3:], spatial[3:]):
+        raise AssertionError("integer scroll should hold the unfiltered spatial output")
+    if np.array_equal(spatial[1], neutral[1]) or np.array_equal(neutral[1], detail[1]):
+        raise AssertionError("fractional motion lost history or Detail")
+    if np.array_equal(call("contour+", "16")[1], detail[1]):
+        raise AssertionError("Resolve 2 inactive at fractional motion")
+    for mode in ("pivot+", "pivot2+", "lines+"):
+        pivot = call(mode, "16")
+        if not np.array_equal(pivot[3:], spatial[3:]) or np.array_equal(pivot[1], spatial[1]):
+            raise AssertionError(mode + " changed integer scroll or lost fractional reconstruction")
+    if test_half:
+        line = call("lines+", "16", half=True)
+        if not np.array_equal(line[3:], spatial[3:]) or np.array_equal(line[1], spatial[1]):
+            raise AssertionError("half controller lost scroll protection or fractional reconstruction")
+    print(seed.shape[0], "integer and fractional scroll checks passed.")
+
+
+def yaw_frames(height, ambiguous=False, *, focal_ratio=.91, step=.0085, skyline=False):
+    """A reproducible perspective turn. The runtime receives only the rendered RGB."""
+    width = height * 16 // 9
+    y, x = np.ogrid[:height, :width]
+    x, y = x + .5 - width / 2, y + .5 - height / 2
+    focal = focal_ratio * height
+    result = np.empty((5, height, width, 4), np.uint8)
+    for i, rgb in enumerate(result):
+        a = (i - 2) * step
+        depth = focal * np.cos(a) - x * np.sin(a)
+        u = (x * np.cos(a) + focal * np.sin(a)) * focal / depth
+        v = y * focal / depth
+        if ambiguous:
+            signal = 124 + 36 * np.cos(.12 * u + .05 * v) + 31 * np.sin(.22 * v - .27 * u)
+            signal += 22 * np.sin(.73 * u + .23 * v) + 21 * np.cos(.31 * u - .66 * v)
+            signal += 14 * np.sin(3.5 * u + .4 * v)
+        else:
+            signal = 124 + 20 * np.cos(.017 * u + .024 * v) + 19 * np.cos(.032 * u - .013 * v)
+            signal += 17 * np.sin(.063 * u + .071 * v) + 15 * np.sin(.104 * u - .045 * v)
+            signal += 12 * np.cos(.12 * u + .31 * v) + 12 * np.sin(.26 * v - .27 * u)
+            signal += 10 * np.sin(.73 * u + .23 * v) + 10 * np.cos(.31 * u - .66 * v)
+            if skyline:
+                # Sharp details, featureless sky and diagonal cables challenge
+                # the initial polynomial on a fast turn. Keep one view of a
+                # fixed surface, with no frame-dependent pattern or jitter.
+                signal += 13*np.cos(1.11*u - .47*v) + 13*np.sin(.194*u - 1.05*v)
+                signal += 21*np.sign(np.sin(.43*u + .02*v) * np.cos(.025*v - .01*u))
+                signal = np.where(v < height*(-.21 + .08*np.cos(.019*u)), 183 - .05*v, signal)
+                signal = np.where(abs((v + .46*u) % 73 - 36) < 1.1, 34, signal)
+            signal += 8 * np.sin(3.5 * u + .4 * v)
+            if skyline:
+                signal = signal.clip(0, 255)
+        rgb[..., :3] = np.rint(signal)[..., None]
+        rgb[..., 3] = 255
+    return result
+
+
+def panel_guard(call, tmp, height):
+    # The panel stays on the screen as the camera turns, then holds.
+    # Alternating saturated bars give every interior 3x3 patch a strong
+    # edge and no neutral ink. The panel should use the current frame.
+    yaw = yaw_frames(height)
+    y, x = height // 3, yaw.shape[2] // 3
+    for i, color in enumerate(((13, 46, 60), (15, 212, 18))):
+        yaw[:, y:y+48, x+i:x+72:2, :3] = color
+    frames = np.concatenate((yaw, yaw[[-1] * 2], yaw[:1]))
+    frames[-1, ..., :3] = (221, 19, 241)
+    frames.tofile(tmp / "input.rgba")
+    result = call("lines+", "16")
+    if np.any(result[5:7] != result[4]):
+        raise AssertionError("Lines changed a held panel")
+    spatial = call("spatial", "16")
+    if np.any(result[-1] != spatial[-1]):
+        raise AssertionError("Lines leaked the panel across a cut")
+    # Predict the full-strength mix in the interior independently. Every
+    # row is identical so interpolation depends only on horizontal phase.
+    row = (y + 12) * 1080 // height
+    xs = np.arange((x + 14) * 1080 // height, (x + 60) * 1080 // height)
+    u = (xs + .5) * height / 1080 - .5
+    col = np.floor(u).astype(int)
+    weight = (u - col)[:, None]
+    box = (1 - weight) * frames[4, y+12, col, :3] + weight * frames[4, y+12, col+1, :3]
+    mix = .82 if height == 540 else .52
+    base = spatial[4, row, xs, :3]
+    error = np.abs(result[4, row, xs, :3] - ((1 - mix) * base + mix * box))
+    if error.max() > 2:
+        raise AssertionError(("unexpected screen panel", height, error.mean(), error.max()))
+    print(height, "Lines panel, hold and cut passed.")
+
+
+def rotation_guard(call, tmp, height, test_half=False):
+    panel_guard(call, tmp, height)
+    yaw_frames(height).tofile(tmp / "input.rgba")
+    baseline = call("resolve2+", "16")
+    changes = {}
+    for mode in ("pivot+", "pivot2+"):
+        pivot = call(mode, "16")
+        if not np.array_equal(pivot[0], baseline[0]):
+            raise AssertionError(mode + " changed the initial frame")
+        changes[mode] = np.count_nonzero(pivot[2:, ..., 1] != baseline[2:, ..., 1])
+        if changes[mode] < 1000:
+            raise AssertionError(mode + " inactive during camera turn")
+        if not np.array_equal(call(mode, "wall-16"), pivot):
+            raise AssertionError(mode + " changed across submission strategies")
+    # Stop mid-turn. A newly fitted camera can lose rotation confidence even
+    # when the history pixel is held. Its presentation must be held too.
+    yaw = yaw_frames(height)
+    stopped = np.concatenate((yaw, yaw[[-1] * 5]))
+    stopped.tofile(tmp / "input.rgba")
+    for suffix in ("", "+"):
+        prev = call("pivot2" + suffix, "16")
+        line = call("lines" + suffix, "16")
+        if not np.array_equal(prev[0], line[0]):
+            raise AssertionError("Lines changed the fresh spatial frame")
+        if np.count_nonzero(line[4] != prev[4]) < 1000:
+            raise AssertionError("Lines inactive before the stop")
+        if np.any(line[5:] != line[4]):
+            raise AssertionError("Lines presentation drifted after motion stopped")
+        if not np.array_equal(line, call("lines" + suffix, "wall-16")):
+            raise AssertionError("Lines changed across submission strategies")
+    if test_half:
+        for mode in ("pivot2+", "lines+"):
+            full = call(mode, "compact")
+            half = call(mode, "compact", half=True, height=height)
+            if not np.array_equal(half, call(mode, "wall-compact", half=True)):
+                raise AssertionError(mode + " half controller changed across submission strategies")
+            if not np.array_equal(full[0], half[0]) or np.any(half[5:] != half[4]):
+                raise AssertionError(mode + " half controller changed startup or drifted after the stop")
+            diff = np.abs(half[:5, ..., :3].astype("i2") - full[:5, ..., :3])
+            print(height, mode, "half controller mean", diff.mean(), "peak", diff.max())
+            if diff.mean() > 0.5:
+                raise AssertionError(mode + " excessive controller deviation on the test turn")
+    print(height, "Lines turn and hold passed.")
+    # Without any low frequencies the periodic field has many plausible matches.
+    # A disagreement between modes is informative, not a quality criterion.
+    yaw_frames(height, ambiguous=True).tofile(tmp / "input.rgba")
+    other = call("resolve2+", "16")
+    for mode, change in changes.items():
+        ambiguous = call(mode, "16")
+        if not np.array_equal(ambiguous[0], other[0]):
+            raise AssertionError(mode + " periodic input leaked history")
+        periodic = np.count_nonzero(ambiguous[2:, ..., 1] != other[2:, ..., 1])
+        print(height, mode, "turn passed, changed green samples", change, "periodic", periodic)
+
+
+def exercise(exe, shaders, src, tmp, precisions):
+    sys.path.insert(0, str(src / "direct15"))
+    from check import patterns, read, verify
+
+    model = src / "direct15" / "ZeroSR15.z15"
+    ws = read(model)
+    seq = 0
+
+    def call(mode, precision, error=None, existing=False, passes=1, network=None, trace=None,
+             height=None, half=False):
+        nonlocal seq
+        seq += 1
+        path = tmp / f"{seq}.rgba"
+        if existing:
+            path.write_bytes(b"keep")
+        options = [] if height is None else ["--input", str(height)]
+        if half:
+            options.append("--half-controller")
+        cmd = [exe, *options, shaders, network or model, tmp, mode, precision, path, str(passes)]
+        env = os.environ.copy()
+        env.pop("ZSR_TRACE", None)
+        if trace is not None:
+            env["ZSR_TRACE"] = str(trace)
+        r = subprocess.run(cmd, env=env, check=False, capture_output=True, text=True, timeout=180)
+        if error:
+            if r.returncode != 1 or error not in r.stderr:
+                raise AssertionError((cmd, r.returncode, r.stdout[-240:], r.stderr[-500:]))
+            if existing and path.read_bytes() != b"keep":
+                raise AssertionError("previous result overwritten")
+            return
+        if r.returncode or "completed 1 passes" not in r.stdout:
+            raise RuntimeError((cmd, r.returncode, r.stdout[-240:], r.stderr[-500:]))
+        data = np.fromfile(path, "u1").reshape(-1, 1080, 1920, 4)
+        path.unlink()
+        if len(data) != (tmp / "input.rgba").stat().st_size // rgb[0].nbytes or not np.all(
+            data[..., 3] == 255
+        ):
+            raise AssertionError("missing or non-opaque output")
+        return data
+
+    def compact_pair(mode):
+        if "compact" not in precisions:
+            return
+        # Contraction and denormal handling may vary across compilers.
+        # Report cross-kernel differences separately from submission errors.
+        fast = call(mode, "fast")
+        compact = call(mode, "compact")
+        if not np.array_equal(compact, call(mode, "wall-compact")):
+            raise AssertionError(mode + " compact changed across submission strategies")
+        peak, changes = 0, 0
+        for a, b in zip(fast, compact, strict=True):
+            diff = np.abs(a.astype("i2") - b)
+            changes += np.count_nonzero(diff)
+            peak = max(peak, int(diff.max()))
+        print(f"{model.name} {mode} fast vs compact: {changes} changed channels, peak {peak}")
+
+    rgb = patterns()
+    path = tmp / "input.rgba"
+    path.write_bytes(b"x")
+    call("spatial", "16", "whole RGBA8")
+    rgb.tofile(path)
+    call("spatial", "16", "new output path", existing=True)
+    call("spatial", "16", "1 pass", passes=2)
+    for mode in ("spatial", "resolve", "contour+"):
+        call(mode, "16", "--half-controller needs resolve2", half=True)
+    for precision in precisions:
+        print("checking", precision, flush=True)
+        verify(rgb, call("spatial", precision), ws)
+    compact_pair("spatial")
+    samples = np.stack([np.roll(rgb[7], i, axis=1) for i in (0, 1, 2, 2, 3, 4, 5)])
+    samples.tofile(path)
+    pairs = tmp / "motion.bin"
+    blob = records(samples, [3])
+    pairs.write_bytes(blob[:-1])
+    call("resolve-checked", "16", "one motion record")
+    pairs.write_bytes(bytes([blob[0] ^ 1]) + blob[1:])
+    call("resolve-checked", "16", "does not match")
+    pairs.write_bytes(blob)
+    samples[[1, 0, 2, 3, 4, 5, 6]].tofile(path)
+    call("resolve-checked", "16", "does not match")
+    samples.tofile(path)
+    base = call("spatial", "16")
+    ordinary = call("resolve", "16")
+    checked = call("resolve-checked", "16")
+    detail = call("resolve-checked+", "16")
+    contour = call("contour-checked", "16")
+    contour_detail = call("contour-checked+", "16")
+    second = call("resolve2-checked", "16")
+    second_detail = call("resolve2-checked+", "16")
+    pivot = call("pivot-checked", "16")
+    pivot_detail = call("pivot-checked+", "16")
+    pivot2 = call("pivot2-checked", "16")
+    pivot2_detail = call("pivot2-checked+", "16")
+    lines = call("lines-checked", "16")
+    lines_detail = call("lines-checked+", "16")
+    compact_pair("lines-checked+")
+    if not np.array_equal(lines[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        lines_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Lines used history on a reset")
+    compact_pair("pivot-checked+")
+    compact_pair("pivot2-checked+")
+    if not np.array_equal(pivot2[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        pivot2_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Pivot 2 applied before the first valid pair")
+    if not np.array_equal(pivot[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        pivot_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Pivot applied before the first valid pair")
+    if not np.array_equal(second[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        second_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Resolve 2 applied before the first valid pair")
+    if not np.array_equal(contour[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        contour_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Contour applied before the first valid pair")
+    if not np.array_equal(ordinary[0], base[0]) or not np.array_equal(checked[[0, 3]], base[[0, 3]]):
+        raise AssertionError("first or reset frame has history")
+    if np.array_equal(checked, base) or np.array_equal(detail, checked) or np.array_equal(ordinary, base):
+        raise AssertionError("unexpected no-op")
+    half_cases = {}
+    if "compact" in precisions:
+        for mode in ("resolve2-checked", "pivot-checked+", "pivot2-checked", "lines-checked+"):
+            out = call(mode, "16", half=True)
+            expected = detail if mode.endswith("+") else base
+            if not np.array_equal(out[[0, 3]], expected[[0, 3]]):
+                raise AssertionError(mode + " half controller used history on reset")
+            half_cases[mode] = out[3:].copy()
+    samples[3:].tofile(path)
+    pairs.write_bytes(records(samples[3:], []))
+    cases = [("resolve-checked", checked), ("resolve-checked+", detail),
+             ("contour-checked", contour), ("contour-checked+", contour_detail),
+             ("resolve2-checked", second), ("resolve2-checked+", second_detail),
+             ("pivot-checked", pivot), ("pivot-checked+", pivot_detail),
+             ("pivot2-checked", pivot2), ("pivot2-checked+", pivot2_detail),
+             ("lines-checked", lines), ("lines-checked+", lines_detail)]
+    for mode, want in cases:
+        got = call(mode, "16")
+        if not np.array_equal(got, want[3:]):
+            raise AssertionError(mode + " leaked history across a reset")
+    for mode, want in cases:
+        if not np.array_equal(call(mode, "wall-16"), want[3:]):
+            raise AssertionError(mode + " changed across submission strategies")
+    for mode, want in half_cases.items():
+        if not np.array_equal(call(mode, "wall-16", half=True), want):
+            raise AssertionError(mode + " half controller leaked history across a reset")
+    print("All spatial, motion stream and reset checks passed.")
+    bridge(call, src, tmp, samples[3:], checked[3:], test_half="compact" in precisions)
+
+    # Stop on a textured frame while the temporal screen-edge estimate is
+    # still changing. Display controls must stay with the held RGB.
+    still = np.concatenate([samples[:3], samples[[2] * 4]])
+    still.tofile(path)
+    pairs.write_bytes(records(still, []))
+    for suffix in ("", "+"):
+        old = call("resolve-checked" + suffix, "16")
+        result = call("contour-checked" + suffix, "16")
+        if np.array_equal(old, result):
+            raise AssertionError("unexpected Contour no-op")
+        if np.any(result[3:] != result[2]):
+            raise AssertionError("Contour drifted on exact repeats")
+        matched = call("resolve2-checked" + suffix, "16")
+        if np.any(matched[3:] != matched[2]):
+            raise AssertionError("Resolve 2 drifted on exact repeats")
+        for mode in ("pivot-checked", "pivot2-checked", "lines-checked"):
+            pivot = call(mode + suffix, "16")
+            if np.any(pivot[3:] != pivot[2]):
+                raise AssertionError(mode + " drifted on exact repeats")
+    print("Contour, Resolve 2, Pivot, Pivot 2 and Lines are repeat-stable.")
+    rotation_guard(call, tmp, 720, "compact" in precisions)
+    scroll_guard(call, tmp, rgb[4], "compact" in precisions)
+
+    # The external byte count is equal for both networks, but neither the
+    # record tag nor the layout is interchangeable. Test those paths too.
+    original = model
+    model = src / "direct15" / "ZeroSR20.z20"
+    ws = read(model, 4)
+    rgb = patterns(4)
+    rgb.tofile(path)
+    call("spatial", "16", "input height", height=600)
+    call("spatial", "16", "scale differ", network=original, height=540)
+    call("resolve-checked", "16", "requires a 720p source")
+    for precision in precisions:
+        print("checking 540p", precision, flush=True)
+        verify(rgb, call("spatial", precision), ws)
+    compact_pair("spatial")
+    samples = np.stack([np.roll(rgb[7], i, axis=1) for i in (0, 1, 2, 3)])
+    samples.tofile(path)
+    compact_pair("pivot+")
+    compact_pair("pivot2+")
+    compact_pair("lines+")
+    call("lines-checked+", "16", "requires a 720p source")
+    base = call("spatial", "16")
+    neutral = call("resolve", "16")
+    if not np.array_equal(neutral[0], base[0]) or np.array_equal(neutral, base):
+        raise AssertionError("unexpected 540p history")
+    for mode in ("resolve", "contour+", "resolve2", "resolve2+", "pivot", "pivot+", "pivot2", "pivot2+"):
+        if not np.array_equal(call(mode, "16"), call(mode, "wall-16", height=540)):
+            raise AssertionError("540p output changed across submission strategies")
+    bridge(call, src, tmp, samples, neutral, 4, test_half="compact" in precisions)
+    still = np.concatenate([samples, samples[[-1] * 3]])
+    still.tofile(path)
+    result = call("contour+", "16")
+    if np.any(result[4:] != result[3]):
+        raise AssertionError("540p Contour drifted on repeats")
+    scroll_guard(call, tmp, rgb[4], "compact" in precisions)
+    rotation_guard(call, tmp, 540, "compact" in precisions)
+    print("540p spatial, temporal, layout, submission and repeat checks passed.")
+
+
+def bridge(invoke, src, tmp, samples, checked, side=3, test_half=False):
+    from check import cubic
+
+    sys.path.insert(0, str(src / "vulkan"))
+    import corrections as stream
+
+    # All phases, all four byte lanes, and both sides of the zero point.
+    # The same snapshot changes codes across frames to detect stale tensors.
+    pattern = np.array([0, 83, 123, 127, 128, 129, 143, 193, 255], np.uint8)
+    if side == 4:
+        pattern = np.append(pattern, np.array([32, 111, 50, 168, 243, 164, 223], np.uint8))
+    h, w = samples.shape[1] // 2, samples.shape[2] // 2
+    seq = tmp / f"records-{side}.bin"
+    trace = tmp / f"packed-{side}.trace"
+
+    def call(*args, **kw):
+        return invoke(*args, **kw, height=2 * h)
+
+    sums = [fnv(frame) for frame in samples]
+    with seq.open("xb") as f:
+        for i, key in enumerate(sums):
+            raw = np.roll(pattern, i).tobytes() * (w * h)
+            stream.put(f, i, key, raw, side * side)
+    base = call("spatial", "replay", network=seq, trace=trace)
+    for i, frame in enumerate(samples):
+        rgb = cubic(frame[:, :, :3].astype("f") / 255, side)
+        codes = np.tile(np.roll(pattern, i).reshape(side, side), (h, w))
+        expected = np.rint(255 * (rgb + (codes[:, :, None].astype("f") - 128) * (0.46 / 127)).clip(0, 1))
+        diff = np.abs(expected - base[i, :, :, :3])
+        if diff.mean() > 0.20 or diff.max() > 2:
+            raise AssertionError(("correction phase, scale or sign", i, diff.mean(), diff.max()))
+    with trace.open("rb") as f:
+        for i, key in enumerate(sums):
+            rgb = samples[i, :, :, :3].astype("f")
+            y = np.rint(rgb @ np.array([0.2126, 0.7152, 0.0722], "f"))
+            cells = y.reshape(h, 2, w, 2).transpose(0, 2, 1, 3).reshape(1, h, w, 4)
+            _, raw = stream.read_trace(f, i, key, cells, side * side)
+            if raw != np.roll(pattern, i).tobytes() * (w * h):
+                raise AssertionError("corrections changed")
+        if f.read(1):
+            raise AssertionError("trailing trace data")
+    out = call("resolve-checked" if side == 3 else "resolve", "replay", network=seq)
+    if not np.array_equal(out[0], base[0]) or np.array_equal(out, base) or np.array_equal(out, checked):
+        raise AssertionError("unexpected history use on external tensors")
+    if test_half:
+        mode = "lines-checked" if side == 3 else "lines"
+        full = call(mode, "replay", network=seq)
+        half = call(mode, "replay", network=seq, half=True)
+        # The 540p fixture scrolls by one whole pixel. Lines may bypass
+        # reconstruction entirely. Require both precisions to agree on that.
+        bypass = np.array_equal(full, base)
+        if not np.array_equal(half[0], base[0]) or np.array_equal(half, base) != bypass:
+            raise AssertionError("half controller changed external startup or scroll protection")
+        print("External", mode, "whole sequence bypass", bypass)
+    call("spatial", "replay", "new trace path", network=seq, trace=trace)
+    call("spatial", "wall-16", "trace requires", trace=tmp / "unexpected")
+    for offset, why in [
+        (0, "does not match"),
+        (3, "does not match"),
+        (4, "does not match"),
+        (8, "does not match"),
+        (12, "checksum"),
+        (16 + stream.OUTPUT - 1, "checksum"),
+    ]:
+        with seq.open("r+b") as f:
+            f.seek(offset)
+            old = f.read(1)
+            f.seek(offset)
+            f.write(bytes([old[0] ^ 1]))
+        call("spatial", "replay", why, network=seq)
+        with seq.open("r+b") as f:
+            f.seek(offset)
+            f.write(old)
+    with seq.open("r+b") as f:
+        f.truncate(seq.stat().st_size - 1)
+    call("spatial", "replay", "one correction record", network=seq)
+    print("External luma, signed phases, trace integrity and temporal checks passed.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("shaders", type=Path)
+    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--fast", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        exercise(
+            args.executable.resolve(),
+            args.shaders.resolve(),
+            args.source.resolve(),
+            Path(tmp),
+            ["32", "16"] + (["fast", "compact"] if args.fast else []),
+        )

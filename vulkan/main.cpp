@@ -1,0 +1,152 @@
+// Headless 540p or 720p to 1080p replay. No window, compositor, game or device service.
+#include "handoff.h"
+#include <memory>
+
+namespace zsr {
+static constexpr const char *usage =
+    "usage: zsr [--input 540|720] [--half-controller] SHADERS MODEL CLIP MODE BACKEND OUTPUT.rgba|- PASSES [ABSOLUTE_DRIVER]\n"
+    "default: 540 for .z20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
+    "mode: spatial, resolve, contour, resolve2, pivot, pivot2, lines (append -checked for 720p pair records or + for Detail or both)\n"
+    "--half-controller uses shaderFloat16 for the resolve2, pivot, pivot2 or lines networks\n"
+    "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
+    "         replay (correction stream), copy, copy-serial, dma, dma-serial (Android HTP context)";
+static void replay(int argc, char **argv) {
+    if (argc == 2 && string(argv[1]) == "--help") {
+        std::puts(usage);
+        return;
+    }
+    unsigned height = 0;
+    bool halfController = false;
+    while (argc >= 2) {
+        if (string(argv[1]) == "--input") {
+            require(!height && argc >= 3, usage);
+            require(string(argv[2]) == "540" || string(argv[2]) == "720", "input height must be 540 or 720");
+            height = unsigned(std::stoul(argv[2]));
+            argv += 2;
+            argc -= 2;
+        } else if (string(argv[1]) == "--half-controller") {
+            require(!halfController, usage);
+            halfController = true;
+            ++argv;
+            --argc;
+        } else {
+            break;
+        }
+    }
+    require(argc == 8 || argc == 9, usage);
+    const Scale scale(height ? height : fs::path(argv[2]).extension() == ".z20" ? 540 : 720);
+    fs::path clip = argv[3];
+    auto path = clip / "input.rgba";
+    const size_t bytes = scale.inputBytes * 4;
+    auto length = fs::file_size(path);
+    require(length && !(length % bytes) && length / bytes <= 1000000, "expected whole RGBA8 frames at input resolution");
+    unsigned count = unsigned(length / bytes);
+    string n = argv[7];
+    require(!n.empty() && n.size() <= 4 && n.find_first_not_of("0123456789") == string::npos,
+            "invalid pass count");
+    unsigned passes = unsigned(std::stoul(n));
+    bool save = string(argv[6]) != "-";
+    require(passes && (!save || passes == 1), "use 1 pass for output, or '-' for timing");
+    std::ifstream input(path, std::ios::binary), pairs;
+    require(bool(input), "cannot open input");
+    Handoff pipeline(scale);
+    auto &e = pipeline.e;
+    pipeline.open(argv[1], argv[2], argc == 9 ? argv[8] : nullptr, argv[4], argv[5], count, halfController);
+    if (e.checked) {
+        auto p = clip / "motion.bin";
+        require(count >= 2 && fs::file_size(p) == (count - 1) * sizeof(mp::Record),
+                "expected one motion record per pair");
+        pairs.open(p, std::ios::binary);
+        require(bool(pairs), "cannot open motion.bin");
+    }
+    auto close = [](FILE *f) { std::fclose(f); };
+    std::unique_ptr<FILE, decltype(close)> file(nullptr, close);
+    std::unique_ptr<FILE, decltype(close)> trace(nullptr, close);
+    Buf download = nullptr;
+    if (save) require(!fs::exists(argv[6]), "create failed, use a new output path");
+    if (const char *tracePath = std::getenv("ZSR_TRACE")) {
+        require(save && (pipeline.device || pipeline.replay), "trace requires saved external output");
+        require(fs::path(tracePath).lexically_normal() != fs::path(argv[6]).lexically_normal(),
+                "trace and output must differ");
+        trace.reset(std::fopen(tracePath, "wbx"));
+        require(bool(trace), "expected new trace path");
+    }
+    if (save) {
+        download = e.buffer(X * Y * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+        file.reset(std::fopen(argv[6], "wbx"));
+        require(bool(file), "create failed, use a new output path");
+    }
+    std::printf("vulkan_allocated_bytes %llu\n", static_cast<unsigned long long>(e.allocated));
+    if (pipeline.active)
+        std::puts("pass frame pack_ms motion_ms input_copy_ms htp_ms output_copy_ms merge_ms wall_ms");
+    else
+        std::puts("pass frame spatial_ms search_ms reconstruct_ms finish_ms total_ms");
+    // Mapped upload memory can be write-combined and very slow to read.
+    // Check the original CPU bytes once, then write to it sequentially.
+    std::vector<uint8_t> source((e.checked || pipeline.replay || trace) ? bytes : 0);
+    for (unsigned p = 0; p < passes; ++p) {
+        input.seekg(0);
+        if (e.checked) pairs.seekg(0);
+        uint32_t previous = 0;
+        for (unsigned t = 0; t < count; ++t) {
+            auto *data = source.empty() ? e.upload->map : source.data();
+            require(bool(input.read(reinterpret_cast<char *>(data), bytes)), "short input");
+            uint32_t sum = 0;
+            if (!source.empty()) {
+                sum = Handoff::digest(data, bytes);
+                if (pipeline.replay) pipeline.load(t, sum);
+                std::memcpy(e.upload->map, data, bytes);
+            }
+            bool reset = false;
+            if (e.checked) {
+                if (t) {
+                    mp::Record r;
+                    require(pairs.read(reinterpret_cast<char *>(&r), sizeof(r)) && r.matches(t, previous, sum),
+                            "motion.bin does not match input pair at frame " + std::to_string(t));
+                    reset = (r.flags & mp::reset) != 0;
+                    if (!reset) e.prepareHints(r);
+                }
+                previous = sum;
+            }
+            std::vector<double> times;
+            if (pipeline.active) {
+                Im result = pipeline.run(!p && !t, t, reset);
+                auto &s = pipeline.s;
+                std::printf("%u %u %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n", p, t, s.pack, s.motion, s.transferIn,
+                            s.npu, s.transferOut, s.reconstruction, s.wall);
+                if (trace) pipeline.trace(trace.get(), t, sum);
+                if (download) {
+                    e.startFrame(false);
+                    e.transfer(result, download, false);
+                    e.finish(download);
+                }
+            } else {
+                e.startFrame(!p && !t);
+                Im result = e.record(t, reset);
+                if (download) e.transfer(result, download, false);
+                times = e.finish(download);
+            }
+            if (download)
+                require(std::fwrite(download->map, 1, X * Y * 4, file.get()) == X * Y * 4, "output write failed");
+            if (!times.empty()) {
+                times.resize(4);
+                std::printf("%u %u %.6f %.6f %.6f %.6f %.6f\n", p, t, times[0], times[1], times[2], times[3],
+                            times[0] + times[1] + times[2] + times[3]);
+            }
+        }
+    }
+    if (trace) require(std::fclose(trace.release()) == 0, "cannot close trace");
+    if (file) require(std::fclose(file.release()) == 0, "cannot close output");
+    std::printf("completed %u passes, %u frames per pass\n", passes, count);
+}
+} // namespace zsr
+
+int main(int argc, char **argv) {
+    try {
+        zsr::replay(argc, argv);
+        return 0;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "zsr: %s\n", e.what());
+        return 1;
+    }
+}

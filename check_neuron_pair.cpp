@@ -1,0 +1,156 @@
+// Standalone host check for the lab adapter. No renderer or device needed.
+#include "neuron_pair.h"
+#include <cassert>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+namespace {
+using namespace neuron_pair;
+
+uint8_t value(int x,int y,unsigned seed) {
+    uint32_t v=uint32_t((x+24)/6)*0xe221e71bu+uint32_t(y/6)*0x369dea0fu+seed;
+    v^=v>>16;
+    v*=0x7feb352du;
+    v^=v>>15;
+    return uint8_t(v>>24);
+}
+
+// A 290-pixel turn on a narrow lens. Render both endpoint views
+// of a textured plane halfway through the turn.
+uint8_t shade(int x,int y,double direction) {
+    double focal=640*std::sqrt(290./45.);
+    double angle=.5*std::atan(290./focal)*direction;
+    double u=x+.5-W*.5, v=y+.5-H*.5;
+    double inv=1/(std::cos(angle)-u*std::sin(angle)/focal);
+    double a=(u*std::cos(angle)+focal*std::sin(angle))*inv, b=v*inv;
+    // Vary frequencies in both directions to avoid repeated matches.
+    return uint8_t(120+24*std::sin(.027*a+.031*b)+15*std::cos(.023*a-.042*b)
+                      +22*std::sin(.081*a-.036*b)+17*std::cos(.057*a+.096*b)
+                      +18*std::sin(.13*a+.073*b)+14*std::cos(.11*a-.149*b));
+}
+
+void same_as_full_render(int mode) {
+    std::vector<uint8_t> a(bytes),b(bytes),out(3*bytes);
+    auto plans=std::make_unique<Plans>();
+    auto fast=std::make_unique<State>(),full=std::make_unique<State>();
+    auto levels=std::make_unique<Eighth[]>(4);
+    for (int scenario=0; scenario<4; ++scenario) {
+        for (int y=0; y<H; ++y) for (int x=0; x<W; ++x) {
+            // More than two velocities exercise the general refinement path.
+            int dx=scenario==1 ? (y/80)%4*5-9 : 0;
+            int index=4*(y*W+x);
+            if (scenario==3) {
+                auto va=shade(x,y,-1.),vb=shade(x,y,1.);
+                for (int c=0; c<3; ++c) {a[index+c]=va;b[index+c]=vb;}
+                a[index+3]=b[index+3]=255;
+                continue;
+            }
+            for (int c=0; c<3; ++c) {
+                a[index+c]=value(x,y,0);
+                b[index+c]=value(x+dx,y,scenario==2 ? 0x48129ffu : 0u);
+            }
+            a[index+3]=b[index+3]=255;
+        }
+        // No output storage or rendering plans in the estimate-only path.
+        Job first{fast.get(),a.data(),b.data(),nullptr,0,mode,2,false};
+        Job second{full.get(),a.data(),b.data(),out.data(),0,mode,2,false};
+        Work left{first,levels.get(),3},right{second,levels.get()+2,3,false,plans.get()};
+        estimate(left);
+        right.run();
+        auto v=describe(left,1,12,34),w=describe(right,1,12,34);
+        assert(std::memcmp(&v,&w,sizeof v)==0);
+        assert(!left.plans && !first.dest);
+        if (!scenario) assert(!v.flags);
+        if (scenario==1) assert((v.flags&mp::local) && left.needs_plans());
+        if (scenario==2) assert(v.flags==mp::reset);
+        if (scenario==3 && mode==58) assert(v.flags & mp::camera);
+    }
+}
+} // namespace
+
+int main() {
+    for (int mode : {56,57,58}) same_as_full_render(mode);
+    using namespace neuron_pair;
+    auto state=std::make_unique<State>();
+    auto levels=std::make_unique<Eighth[]>(2);
+    Job j{state.get(),nullptr,nullptr,nullptr,0,52,2,false};
+    Work w{j,levels.get(),3};
+    j.s->fine[ny-1][nx-1]={17,-9,0};
+    w.camera.valid=w.camera.guide=true;
+    w.camera.model.p[0]=3.25f;
+    w.camera.model.p[1]=-2.5f;
+    auto p=describe(w,1,12,34);
+    assert(p.flags==(mp::local|mp::camera) && p.matches(1,12,34));
+    assert(!p.matches(0,12,34) && !p.matches(2,12,34) && !p.matches(1,34,12));
+    auto s=p.grid[ny-1][nx-1];
+    assert(s.dx==-272 && s.dy==144 && s.camera_x==-52 && s.camera_y==40);
+    p.flags|=mp::reset;
+    assert(!p.matches(1,12,34));
+    p.flags=8;
+    assert(!p.matches(1,12,34));
+    p.flags=0;
+    p.h=540;
+    assert(!p.matches(1,12,34));
+    w.camera.guide=false;
+    assert(describe(w,1,12,34).flags==mp::local);
+    w.camera.guide=true;
+    w.projected=true;
+    // A large curved turn must be inverted at the endpoint, not just negated.
+    w.camera.model.p[0]=60;
+    w.camera.model.p[1]=0;
+    w.camera.model.p[4]=90;
+    p=describe(w,1,12,34);
+    assert(p.flags==mp::camera && p.grid[ny-1][nx-1].dx==0);
+    assert(p.grid[0][0].camera_x < p.grid[0][nx-1].camera_x);
+    // In mode 58 the steep-axis solver can supply a pitch model.
+    // Verify inverse vertical motion without calling the projection helper.
+    // Include the last partial row whose center is below the visible raster.
+    j.mode=58;
+    for (int sign : {-1,1}) {
+        auto& m=w.camera.model;
+        m={};
+        m.shape=View::Model::Pitch;
+        m.p[1]=sign*28.f;
+        m.p[5]=sign*155.f;
+        auto q=describe(w,3,56,78);
+        assert(q.flags==mp::camera && q.matches(3,56,78));
+        for(int row=0;row<ny;++row) {
+            double y=(row*32+16-H*.5)/(W*.5);
+            double dy=-(m.p[1]+y*y*m.p[5])/(1+y*m.p[5]/(W*.5));
+            for(int col=0;col<nx;++col) {
+                const auto& cell=q.grid[row][col];
+                assert(std::abs(cell.camera_y-16*dy)<.501);
+                assert(cell.camera_x==-q.grid[row][nx-1-col].camera_x);
+                assert(!cell.dx && !cell.dy);
+            }
+        }
+    }
+    w.projected=false;
+    w.camera={};
+    // In mode 55 a translation can guide refinement while the local
+    // vectors still carry a different motion on the foreground layer.
+    w.camera.valid=w.camera.guide=w.camera.translation=true;
+    w.camera.model.p[0]=-11;
+    w.camera.model.p[1]=3;
+    p=describe(w,2,34,56);
+    assert(p.flags==(mp::local|mp::camera) && p.matches(2,34,56));
+    for (const auto &row:p.grid) for (const auto &cell:row)
+        assert(cell.camera_x==176 && cell.camera_y==-48);
+    assert(p.grid[ny-1][nx-1].dx==-272 && p.grid[ny-1][nx-1].dy==144);
+    w.camera.guide=false;
+    p=describe(w,2,34,56);
+    assert(p.flags==mp::local && p.grid[0][0].camera_x==0 && p.grid[0][0].camera_y==0);
+    w.camera={};
+    w.scroll.active=true;
+    p=describe(w,1,12,34);
+    assert(p.flags==mp::local && p.grid[ny-1][nx-1].dx==-272);
+    j.cut=true;
+    p=describe(w,1,12,34);
+    assert(p.flags==mp::reset && p.matches(1,12,34) && !p.grid[0][0].camera_x);
+    std::vector<unsigned char> pixels(bytes);
+    auto id=mp::checksum(pixels.data());
+    pixels.back()=1;
+    assert(id!=mp::checksum(pixels.data()));
+}
