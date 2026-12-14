@@ -1,6 +1,6 @@
 # How to read the comparisons
 
-[Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
+[Illustrated walkthrough](how-it-works.md) · [Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
 
 The comparison lab renders the same OpenMW camera path separately at each resolution. The reference called **reduced 4K** averages each 2 × 2 block of a 3840 × 2160 render in display RGB. **Native** is a separate 1920 × 1080 render. Fine geometry can differ between the two. Only low-resolution frames and, when selected, their motion estimates enter the upscaler. All images here come from *The Elder Scrolls III: Morrowind* in OpenMW.
 
@@ -63,4 +63,4 @@ A separate Windows Vulkan pass used the included runner, Lines with Detail, back
 
 Across 597,196,800 channels the mean is 0.00846. Inspect rare local differences separately. The desktop regression suite passed both sizes with fast kernels enabled. The 49 shader modules passed SPIR-V validation, and the Android arm64 variants compiled with NDK 28.2. No Android execution was part of this export check.
 
-The replay source was selected from research revision `060d5184`. This repository's first commit is `87a15e3`. The current code path covers headless playback, independent of the desktop lab that recorded the development results.
+The original headless export came from research revision `060d5184` and entered this repository in `87a15e3`. The [standalone Windows arena](../tools/README.md) followed in `5e699c2`. The [history comparison](how-it-works.md#same-instant-different-amounts-of-history) and [external prediction check](experiments.md#test-a-spatial-model) use that arena on the original Ebonheart input.

@@ -6,6 +6,8 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 
 | I want to… | Start here |
 |---|---|
+| Understand the difference on screen | [Walk through a real camera turn](../docs/how-it-works.md) |
+| Test predictions from my training code | [Replay a 1080p prediction stream](../docs/experiments.md#test-a-spatial-model) or [export measured motion](../docs/experiments.md#use-motion-from-the-actual-replay) |
 | Inspect a moving edge | [Upscaler Arena](arena/README.md#first-comparison) · freeze with **F**, blink with **Q**, magnify with the right mouse button |
 | Save the same frame from both methods | **F12** in split view, or **Capture.cmd** for both standard resolutions |
 | Check the cost on my PC | **Benchmark.cmd** runs a fast camera turn with a moving sign and HUD |

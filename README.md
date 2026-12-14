@@ -2,7 +2,9 @@
 
 **[Open the seven-page phone edition](docs/ZeroSR.pdf)** · **[Tools](tools/README.md)** · [Run the Vulkan replay](vulkan/README.md) · [Check the measurements](docs/results.md)
 
-ZeroSR turns 540p or 720p game frames into 1080p output. It uses the current image and up to three earlier real frames. It can run from color alone, or borrow coarse motion from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p.
+ZeroSR rebuilds each 540p or 720p game frame at 1080p. A small network corrects the current image. During motion, ZeroSR can recover details that landed between pixels by aligning up to three earlier game frames. It also remembers the previous 1080p reconstruction. Each output shows the same instant as its input.
+
+**[How it works in pictures](docs/how-it-works.md)** · [Inside the pipeline](docs/pipeline.md) · [Compare a new model](docs/experiments.md)
 
 ## Tools
 
@@ -15,13 +17,13 @@ Extract the whole ZIP, then open **live.exe** for a live Pivot 2 vs Lines split.
 
 ## A rope that disappears between pixels
 
-Follow the diagonal coming down to the figure's waist. These are the same 160 × 56 pixels in an OpenMW camera turn at Ebonheart. Each mode saw the same 540p input. The reference comes from a separate 4K render at the same camera pose.
+Follow the diagonal coming down to the figure's waist. These are the same 160 × 56 pixels in an OpenMW camera turn at Ebonheart. Each mode saw the same 540p input. The reference comes from a separate 4K render at the same camera pose. [See what changes after one, two and four frames.](docs/how-it-works.md#same-instant-different-amounts-of-history)
 
-**Pivot 2** · earlier version · 15.33 RGB error
+**Pivot 2 + Detail** · earlier version · 15.33 RGB error
 
 <img src="docs/rope-pc20.png" width="480" alt="A diagonal rope breaks into short dashes near the figure." />
 
-**Lines** · revised version · 13.00 RGB error
+**Lines + Detail** · revised version · 13.00 RGB error
 
 <img src="docs/rope-ly49.png" width="480" alt="More of the diagonal is connected, with a few gaps remaining." />
 
@@ -83,7 +85,7 @@ Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.
 
 - [Build the headless Vulkan runner](vulkan/README.md) and run its regression suite without any game files. Use your own consecutive RGBA8 frames for visual comparisons.
 - The direct [1.5×](direct15/ZeroSR15.z15) and [2×](direct15/ZeroSR20.z20) models ship with their [ArtCNN notice](direct15/NOTICE.txt). Each predicts a brightness correction for an RGB reconstruction.
-- [Try checked motion](vulkan/README.md#optional-zerofg-motion) with the separate Neuron+ headers. A 24-frame replay completed with 23 records. Live exchange and its cost remain open.
+- [Try checked motion](vulkan/README.md#optional-zerofg-motion) to reuse coarse estimates from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p. The default path estimates motion from color alone. A 24-frame replay completed with 23 records. Live exchange and its cost remain open.
 - [Explore Android and Hexagon](vulkan/README.md#android-and-hexagon). The system, Turnip and Turnip plus HTP builds compiled. Measuring the full cost on a handheld is the next step.
 
 This private research snapshot includes the portable Vulkan replay and a standalone Windows edition of the comparison lab. Training data, full game recordings, drivers and vendor SDKs stay outside the repository. The gallery and PDF use actual OpenMW renders or measured outputs from *The Elder Scrolls III: Morrowind*. The PDF can be read offline.

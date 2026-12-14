@@ -2,6 +2,8 @@
 
 Run these commands from the repository root. The headless runner owns its images and submits one frame at a time. It needs no game, frame generator or vendor AI SDK for the default path.
 
+[Inside the pipeline](../docs/pipeline.md) explains the model shapes, history buffers and motion convention. [Comparing new models](../docs/experiments.md) covers offline quality tests in the Windows arena.
+
 ## Desktop
 
 Use C++17, Vulkan headers and a working Vulkan loader, Python 3.10 or newer, NumPy, a [DXC build with SPIR-V support](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611) and `spirv-val`. Install Pillow if using the calibration and correction tools. Use a fresh build directory. The examples assume the compilers and validator are on PATH.
