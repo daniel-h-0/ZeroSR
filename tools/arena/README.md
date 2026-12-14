@@ -1,0 +1,80 @@
+# ZeroSR Upscaler Arena
+
+**Extract the whole ZIP into a writable folder and open `live.exe`.** The first launch compiles the shaders. Keep the window open while the console shows progress. Subsequent launches reuse the local cache.
+
+This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes both ZeroSR models. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
+
+## Three ways to start
+
+| Open | What happens |
+|---|---|
+| `live.exe` | Inspect Pivot 2 on the left and Lines on the right. Both start on the same 720p input with Detail enabled. |
+| `Capture.cmd` | Save the fast turn at 540p and 720p to a new folder under `shots`. Each size includes the input, a split, loupe, controls, a clean A/B pair and the plain presentation check. |
+| `Benchmark.cmd` | Compare isolated Pivot 2 and Lines GPU times at both input sizes without writing raw frames. |
+
+## First comparison
+
+Press **V** to change the camera path. Look at the fence, moving sign and thin overhead wires. Drag the divider, hold the right mouse button, and roll the wheel to magnify. Press **F** to freeze the view, hold **Q** to see B, then release it to return. **F12** saves the window and the visible outputs beside the program in `shots`. Keep split view enabled to save both clean images.
+
+Drop a video, image or folder of pictures onto the window. The viewer reads pictures in filename order. A dropped video becomes a local scene and its path is saved in `videos.txt`. Delete that file with the viewer closed to clear the list. Video support depends on the installed decoders.
+
+| Key | Action |
+|---|---|
+| **S** | Return to Pivot 2 vs Lines |
+| **H**, **G**, **W**, **Y** | Step back through Pivot vs Pivot 2, Resolve 2 vs Pivot, Contour vs Resolve 2, Resolve vs Contour |
+| **R**, **A** | Switch 720p / 540p and toggle four-sample input AA in the test world |
+| **D**, **B**, **M** | Toggle Detail, camera fitting or temporal processing |
+| **Tab**, **Q**, **L** | Toggle split, hold to blink, toggle the loupe |
+| **1**–**4**, **T** | Native, bilinear, Catmull–Rom, Mitchell, reference. Shift sets B. T uses a 64-sample render in the test world. |
+| **V**, **Shift+V** | Next or previous scene, including videos |
+| **U**, **C** | Toggle the HUD or moving objects |
+| **Space**, **.**, **F** | Pause motion, step from pause, freeze the current result |
+| **[**, **]**, arrows | Adjust speed. Use arrows to seek video or drive the free camera. |
+| **I**, **F1**, **F11** | Labels, controls, fullscreen |
+| **Backspace**, **Esc** | Leave dropped pictures, close help or fullscreen, exit |
+
+Direct models require 1080p output. **F11** scales that picture to the screen. If **O** switches to a different output size, press it again to return. After a change, allow several frames for history to settle. The interactive GPU readouts share motion work. Use the benchmark for separate timing.
+
+## Repeatable runs
+
+Open a shell in the extracted folder. Choose fresh output directories.
+
+```powershell
+.\live.exe --help
+.\live.exe --check
+.\live.exe --window-shots .\turn --size 540 --scene 2
+.\live.exe --window-shots .\movie --size 720 --video "D:\Clips\turn.mp4" --at 3
+.\live.exe --benchmark
+```
+
+`--check` drives the five built-in comparison pairs at both sizes in a hidden window. It checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
+
+The benchmark renders a 32-frame turn at a fixed simulation step with HUD and moving objects. Each method owns its motion search. After one warm-up pass the order alternates across four measured passes. It drops the first four frames of each pass and reports up to 112 valid GPU measurements per method and size. The intervals include motion and upscaling. Scene rendering, CPU waits and presentation are excluded. These desktop D3D11 times do not estimate handheld performance.
+
+## Replay your own raw input
+
+Use the same input layout as the Vulkan runner. Each directory needs `input.rgba` containing consecutive raw, tightly packed, top-down RGBA8 frames. Use 960 × 540 with ZeroSR20 or 1280 × 720 with ZeroSR15. The model argument is a bare filename.
+
+```powershell
+.\live.exe --sr-bench .\clip720 720 lines+ ZeroSR15.z15
+.\live.exe --sr-lab .\clip540 540 pivot2+ ZeroSR20.z20
+.\live.exe --sr-lab .\clip540 540 lines+ ZeroSR20.z20
+```
+
+`--sr-bench` requires at least six frames and saves no stream. `--sr-lab` writes to a profile subfolder such as `clip540\lines+\ZeroSR20.rgba` and refuses to replace an existing result. Budget 8,294,400 bytes per 1080p frame per method. Omit the plus sign to turn off Detail. Matching 720p motion records also work with `lines-checked+`.
+
+## Optional comparison files
+
+The default pack runs offline. For extra comparisons add only trusted local files, then reopen the viewer.
+
+| Files beside `live.exe` | Adds |
+|---|---|
+| `ffx_a.h`, `ffx_fsr1.h` | FSR 1 and RCAS on **5** |
+| `sgsr1.h` with the lab's `sgsr1` entry point | Snapdragon GSR on **6** and **7** |
+| `SMAA.hlsl`, `area.rg`, `search.r` | SMAA on **0** |
+| `artcnn_quant_540.txt`, `artcnn_quant_720.txt` | Quantized ArtCNN on **8** |
+| `nets\nets.txt` and matching CNN1 files | **9**, **N**, and compatible history pairs |
+
+The [source repository](https://github.com/daniel-h-0/ZeroSR/tree/main/tools) includes a converter for compatible ArtCNN and FSRCNNX files. With C4F16 and FSRCNNX 16 installed, **Z** compares the two and **Shift+X** compares ArtCNN with the matching direct model. Third-party weights, SDKs, proprietary DLLs and the vendor-specific DLSS, FSR 4 and HelixSR integrations are outside this edition. If an optional shader fails compilation, move that pack out and relaunch.
+
+Keep the included model notice with the models. Local cache, captures, video paths and any crash dumps belong to the machine running the test. Share selected images or results instead of your entire working folder.

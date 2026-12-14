@@ -3,3 +3,4 @@
 *.z20 -text
 *.pdf binary
 *.png binary
+*.cmd text eol=crlf

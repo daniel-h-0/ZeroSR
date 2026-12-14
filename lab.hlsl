@@ -342,6 +342,7 @@ Texture2D<float4> aux : register(t5);         // Still: the mask of the frame be
 }
 
 // ---- plain upscalers and antialiasing, the ones a handheld runs today ----
+#ifdef ZSR_FSR1
 #define A_GPU 1
 #define A_HLSL 1
 #include "ffx_a.h"
@@ -364,6 +365,7 @@ void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
     AF3 c; FsrRcasF(c.r, c.g, c.b, id.xy, AU4(asuint(knob), 0, 0, 0));
     out_color[id.xy] = float4(c, 1);
 }
+#endif
 [numthreads(8, 8, 1)] void Cubic(uint3 id : SV_DispatchThreadID) {
     float2 a, b; src.GetDimensions(a.x, a.y); out_color.GetDimensions(b.x, b.y);
     float2 p = (id.xy + 0.5) * a / b - 0.5, f = frac(p);
@@ -375,6 +377,7 @@ void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
     }
     out_color[id.xy] = s / w;
 }
+#ifdef ZSR_GSR
 #include "sgsr1.h"
 [numthreads(8, 8, 1)] void Gsr(uint3 id : SV_DispatchThreadID) {
     float2 a, b; src.GetDimensions(a.x, a.y); out_color.GetDimensions(b.x, b.y);
@@ -384,6 +387,8 @@ void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
     float2 a, b; src.GetDimensions(a.x, a.y); out_color.GetDimensions(b.x, b.y);
     out_color[id.xy] = float4(sgsr1(src, lin, (id.xy + 0.5) / b, float4(1 / a, a), knob, true), 1);
 }
+#endif
+#ifdef ZSR_SMAA
 #define SMAA_CUSTOM_SL 1
 #define SMAATexture2D(tex) Texture2D tex
 #define SMAATexturePass2D(tex) tex
@@ -401,9 +406,11 @@ void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
 #define discard return 0                 // (a compute shader has no discard: no edge is written as zero)
 #include "SMAA.hlsl"
 #undef discard
+#endif
 Texture2D<float4> area_tex : register(t6);
 Texture2D<float4> search_tex : register(t7);
 RWTexture2D<unorm float4> out_aux : register(u5);
+#ifdef ZSR_SMAA
 [numthreads(8, 8, 1)] void SmaaEdges(uint3 id : SV_DispatchThreadID) {
     float2 uv = (id.xy + 0.5) / res; float4 off[3]; SMAAEdgeDetectionVS(uv, off);
     out_aux[id.xy] = float4(SMAALumaEdgeDetectionPS(uv, off, src), 0, 0);
@@ -416,3 +423,4 @@ RWTexture2D<unorm float4> out_aux : register(u5);
     float2 uv = (id.xy + 0.5) / res; float4 off; SMAANeighborhoodBlendingVS(uv, off);
     out_color[id.xy] = float4(SMAANeighborhoodBlendingPS(uv, off, src, aux).rgb, 1);
 }
+#endif

@@ -1,8 +1,17 @@
 # ZeroSR
 
-**[Open the seven-page phone edition](docs/ZeroSR.pdf)** · [Run the Vulkan replay](vulkan/README.md) · [Check the measurements](docs/results.md)
+**[Open the seven-page phone edition](docs/ZeroSR.pdf)** · **[Tools](tools/README.md)** · [Run the Vulkan replay](vulkan/README.md) · [Check the measurements](docs/results.md)
 
 ZeroSR turns 540p or 720p game frames into 1080p output. It uses the current image and up to three earlier real frames. It can run from color alone, or borrow coarse motion from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p.
+
+## Tools
+
+[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.1.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
+
+Extract the whole ZIP, then open **live.exe** for a live Pivot 2 vs Lines split. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
+
+- **Capture.cmd** saves matched inputs, both clean outputs and the comparison view at both sizes.
+- **Benchmark.cmd** measures each method separately on your PC without saving raw video.
 
 ## A rope that disappears between pixels
 
@@ -77,4 +86,4 @@ Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.
 - [Try checked motion](vulkan/README.md#optional-zerofg-motion) with the separate Neuron+ headers. A 24-frame replay completed with 23 records. Live exchange and its cost remain open.
 - [Explore Android and Hexagon](vulkan/README.md#android-and-hexagon). The system, Turnip and Turnip plus HTP builds compiled. Measuring the full cost on a handheld is the next step.
 
-This private research snapshot covers the portable replay as of 14 December 2026. The Windows comparison lab, training data, full game recordings, drivers and vendor SDKs stay outside the repository. All pictures are actual OpenMW renders or measured outputs from *The Elder Scrolls III: Morrowind*. The PDF can be read offline.
+This private research snapshot includes the portable Vulkan replay and a standalone Windows edition of the comparison lab. Training data, full game recordings, drivers and vendor SDKs stay outside the repository. The gallery and PDF use actual OpenMW renders or measured outputs from *The Elder Scrolls III: Morrowind*. The PDF can be read offline.
