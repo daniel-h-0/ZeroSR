@@ -1,0 +1,89 @@
+# Replay ZeroSR
+
+Run these commands from the repository root. The headless runner owns its images and submits one frame at a time. It needs no game, frame generator or vendor AI SDK for the default path.
+
+## Desktop
+
+Use C++17, Vulkan headers and a working Vulkan loader, Python 3.10 or newer, NumPy, a [DXC build with SPIR-V support](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611) and `spirv-val`. Install Pillow if using the calibration and correction tools. Use a fresh build directory. The examples assume the compilers and validator are on PATH.
+
+```sh
+mkdir -p build
+python3 -I vulkan/make.py . build/shaders --dxc dxc --validator spirv-val
+c++ -std=c++17 -O2 -I. vulkan/main.cpp -ldl -o build/zsr
+python3 -I vulkan/verify.py build/zsr build/shaders
+```
+
+On Windows, from an x64 MSVC developer shell with the Vulkan SDK environment set, use the following commands. The Windows Kits version of DXC may lack SPIR-V support. Point `--dxc` at the standalone executable if needed.
+
+```bat
+mkdir build
+python -I vulkan\make.py . build\shaders --dxc dxc.exe --validator spirv-val.exe
+cl /std:c++17 /EHsc /O2 /MD /I. /I"%VULKAN_SDK%\Include" vulkan\main.cpp /Fo:build\main.obj /Fe:build\zsr.exe
+python -I vulkan\verify.py build\zsr.exe build\shaders --fast
+```
+
+`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 49 validated modules and rebuild them with the executable.
+
+The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks, build and run `direct15/check_model.cpp`, `vulkan/check_coefficients.cpp` and `vulkan/check_dma.cpp` individually with C++17 and `-I.`.
+
+## Compare your own frames
+
+Place consecutive frames in a directory as `input.rgba`. Use raw RGBA8, row-major from the top left, no padding or headers. Supply only real frames at a fixed size. Each 540p frame has 2,073,600 bytes. Each 720p frame has 3,686,400. Keep the input and output paths separate.
+
+```sh
+build/zsr build/shaders direct15/ZeroSR20.z20 clip540 pivot2+ 16 build/baseline.rgba 1
+build/zsr build/shaders direct15/ZeroSR20.z20 clip540 lines+ 16 build/lines.rgba 1
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines+ 16 build/large.rgba 1
+```
+
+The model extension selects the resolution. Each output is a raw 1920 × 1080 RGBA8 stream with 8,294,400 bytes per frame. Require a fresh output path, successful exit, a completion message and the expected size. Use one pass when saving.
+
+- `spatial` uses a single image. `pivot2` adds temporal reconstruction. `lines` adds checks for narrow strokes, separate foreground movement and stationary color panels. Append `+` for the display-only Detail pass.
+- `16` selects half storage and FP32 arithmetic. `32` selects full storage. `fast` and `compact` use half precision for subsequent convolutions. The optional `--half-controller` flag changes the history networks independently.
+- For timing, substitute `-` for the output path and use multiple passes. Discard pass zero and frames 0–3 in every measured pass. Plain GPU timestamps exclude transfers and CPU waits. Keep the same device and driver when comparing modes.
+
+```sh
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines+ compact - 8
+build/zsr --half-controller build/shaders direct15/ZeroSR15.z15 clip720 lines+ compact - 8
+```
+
+## Optional ZeroFG motion
+
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/940c5c89254e0201f148a806f13ba32911d2e648/bench/resident) with compatible headers. The tested revision is `940c5c89`. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+
+```sh
+c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
+build/check-pair
+c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
+build/neuron-motion 58 < clip720/input.rgba > clip720/motion.bin
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines-checked+ 16 build/shared.rgba 1
+```
+
+Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. Measure the producer and exchange costs when evaluating integration.
+
+## Android and Hexagon
+
+Set `$CXX` to the arm64-capable NDK clang++ executable. The system loader build uses the same headers and shaders. For Turnip, supply your own adrenotools checkout, its built libraries, companion objects and a compatible driver.
+
+```sh
+"$CXX" --target=aarch64-linux-android33 -std=c++17 -O3 -static-libstdc++ -I. \
+  vulkan/main.cpp -ldl -llog -o build/zsr-android
+
+"$CXX" --target=aarch64-linux-android33 -std=c++17 -O3 -static-libstdc++ -I. \
+  -DZSR_ADRENOTOOLS -I"$ADRENOTOOLS/include" vulkan/main.cpp \
+  "$LOADER/libadrenotools.a" "$LOADER/lib/linkernsbypass/liblinkernsbypass.a" \
+  -ldl -llog -o build/zsr-turnip
+```
+
+For a custom driver, keep `libmain_hook.so` and `libhook_impl.so` beside `libvulkan_freedreno.so` in a writable scratch directory. Pass the absolute driver path as the final argument. Omitting it selects the system loader. Verify the selected driver in the output.
+
+For the optional Hexagon tensor processor path, add `-DZSR_HTP -I"$QAIRT/include/QNN"` to the Android build. The runner dynamically loads the QNN runtime. It needs a compatible compiled context and matching device libraries for execution. Neither those files nor a device-specific graph provider are included.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -I direct15/quantize.py build/plan720
+OPENBLAS_NUM_THREADS=1 python3 -I direct15/quantize.py build/plan540 --height 540
+```
+
+These commands create calibration plans, weights and manifests for a separate context build. Both models process four luma samples per input cell, using six convolutions and 16 hidden channels. ZeroSR15 produces nine correction channels for each 3 × 3 output block. ZeroSR20 produces sixteen for 4 × 4. The experimental HTP boundary handles the spatial correction. Vulkan still handles motion, history and presentation. Supply `--input 540` before the shader directory for a 540p HTP context or prerecorded correction stream.
+
+Keep [the model notice](../direct15/NOTICE.txt) with the weights. See the [checked results](../docs/results.md) for the scope of the desktop and Android checks.

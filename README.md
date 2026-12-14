@@ -1,0 +1,80 @@
+# ZeroSR
+
+**[Open the seven-page phone edition](docs/ZeroSR.pdf)** · [Run the Vulkan replay](vulkan/README.md) · [Check the measurements](docs/results.md)
+
+ZeroSR turns 540p or 720p game frames into 1080p output. It uses the current image and up to three earlier real frames. It can run from color alone, or borrow coarse motion from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p.
+
+## A rope that disappears between pixels
+
+Follow the diagonal coming down to the figure's waist. These are the same 160 × 56 pixels in an OpenMW camera turn at Ebonheart. Each mode saw the same 540p input. The reference comes from a separate 4K render at the same camera pose.
+
+**Pivot 2** · earlier version · 15.33 RGB error
+
+<img src="docs/rope-pc20.png" width="480" alt="A diagonal rope breaks into short dashes near the figure." />
+
+**Lines** · revised version · 13.00 RGB error
+
+<img src="docs/rope-ly49.png" width="480" alt="More of the diagonal is connected, with a few gaps remaining." />
+
+**Reference** · 4K reduced to 1080p
+
+<img src="docs/rope-ref.png" width="480" alt="A finer, continuous diagonal reaches the figure." />
+
+<details>
+<summary><b>Where it gets worse</b> · five frames earlier on the same boat</summary>
+
+The gap between two nearby ropes becomes speckled. RGB root mean square error rises from 6.35 to 9.78. Lower is better.
+
+**Pivot 2**
+
+<img src="docs/pair-pc20.png" width="480" alt="Two near-parallel dark ropes separated by a light gap." />
+
+**Lines**
+
+<img src="docs/pair-ly49.png" width="480" alt="Two dark ropes with rough pixels between them." />
+
+**Reference**
+
+<img src="docs/pair-ref.png" width="480" alt="Two ropes with a narrow, clean gap." />
+
+</details>
+
+<details>
+<summary><b>Balmora HUD</b> · closer to the target with more frame-to-frame fluctuation</summary>
+
+Compare the outline of the fist and the gold borders. Frame 23 is shown. The scores cover frames 4 through 23.
+
+**FSRCNNX 16** · single frame · 23.82
+
+<img src="docs/hud-fsr0.png" width="468" alt="Single-frame result with bright jagged gold outlines." />
+
+**Pivot 2** · 16.64
+
+<img src="docs/hud-pc20.png" width="468" alt="Pivot 2 result with dark outlines on the equipment slot." />
+
+**Lines** · 10.63
+
+<img src="docs/hud-ly49.png" width="468" alt="Lines result with a smoother outline around the fist." />
+
+**Reference**
+
+<img src="docs/hud-ref.png" width="468" alt="Reference view of three bars and the equipment slots." />
+
+Mean absolute change in signed RGB error increased from 0.72 to 0.95 levels per frame. A closer match in a still can coexist with less stable edges.
+
+</details>
+
+## What changed
+
+Pivot 2 fits camera rotation and local motion. Lines also checks whether real samples from several frames support a thin stroke. It reduces that influence when the foreground moves independently. A separate check keeps saturated, screen-fixed elements closer to the current frame. The optional Detail pass affects the display only.
+
+Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.236 dB at 720p** over Pivot 2 against reduced 4K. Leaving out the HUD-heavy path reduces those gains to 0.227 and 0.211 dB. Both modes used Detail. The added work cost about 0.4 ms on an RTX 5080 in a separate fast-turn test. [Measurements and caveats](docs/results.md)
+
+## What you can run
+
+- [Build the headless Vulkan runner](vulkan/README.md) and run its regression suite without any game files. Use your own consecutive RGBA8 frames for visual comparisons.
+- The direct [1.5×](direct15/ZeroSR15.z15) and [2×](direct15/ZeroSR20.z20) models ship with their [ArtCNN notice](direct15/NOTICE.txt). Each predicts a brightness correction for an RGB reconstruction.
+- [Try checked motion](vulkan/README.md#optional-zerofg-motion) with the separate Neuron+ headers. A 24-frame replay completed with 23 records. Live exchange and its cost remain open.
+- [Explore Android and Hexagon](vulkan/README.md#android-and-hexagon). The system, Turnip and Turnip plus HTP builds compiled. Measuring the full cost on a handheld is the next step.
+
+This private research snapshot covers the portable replay as of 14 December 2026. The Windows comparison lab, training data, full game recordings, drivers and vendor SDKs stay outside the repository. All pictures are actual OpenMW renders or measured outputs from *The Elder Scrolls III: Morrowind*. The PDF can be read offline.
