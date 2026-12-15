@@ -4,6 +4,21 @@
 
 The upscaler can start its search with a motion field from Neuron+. The producer sees two real frames and sends one 7,392-byte record at 720p. The record maps **current pixels to previous pixels**. The renderer still refines the search, decides which samples to trust and handles resets. Intermediate frames never enter the history.
 
+## Mode 65 turns and OpenMW
+
+[OpenMW crops](../../docs/progress/gale/README.md) · [Occlusion test](OCCLUSION.md) · [Per-frame scores and hashes](motion-65.json) · [Neuron+ turn survey](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/stack/README.md#mode-65-rotation-results)
+
+Modes 64 and 65 changed the shared record on eight of 68 fixed camera paths. On those eight, the mean of the per-clip 95th percentile motion errors fell from 0.136 to 0.132 input pixels. The upscaled image got slightly worse on average. Only 19 output positions changed by more than 16 levels in any channel across the 56 frames.
+
+| Lines 4, mean full-frame RGB PSNR in dB | Independent | Mode 64 | Mode 65 |
+|---|---:|---:|---:|
+| Frames 0–6 | 34.53655 | 34.54165 | 34.54133 |
+| Frames 4–6 | 35.09817 | 35.10477 | 35.10450 |
+
+The desktop D3D11 run at `03c93ef1` used ZeroSR15, Detail off and the fast-turn shaders at `0e1f85d4`. It used diagonal 0, wide 8, 18, 22, 23, 30 and rolling 2, 12 with equal case weights. Linux supplied the input and monochrome reference. All input, reference and shared stream hashes match the [separate software Vulkan replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/stack/replay-65.csv). The two renderers used different shader revisions.
+
+For this comparison the host adapter used Clang 18 with `-O3 -march=native -ffp-contract=on -std=c++17`. Windows and Linux can round generated inputs differently. A generic `-O3` build also changed one byte of mode 65 on rolling case 2 and 51 bytes per mode on changing case 7. Keep compiler options and frame hashes together when comparing results. The next section uses the released Windows replay and its own inputs.
+
 ## Mode 65 and Arena 0.7.0
 
 [Measurements, per-frame errors and hashes](history-070.json) · [Neuron+ interpolation on the same clips](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/docs/progress/README.md#mode-65-on-openmw) · [Vulkan field export](../../vulkan/README.md#motion-diagnostics)

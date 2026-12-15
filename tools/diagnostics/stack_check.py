@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 RECORD = 7392
+MODES = (48, *range(52, 66))
 COUNT = 7
 TURNS = ((185, 35), (290, 45), (406, 45), (445, 56))
 # (central displacement, perspective curvature, direction in degrees).
@@ -405,6 +406,14 @@ def replay(live, raw, motion, profile, *, field=False):
         return np.fromfile(path, "u1").reshape(COUNT, 1080, 1920, 4)
 
 
+def export_motion(producer, raw, mode):
+    """Only the real consecutive RGBA inputs belong on this pipe."""
+    result = subprocess.run([*producer, str(mode)], input=raw, capture_output=True, check=True)
+    if len(result.stdout) != (COUNT-1)*RECORD:
+        raise ValueError("incomplete motion export")
+    return result.stdout
+
+
 def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
             degrees=0, roll=0, modes=(57, 58), wide_search=False, bridge=False, lines2=False,
             lines3=False, fields=False, lines4=False, both_bridges=False, coverage=False, regions=False):
@@ -415,15 +424,9 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
         raise ValueError("a changing path already specifies every direction and roll")
     raw = render(turn, cables, degrees=degrees, roll=roll).tobytes()
 
-    def export(mode):
-        result = subprocess.run([*producer, str(mode)], input=raw, capture_output=True, check=True)
-        if len(result.stdout) != (COUNT-1)*RECORD:
-            raise ValueError("incomplete motion export")
-        return result.stdout
-
     if len(modes) != 2 or modes[0] == modes[1]:
         raise ValueError("compare two distinct motion modes")
-    variants = {f"mode{mode}": export(mode) for mode in modes}
+    variants = {f"mode{mode}": export_motion(producer, raw, mode) for mode in modes}
     labels = output_history(turn, degrees, roll) if regions else None
     changing = isinstance(turn, CameraPath)
     start = 0 if roll or changing or regions or both_bridges else 4
@@ -526,7 +529,7 @@ def main():
     series.add_argument("--rolling", action="store_true", help="add roll or rotate about the optical axis")
     series.add_argument("--changing", action="store_true", help="vary speed and direction during the turn")
     parser.add_argument("--modes", type=int, nargs=2, metavar=("OLD", "NEW"),
-                        choices=(48, *range(52, 66)), help="override the default producer pair, e.g. 63 64")
+                        choices=MODES, help="override the default producer pair, e.g. 64 65")
     parser.add_argument("--method", choices=("pivot2", "lines"), default="pivot2")
     parser.add_argument("--wide-search", action="store_true",
                         help="also run Lines with wide independent search on the same frames")

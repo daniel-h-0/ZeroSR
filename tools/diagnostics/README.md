@@ -13,6 +13,10 @@ $tests = (Resolve-Path .\tools\diagnostics).Path
 python "$tests/test_charts.py" -v
 ```
 
+## Occlusion
+
+[Background recovery](OCCLUSION.md) measures the first three frames after a moving object uncovers the background. Run `python tools/diagnostics/occlusion_check.py $live --case 1` to get per-frame counts with independent motion. The [Gale replay](../../docs/progress/gale/README.md) shows a separate leaf-edge example from OpenMW.
+
 ## Color boundaries
 
 On the red and green test, the two sides differ by less than 0.1 luma level even though their RGB values differ substantially. [edge_chart.py](edge_chart.py) integrates the exact fraction of each output pixel on either side of a straight projected edge. A large error means at least one channel differs from this target by more than 48 levels.

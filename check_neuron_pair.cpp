@@ -32,6 +32,28 @@ uint8_t shade(int x,int y,double direction) {
                       +18*std::sin(.13*a+.073*b)+14*std::cos(.11*a-.149*b));
 }
 
+constexpr float meter_angle=.067f, meter_focal=.21f*W;
+
+// The screen-fixed meter can affect the camera fit. Verify the exported
+// B-to-A mapping of the underlying plane, including its curvature, without
+// requiring that the estimator use any particular internal fit.
+void check_diagonal(const mp::Record& record) {
+    assert(record.flags & mp::camera);
+    double c=std::cos(-2.*meter_angle),s=std::sin(-2.*meter_angle),f=meter_focal;
+    int count=0;
+    for (int y=1; y<ny-1; ++y) for (int x=1; x<nx-1; ++x) {
+        double u=x*32+16-W*.5,v=y*32+16-H*.5;
+        double m=.8*u+.6*v,n=.8*v-.6*u;
+        double inv=1./(c-m/f*s),p=(m*c+f*s)*inv,q=n*inv;
+        double ax=.8*p-.6*q,ay=.6*p+.8*q;
+        if (std::abs(ax)>=W*.5 || std::abs(ay)>=H*.5) continue;
+        const auto& t=record.grid[y][x];
+        assert(std::hypot(t.camera_x/16.-(ax-u),t.camera_y/16.-(ay-v))<.5);
+        ++count;
+    }
+    assert(count==694);
+}
+
 void same_as_full_render(int mode) {
     std::vector<uint8_t> a(bytes),b(bytes),out(3*bytes);
     auto plans=std::make_unique<Plans>();
@@ -57,8 +79,8 @@ void same_as_full_render(int mode) {
         if (scenario==4) {
             // Modes 60 through 65 can use the plan for a fixed graphic. Test
             // the very same case on the plan-free endpoint path.
-            fixture::diagonal(a,.067f,.21f*W);
-            fixture::diagonal(b,-.067f,.21f*W);
+            fixture::diagonal(a,meter_angle,meter_focal);
+            fixture::diagonal(b,-meter_angle,meter_focal);
             fixture::meter(a);
             fixture::meter(b);
         }
@@ -76,14 +98,9 @@ void same_as_full_render(int mode) {
         if (scenario==2) assert(v.flags==mp::reset);
         if (scenario==3 && mode>=58) assert(v.flags & mp::camera);
         if (scenario==4 && mode>=60) {
-            assert(v.flags & mp::camera);
-            // Mode 65 replaces the paired fit with a lower-residual
-            // constrained fit on this diagonal. Both paths must agree.
+            check_diagonal(v);
             assert(left.camera.paired==right.camera.paired);
-            if (mode==65) {
-                assert(!left.camera.paired && left.camera.continuity);
-                assert(left.camera.ratio<.13f && right.camera.ratio<.13f);
-            } else assert(left.camera.paired);
+            if (mode<=64) assert(left.camera.paired);
             assert(!left.overlay && right.overlay);
         }
     }

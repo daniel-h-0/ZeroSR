@@ -312,7 +312,9 @@ class StackedTurn(unittest.TestCase):
                                  (["--rolling", "--method", "lines", "--lines2", "--lines3", "--lines4"], (60, 61)),
                                  (["--rolling", "--modes", "61", "62"], (61, 62)),
                                  (["--rolling", "--method", "lines", "--modes", "62", "63",
-                                   "--lines4", "--both-bridges", "--coverage"], (62, 63))]:
+                                   "--lines4", "--both-bridges", "--coverage"], (62, 63)),
+                                 (["--rolling", "--method", "lines", "--modes", "64", "65",
+                                   "--lines4", "--both-bridges", "--coverage"], (64, 65))]:
                 with mock.patch("sys.argv", ["stack_check", "live", "producer", *args]):
                     z.main()
                 self.assertEqual(run.call_args.kwargs["modes"], expect)
@@ -326,7 +328,7 @@ class StackedTurn(unittest.TestCase):
                     with mock.patch("sys.argv", ["stack_check", "live", "producer", "--modes", *pair]), \
                             self.assertRaises(SystemExit):
                         z.main()
-            self.assertEqual(run.call_count, 6)
+            self.assertEqual(run.call_count, 7)
             self.assertEqual(run.call_args.kwargs["roll"], z.ROLLING[0][3])
 
     def test_cable_at_a_changed_pixel_has_partial_coverage(self):

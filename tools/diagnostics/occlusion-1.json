@@ -1,0 +1,814 @@
+{
+  "renderer": "arena-v0.7.0, Windows D3D11, RTX 5080, stock ZeroSR15, Detail off",
+  "live_sha256": "bf5a1626585fed14a6998532126267e1cd15bd74db8a07d107c367ad490e9f73",
+  "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+  "producer": "neuron_motion.cpp, GCC -O3, 720p Neuron+ mode-65-gallery",
+  "producer_sha256": "c3d2731a0246b9a055b7bc7a05a0ee7ee3740231ae0f100b78fd160d15d84f1e",
+  "replays": {
+    "independent": {
+      "case": 1,
+      "camera": [
+        74,
+        122,
+        69,
+        0
+      ],
+      "sharp": true,
+      "clean": {
+        "profile": "lines4",
+        "input_sha256": "5ec5ef7753290586aba473d4640358fd576507943b1f3061ad79dc4ce848c584",
+        "output_sha256": "9964f585a89640c2f6a8aac89f7ff8e8cddaf11bdb7e59d70f9f0b67b1dbff26"
+      },
+      "overlay": {
+        "profile": "lines4",
+        "input_sha256": "a9310bce91d5cbdad3715526cfdaa2a6908ed3416718616c33e622012bb1170c",
+        "output_sha256": "ac82d6460b1d692e7b8be9026e69c2b88a985705163c5ff3d06a2f5453e301ac"
+      },
+      "target_sha256": "1078a12cab90aafb6d3643250eeb49851868498728422774d3bd8b935d01b0da",
+      "labels_sha256": "f0f08f6618df55714a18b10c734ff45b196846e90450dd1c63e1bd2446311bc4",
+      "frames": [
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 1221,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "second": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 10644533,
+            "over16": 3712
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 11759,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 99971,
+            "rgb_sse": 10228676,
+            "over16": 3180,
+            "clean_max_channel_sum": 182298,
+            "clean_over16": 708
+          },
+          "second": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 5931742,
+            "over16": 1937
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 12645,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 104122,
+            "rgb_sse": 8547351,
+            "over16": 3055,
+            "clean_max_channel_sum": 170633,
+            "clean_over16": 668
+          },
+          "second": {
+            "pixels": 62135,
+            "rgb_sse": 6479293,
+            "over16": 1839,
+            "clean_max_channel_sum": 142625,
+            "clean_over16": 478
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 6297634,
+            "over16": 1858
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 15796,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 107241,
+            "rgb_sse": 9469272,
+            "over16": 3781,
+            "clean_max_channel_sum": 235480,
+            "clean_over16": 1366
+          },
+          "second": {
+            "pixels": 65620,
+            "rgb_sse": 6157223,
+            "over16": 2001,
+            "clean_max_channel_sum": 170821,
+            "clean_over16": 773
+          },
+          "third": {
+            "pixels": 63999,
+            "rgb_sse": 6294697,
+            "over16": 1657,
+            "clean_max_channel_sum": 202356,
+            "clean_over16": 319
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 7944178,
+            "over16": 2636
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 143576,
+            "over16": 125
+          },
+          "first": {
+            "pixels": 94596,
+            "rgb_sse": 8772768,
+            "over16": 3164,
+            "clean_max_channel_sum": 199118,
+            "clean_over16": 993
+          },
+          "second": {
+            "pixels": 67416,
+            "rgb_sse": 6013860,
+            "over16": 2366,
+            "clean_max_channel_sum": 195774,
+            "clean_over16": 1112
+          },
+          "third": {
+            "pixels": 70544,
+            "rgb_sse": 6082793,
+            "over16": 1545,
+            "clean_max_channel_sum": 184219,
+            "clean_over16": 338
+          },
+          "rim": {
+            "pixels": 36396,
+            "rgb_sse": 8024309,
+            "over16": 2469
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 111736,
+            "rgb_sse": 9157153,
+            "over16": 3338,
+            "clean_max_channel_sum": 240612,
+            "clean_over16": 1316
+          },
+          "second": {
+            "pixels": 65299,
+            "rgb_sse": 7014213,
+            "over16": 1886,
+            "clean_max_channel_sum": 152496,
+            "clean_over16": 737
+          },
+          "third": {
+            "pixels": 71085,
+            "rgb_sse": 5467072,
+            "over16": 1335,
+            "clean_max_channel_sum": 198985,
+            "clean_over16": 236
+          },
+          "rim": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "second": {
+            "pixels": 81245,
+            "rgb_sse": 6735644,
+            "over16": 2037,
+            "clean_max_channel_sum": 197017,
+            "clean_over16": 842
+          },
+          "third": {
+            "pixels": 70518,
+            "rgb_sse": 5472217,
+            "over16": 1202,
+            "clean_max_channel_sum": 157465,
+            "clean_over16": 257
+          },
+          "rim": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          }
+        }
+      ]
+    },
+    "64": {
+      "case": 1,
+      "camera": [
+        74,
+        122,
+        69,
+        0
+      ],
+      "sharp": true,
+      "clean": {
+        "profile": "lines4-bridge",
+        "input_sha256": "5ec5ef7753290586aba473d4640358fd576507943b1f3061ad79dc4ce848c584",
+        "output_sha256": "1376f8a2474f9ceb2bc2001787cf6323a77613ddd27e99b3c6e571d847ca3ed9",
+        "mode": 64,
+        "motion_sha256": "f06ff3d0affb845f51fef8630a625bb6c909e087b6d3d5c18323e8ec64fc3196",
+        "flags": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "overlay": {
+        "profile": "lines4-bridge",
+        "input_sha256": "a9310bce91d5cbdad3715526cfdaa2a6908ed3416718616c33e622012bb1170c",
+        "output_sha256": "44b4f53b5505e8c0f2a547b14855234fff57f58c3918a26dd6665b95b4967f90",
+        "mode": 64,
+        "motion_sha256": "9e6162b759ca2cb54fe9e70399e0d8cc495118aaf64f01e8fe7aa6f5d9da27d2",
+        "flags": [
+          3,
+          3,
+          3,
+          3,
+          1,
+          1
+        ]
+      },
+      "target_sha256": "1078a12cab90aafb6d3643250eeb49851868498728422774d3bd8b935d01b0da",
+      "labels_sha256": "f0f08f6618df55714a18b10c734ff45b196846e90450dd1c63e1bd2446311bc4",
+      "frames": [
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 1221,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "second": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 10644533,
+            "over16": 3712
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 11759,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 99971,
+            "rgb_sse": 10297178,
+            "over16": 3221,
+            "clean_max_channel_sum": 187919,
+            "clean_over16": 771
+          },
+          "second": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 6047519,
+            "over16": 1931
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 12537,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 104122,
+            "rgb_sse": 8479566,
+            "over16": 2999,
+            "clean_max_channel_sum": 168928,
+            "clean_over16": 648
+          },
+          "second": {
+            "pixels": 62135,
+            "rgb_sse": 6318933,
+            "over16": 1794,
+            "clean_max_channel_sum": 140389,
+            "clean_over16": 443
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 6313706,
+            "over16": 1931
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 16242,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 107241,
+            "rgb_sse": 10265871,
+            "over16": 3865,
+            "clean_max_channel_sum": 250246,
+            "clean_over16": 1533
+          },
+          "second": {
+            "pixels": 65620,
+            "rgb_sse": 6030157,
+            "over16": 1841,
+            "clean_max_channel_sum": 165317,
+            "clean_over16": 544
+          },
+          "third": {
+            "pixels": 63999,
+            "rgb_sse": 6369237,
+            "over16": 1664,
+            "clean_max_channel_sum": 196655,
+            "clean_over16": 352
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 8812902,
+            "over16": 2711
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 128553,
+            "over16": 129
+          },
+          "first": {
+            "pixels": 94596,
+            "rgb_sse": 9556266,
+            "over16": 3401,
+            "clean_max_channel_sum": 217166,
+            "clean_over16": 1306
+          },
+          "second": {
+            "pixels": 67416,
+            "rgb_sse": 5927939,
+            "over16": 1921,
+            "clean_max_channel_sum": 183522,
+            "clean_over16": 731
+          },
+          "third": {
+            "pixels": 70544,
+            "rgb_sse": 6112268,
+            "over16": 1548,
+            "clean_max_channel_sum": 179135,
+            "clean_over16": 333
+          },
+          "rim": {
+            "pixels": 36396,
+            "rgb_sse": 7684814,
+            "over16": 2567
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 111736,
+            "rgb_sse": 12641824,
+            "over16": 4618,
+            "clean_max_channel_sum": 347883,
+            "clean_over16": 2608
+          },
+          "second": {
+            "pixels": 65299,
+            "rgb_sse": 7209466,
+            "over16": 1771,
+            "clean_max_channel_sum": 159927,
+            "clean_over16": 621
+          },
+          "third": {
+            "pixels": 71085,
+            "rgb_sse": 5931718,
+            "over16": 1500,
+            "clean_max_channel_sum": 202029,
+            "clean_over16": 345
+          },
+          "rim": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "second": {
+            "pixels": 81245,
+            "rgb_sse": 7464129,
+            "over16": 2378,
+            "clean_max_channel_sum": 227861,
+            "clean_over16": 1031
+          },
+          "third": {
+            "pixels": 70518,
+            "rgb_sse": 5422631,
+            "over16": 1219,
+            "clean_max_channel_sum": 159539,
+            "clean_over16": 255
+          },
+          "rim": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          }
+        }
+      ]
+    },
+    "65": {
+      "case": 1,
+      "camera": [
+        74,
+        122,
+        69,
+        0
+      ],
+      "sharp": true,
+      "clean": {
+        "profile": "lines4-bridge",
+        "input_sha256": "5ec5ef7753290586aba473d4640358fd576507943b1f3061ad79dc4ce848c584",
+        "output_sha256": "1376f8a2474f9ceb2bc2001787cf6323a77613ddd27e99b3c6e571d847ca3ed9",
+        "mode": 65,
+        "motion_sha256": "f06ff3d0affb845f51fef8630a625bb6c909e087b6d3d5c18323e8ec64fc3196",
+        "flags": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "overlay": {
+        "profile": "lines4-bridge",
+        "input_sha256": "a9310bce91d5cbdad3715526cfdaa2a6908ed3416718616c33e622012bb1170c",
+        "output_sha256": "f20bdcae41952c43a5003346b9517cdcd1042d68bfab81b56c49d5b9c6e120b6",
+        "mode": 65,
+        "motion_sha256": "c54749b8c7b5fa197a7bf2266f07c3685bfcbabdde4958ab2e218f9a6e6c0413",
+        "flags": [
+          3,
+          3,
+          3,
+          3,
+          1,
+          1
+        ]
+      },
+      "target_sha256": "1078a12cab90aafb6d3643250eeb49851868498728422774d3bd8b935d01b0da",
+      "labels_sha256": "f0f08f6618df55714a18b10c734ff45b196846e90450dd1c63e1bd2446311bc4",
+      "frames": [
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 1221,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "second": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 10644533,
+            "over16": 3712
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 11759,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 99971,
+            "rgb_sse": 10298296,
+            "over16": 3213,
+            "clean_max_channel_sum": 188230,
+            "clean_over16": 776
+          },
+          "second": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 6030839,
+            "over16": 1959
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 12546,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 104122,
+            "rgb_sse": 8486618,
+            "over16": 3010,
+            "clean_max_channel_sum": 168996,
+            "clean_over16": 648
+          },
+          "second": {
+            "pixels": 62135,
+            "rgb_sse": 6413655,
+            "over16": 1826,
+            "clean_max_channel_sum": 141950,
+            "clean_over16": 474
+          },
+          "third": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 6282733,
+            "over16": 1925
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 16263,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 107241,
+            "rgb_sse": 10280010,
+            "over16": 3858,
+            "clean_max_channel_sum": 250895,
+            "clean_over16": 1528
+          },
+          "second": {
+            "pixels": 65620,
+            "rgb_sse": 6037160,
+            "over16": 1843,
+            "clean_max_channel_sum": 165738,
+            "clean_over16": 545
+          },
+          "third": {
+            "pixels": 63999,
+            "rgb_sse": 6453381,
+            "over16": 1698,
+            "clean_max_channel_sum": 198988,
+            "clean_over16": 381
+          },
+          "rim": {
+            "pixels": 37728,
+            "rgb_sse": 8820742,
+            "over16": 2722
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 111744,
+            "rgb_sse": 128727,
+            "over16": 129
+          },
+          "first": {
+            "pixels": 94596,
+            "rgb_sse": 9555679,
+            "over16": 3396,
+            "clean_max_channel_sum": 217133,
+            "clean_over16": 1305
+          },
+          "second": {
+            "pixels": 67416,
+            "rgb_sse": 5929143,
+            "over16": 1916,
+            "clean_max_channel_sum": 183601,
+            "clean_over16": 734
+          },
+          "third": {
+            "pixels": 70544,
+            "rgb_sse": 6112408,
+            "over16": 1554,
+            "clean_max_channel_sum": 179192,
+            "clean_over16": 336
+          },
+          "rim": {
+            "pixels": 36396,
+            "rgb_sse": 7685230,
+            "over16": 2567
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 111736,
+            "rgb_sse": 12641696,
+            "over16": 4618,
+            "clean_max_channel_sum": 347882,
+            "clean_over16": 2608
+          },
+          "second": {
+            "pixels": 65299,
+            "rgb_sse": 7209121,
+            "over16": 1771,
+            "clean_max_channel_sum": 159936,
+            "clean_over16": 620
+          },
+          "third": {
+            "pixels": 71085,
+            "rgb_sse": 5930887,
+            "over16": 1500,
+            "clean_max_channel_sum": 202036,
+            "clean_over16": 345
+          },
+          "rim": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          }
+        },
+        {
+          "foreground": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          },
+          "first": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0,
+            "clean_max_channel_sum": 0,
+            "clean_over16": 0
+          },
+          "second": {
+            "pixels": 81245,
+            "rgb_sse": 7464144,
+            "over16": 2378,
+            "clean_max_channel_sum": 227862,
+            "clean_over16": 1031
+          },
+          "third": {
+            "pixels": 70518,
+            "rgb_sse": 5422797,
+            "over16": 1219,
+            "clean_max_channel_sum": 159537,
+            "clean_over16": 255
+          },
+          "rim": {
+            "pixels": 0,
+            "rgb_sse": 0,
+            "over16": 0
+          }
+        }
+      ]
+    }
+  }
+}

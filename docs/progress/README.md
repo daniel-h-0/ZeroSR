@@ -2,6 +2,8 @@
 
 [**Arena 0.7.0 fast camera turns**](camera/README.md) · [Download the latest comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html)
 
+[Gale foliage comparison](gale/README.md) shows frames 6–8 with independent and shared motion. [Background recovery](../../tools/diagnostics/OCCLUSION.md) measures errors after moving objects disappear.
+
 ## Arena 0.6.0 and earlier
 
 [ZeroSR](../../README.md) · **[Download the 0.6.0 comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
@@ -349,3 +351,5 @@ The capture plan at `7c4c97c7` adds six paths for testing turns with the world p
 | Squall · Sadrith Mora | 151555, 36829, 1368 | 0.01, -0.13 | 75° | 0.095t | 0.004 | 0.02 |
 
 Brake and Vault reverse yaw during the roll. Swoop adds 2.75 × t to X in world units, so pure-rotation scoring does not apply. Squall leaves the HUD visible. Exclude it when measuring world motion. None of the paths exercise an animated foreground.
+
+The [six-route replay](gale/README.md#six-openmw-routes) used OpenMW 0.52 RC2 and the capture timing at `9f787005`. Hold each pose for twelve render ticks. Request Cinder on tick 10 and the other five on tick 2, including the reference captures and 4× MSAA inputs. At tick 2, Cinder’s repeated final pose had matching camera logs but differed by over 11 RGB levels on average at every resolution. At tick 10 the repeats matched. The capture scripts and game files stay outside this repository.

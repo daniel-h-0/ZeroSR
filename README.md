@@ -6,6 +6,8 @@ ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
 
+[Shared motion on foliage](docs/progress/gale/README.md) compares a one-frame error on OpenMW’s Gale route. The [occlusion test](tools/diagnostics/OCCLUSION.md) measures how long errors last when moving objects uncover the background.
+
 ## Fast camera turns in Arena 0.7.0
 
 [**Compare the two versions offline**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html) · [Seven OpenMW replays](docs/progress/camera/README.md) · [Vulkan field export](vulkan/README.md#motion-diagnostics)

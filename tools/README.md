@@ -6,6 +6,7 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 
 | Task | Tool or guide |
 |---|---|
+| Measure foreground edges and the first three frames of exposed scenery | [Occlusion test](diagnostics/OCCLUSION.md) |
 | Measure thin lines, color boundaries and motion errors | [Diagnostic scripts and replay commands](diagnostics/README.md) |
 | Compare without installing anything | [OpenMW comparisons](../docs/progress/camera/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html) |
 | Frame reconstruction | [OpenMW camera turn](../docs/how-it-works.md) |
