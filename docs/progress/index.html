@@ -31,7 +31,7 @@ p{margin:12px 0}footer{border-top:1px solid #334144;margin-top:18px;padding-top:
 <div class="ends" id="scores"></div>
 <div class="mode" id="frames" role="group" aria-label="Frame"></div>
 <p id="caption" aria-live="polite"></p>
-<footer>Drag the divider or select a single image. Scores show mean absolute RGB error in the 192 × 96 crop on a 0–255 scale. Lower is better. Reference uses the 4K render reduced to 1080p. D3D11, Detail off. Nearest-neighbor display. Frame numbers start at zero.</footer>
+<footer>Drag the divider or select a single image. Scores show mean absolute RGB error in the 192 × 96 crop on a 0–255 scale. Lower is better. Reference uses the 4K render reduced to 1080p. Arena 0.4.0, D3D11, Detail off. Nearest-neighbor display. Frame numbers start at zero.</footer>
 </main><script>
 const rows=[
   {
@@ -50,7 +50,7 @@ const rows=[
         "errors": [
           2.3419,
           2.0485,
-          1.9895
+          1.8467
         ],
         "meta": "Gust · 540p → 1080p · frame 15"
       },
@@ -65,7 +65,7 @@ const rows=[
         "errors": [
           3.1302,
           2.2607,
-          2.2316
+          2.1426
         ],
         "meta": "Gust · 540p → 1080p · frame 16"
       },
@@ -80,7 +80,7 @@ const rows=[
         "errors": [
           3.1011,
           2.4963,
-          2.4963
+          2.3288
         ],
         "meta": "Gust · 540p → 1080p · frame 17"
       }
@@ -102,7 +102,7 @@ const rows=[
         "errors": [
           1.5834,
           1.2058,
-          1.2068
+          1.1903
         ],
         "meta": "Rush · 540p → 1080p · frame 6"
       },
@@ -117,7 +117,7 @@ const rows=[
         "errors": [
           1.7229,
           1.2736,
-          1.2225
+          1.2052
         ],
         "meta": "Rush · 540p → 1080p · frame 7"
       },
@@ -132,7 +132,7 @@ const rows=[
         "errors": [
           1.5618,
           1.3032,
-          1.2571
+          1.2408
         ],
         "meta": "Rush · 540p → 1080p · frame 8"
       }
@@ -154,7 +154,7 @@ const rows=[
         "errors": [
           3.4237,
           3.1149,
-          3.0916
+          2.8853
         ],
         "meta": "Skiff · 720p → 1080p · frame 10"
       },
@@ -169,7 +169,7 @@ const rows=[
         "errors": [
           3.7913,
           3.365,
-          3.3599
+          3.1092
         ],
         "meta": "Skiff · 720p → 1080p · frame 11"
       },
@@ -184,7 +184,7 @@ const rows=[
         "errors": [
           3.9538,
           3.642,
-          3.6408
+          3.3852
         ],
         "meta": "Skiff · 720p → 1080p · frame 12"
       }
@@ -206,7 +206,7 @@ const rows=[
         "errors": [
           2.6717,
           2.4125,
-          2.4132
+          2.7388
         ],
         "meta": "Thicket · 720p → 1080p · frame 14"
       },
@@ -221,7 +221,7 @@ const rows=[
         "errors": [
           3.1918,
           2.8605,
-          2.8618
+          3.2129
         ],
         "meta": "Thicket · 720p → 1080p · frame 15"
       },
@@ -236,7 +236,7 @@ const rows=[
         "errors": [
           3.2676,
           3.0493,
-          3.051
+          3.3723
         ],
         "meta": "Thicket · 720p → 1080p · frame 16"
       }
@@ -258,7 +258,7 @@ const rows=[
         "errors": [
           3.5732,
           4.0086,
-          4.0003
+          3.693
         ],
         "meta": "Jetty · 720p → 1080p · frame 6"
       },
@@ -273,7 +273,7 @@ const rows=[
         "errors": [
           3.8583,
           4.2544,
-          4.2492
+          3.9038
         ],
         "meta": "Jetty · 720p → 1080p · frame 7"
       },
@@ -288,7 +288,7 @@ const rows=[
         "errors": [
           4.1816,
           4.515,
-          4.5112
+          4.1125
         ],
         "meta": "Jetty · 720p → 1080p · frame 8"
       }
@@ -310,7 +310,7 @@ const rows=[
         "errors": [
           1.719,
           1.9182,
-          1.9366
+          1.9216
         ],
         "meta": "Rush · 540p → 1080p · frame 8"
       },
@@ -325,7 +325,7 @@ const rows=[
         "errors": [
           1.7984,
           2.0728,
-          2.0475
+          2.0352
         ],
         "meta": "Rush · 540p → 1080p · frame 9"
       },
@@ -340,7 +340,7 @@ const rows=[
         "errors": [
           1.8321,
           2.0467,
-          2.043
+          2.0285
         ],
         "meta": "Rush · 540p → 1080p · frame 10"
       }
@@ -354,7 +354,7 @@ rows.forEach((r,i)=>list.add(new Option((i+1)+' / '+rows.length+'   '+r.name,i))
 function show(k){
  view=k;buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)));
  stage.classList.toggle('single',k!==0);
- $('gt').hidden=k!==3;$('a').hidden=k===2||k===3;
+ $('gt').hidden=k!==3;$('a').hidden=k===2||k===3;$('b').hidden=k===1||k===3;
  stage.style.setProperty('--at',(k===1?100:slider.value)+'%');
 }
 function frame(r,j){
@@ -368,7 +368,7 @@ function frame(r,j){
  $('scores').replaceChildren(...labels.slice(0,2).map((x,k)=>{let s=document.createElement('span');s.textContent=x+'  ·  '+f.errors[first+k].toFixed(3);return s}));
  const delta=f.errors[2]-f.errors[1];
  $('caption').textContent=first ? (Math.abs(delta)<.00005 ? 'Both versions have the same mean error to four decimal places.' :
-   'Lines 4 has '+Math.abs(delta).toFixed(4)+(delta<0?' lower':' higher')+' mean RGB error than Lines 3 in this crop.') : j===1?r.desc:(j===0?'Previous':'Next')+' frame at the same coordinates. The caption describes frame '+r.sequence[1].frame+'.';
+   'Mean RGB error '+(delta<0?'fell':'rose')+' by '+Math.abs(delta).toFixed(4)+' levels from Lines 3 to Lines 4 in this crop.') : j===1?r.desc:(j===0?'Previous':'Next')+' frame at the same coordinates. The caption describes frame '+r.sequence[1].frame+'.';
 }
 function load(i){
  list.selectedIndex=(i+rows.length)%rows.length;const r=rows[list.selectedIndex];

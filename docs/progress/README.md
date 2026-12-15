@@ -1,6 +1,6 @@
 # Lines 2, 3 and 4 reconstruction quality
 
-[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
+[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
 
 [Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
 
@@ -12,32 +12,48 @@ The offline viewer includes the previous and next frames for each crop. Open the
 
 ## Lines 4 results
 
-The images and hashes below use [Arena 0.3.0](https://github.com/daniel-h-0/ZeroSR/tree/arena-v0.3.0). The [subsequent shader optimization](../../vulkan/README.md#lines-4-register-use) can change individual pixel values.
+The Lines 4 images come from the [Arena 0.4.0 Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.4.0), with independent motion and Detail off on an RTX 5080. The [earlier viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) predates both the register optimization and the stroke filter.
 
-The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) switches between Lines 2 vs 3 and Lines 3 vs 4 without moving the selected frame. The same six crops and their neighboring frames are used for both pairs. Replaying the original inputs with the new Windows build reproduced all five Lines 3 stream hashes.
+The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) switches between Lines 2 vs 3 and Lines 3 vs 4 without moving the selected frame. The same six crops and their neighboring frames are used for both pairs. Replaying the original inputs with the new Windows build reproduced all five Lines 3 stream hashes.
 
 Each value links to the original 192 × 96 PNG. The scores are mean absolute RGB error in that crop, out of 255. Lower is better.
 
 | Route, input height · frame | Lines 3 | Lines 4 | Reduced 4K |
 |---|---:|---:|---|
-| Gust-540 · 16 | [2.2607](gust-lines3.png) | [2.2316](gust-lines4.png) | [Reference](gust-truth.png) |
-| Rush-540 · 7 | [1.2736](rush-lines3.png) | [1.2225](rush-lines4.png) | [Reference](rush-truth.png) |
-| Skiff-720 · 11 | [3.3650](skiff-lines3.png) | [3.3599](skiff-lines4.png) | [Reference](skiff-truth.png) |
-| Thicket-720 · 15 | [2.8605](thicket-lines3.png) | [2.8618](thicket-lines4.png) | [Reference](thicket-truth.png) |
-| Jetty-720 · 7 | [4.2544](jetty-lines3.png) | [4.2492](jetty-lines4.png) | [Reference](jetty-truth.png) |
-| Rush-540 · 9 | [2.0728](wood-lines3.png) | [2.0475](wood-lines4.png) | [Reference](wood-truth.png) |
+| Gust-540 · 16 | [2.2607](gust-lines3.png) | [2.1426](gust-lines4.png) | [Reference](gust-truth.png) |
+| Rush-540 · 7 | [1.2736](rush-lines3.png) | [1.2052](rush-lines4.png) | [Reference](rush-truth.png) |
+| Skiff-720 · 11 | [3.3650](skiff-lines3.png) | [3.1092](skiff-lines4.png) | [Reference](skiff-truth.png) |
+| Thicket-720 · 15 | [2.8605](thicket-lines3.png) | [3.2129](thicket-lines4.png) | [Reference](thicket-truth.png) |
+| Jetty-720 · 7 | [4.2544](jetty-lines3.png) | [3.9038](jetty-lines4.png) | [Reference](jetty-truth.png) |
+| Rush-540 · 9 | [2.0728](wood-lines3.png) | [2.0352](wood-lines4.png) | [Reference](wood-truth.png) |
 
-Across the 18 crops, 12 improved, five worsened and one was unchanged to four decimal places. The largest absolute difference was 0.0590 levels. These positions were selected for the older Lines 2 vs 3 comparison. They do not measure average game quality.
+Lines 4 reduced error in 14 of 18 crops compared with Lines 3. All three Jetty frames improved. All three Thicket frames got worse, as did frame 8 of the wood crop. We kept the positions from the Lines 2 vs 3 comparison. The sample is too small and too selective to estimate average game quality.
 
 ### Motion selection and color edges
 
 1. When local motion differs from the camera estimate, [consensus](../../history.hlsl) favors one of the two vectors. A vector between them can land on a third surface.
 2. [Reconstruction](../../recurrent.hlsl) checks the variance within each earlier 2 × 2 footprint for evidence of a thin line. It also checks the current screen-space edge map at the previous sample positions to reduce HUD copies. Both steps affect history.
 3. The display pass estimates color coverage in a 5 × 5 neighborhood where luma alone provides little contrast. This correction stays out of the next frame’s history.
+4. A [learned filter](../../stroke_weights.hlsl) uses those same 25 brightness samples to adjust narrow strokes before display. It makes no change to saved history, the spatial model, recurrent weights or the 720p motion format.
 
-The spatial model, recurrent weights and 720p motion format are unchanged. On the [wire test](../../tools/diagnostics/README.md#thin-lines-and-gaps) the share of weak sections fell from 6.47% to 6.44%. On the [equal-brightness test](../../tools/diagnostics/README.md#color-boundaries), applying the new display correction alone to Lines 3 reduced the share of large errors from 3.78% to 1.49%.
+### Thin lines and gaps
 
-### Full-frame comparisons
+On the [12-case chart](../../tools/diagnostics/README.md#thin-lines-and-gaps), the share of weak line sections was 6.47% for Lines 3, 6.44% for the initial Lines 4 and 5.25% with the filter. These desktop development measurements used independent motion and Detail off.
+
+| 540p OpenMW test | Initial Lines 4 | Lines 4 with filter |
+|---|---:|---:|
+| Jetty rigging below half contrast | 2.23% | 0.34% |
+| Gust gaps below half contrast | 2.25% | 2.70% |
+
+Gust’s rigging error fell from 4.77 to 4.24 luma levels while more gaps lost contrast. The filter can strengthen a rope and also make two neighboring ropes harder to distinguish. The Jetty test here uses a separate 540p render. The gallery uses 720p.
+
+Across ten single-sample OpenMW development routes at 540p, the filter build differed from Lines 3 by −0.002 dB against reduced 4K and +0.070 dB against native 1080p. The average absolute error in frame-to-frame change fell from 2.392 to 2.368 levels. [Training and validation setup](../experiments.md#thin-stroke-training-data)
+
+### Initial Lines 4 measurements
+
+The following color and full-frame results predate the learned stroke filter. On the [equal-brightness test](../../tools/diagnostics/README.md#color-boundaries), applying the new display correction alone to Lines 3 reduced the share of large errors from 3.78% to 1.49%.
+
+#### Full-frame comparisons
 
 The first three rows use OpenMW. The last three are procedural controls. Each change is the warm RGB PSNR difference in dB with independent motion and Detail off. Positive values favor Lines 4.
 

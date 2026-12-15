@@ -1,6 +1,6 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
@@ -8,9 +8,9 @@ ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the
 
 ## Lines 4 preview
 
-Press **P** in the [Windows arena](tools/arena/README.md) to compare Lines 3 and 4. **E** returns to Lines 2 and 3. The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) opens on the new pair.
+Press **P** in the [Windows arena](tools/arena/README.md) to compare Lines 3 and 4. **E** returns to Lines 2 and 3. The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) opens on the new pair.
 
-Lines 4 changes motion selection at object boundaries and checks for screen-fixed edges before reusing earlier samples. A separate display filter handles edges between colors of similar brightness. On the six existing OpenMW crops, the change in mean RGB error is less than 0.06 levels out of 255 in either direction. [Results and replay commands](docs/progress/README.md#lines-4-results) · [Motion and color tests](tools/diagnostics/README.md) · [Turnip compiler results](vulkan/README.md#lines-4-register-use)
+Lines 4 changes motion selection at object boundaries and checks for screen-fixed edges before reusing earlier samples. A separate display filter handles edges between colors of similar brightness. Arena 0.4.0 adds a learned filter for thin strokes. In the 720p Jetty crop, mean RGB error fell from 4.25 to 3.90 versus Lines 3. In Thicket it rose from 2.86 to 3.21. [Results and replay commands](docs/progress/README.md#lines-4-results) · [Motion and color tests](tools/diagnostics/README.md) · [Turnip compiler results](vulkan/README.md#lines-4-register-use)
 
 ## Lines 2 vs. Lines 3
 
@@ -24,7 +24,7 @@ Lines 3 revises the camera fit and uses a recurrent filter to control how much c
 
 ## Tools
 
-[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
+[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
 
 Extract the whole ZIP, then open **live.exe** for a live **Lines 2 vs Lines 3** split. Press **P** for Lines 3 vs Lines 4, **E** to restore the original split or **S** for Pivot 2 vs Lines. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
 
@@ -104,7 +104,7 @@ Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.
 - [Compare another model](comparison/README.md) using the same motion estimates, resets and reference frames. The optional training kit is a separate input.
 - [Build the headless Vulkan runner](vulkan/README.md) and run its regression suite without any game files. Use your own consecutive RGBA8 frames for visual comparisons.
 - The direct [1.5×](direct15/ZeroSR15.z15) and [2×](direct15/ZeroSR20.z20) models ship with their [ArtCNN notice](direct15/NOTICE.txt). Each predicts a brightness correction for an RGB reconstruction.
-- [Checked motion](vulkan/README.md#optional-zerofg-motion) reuses coarse estimates from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p. The default path estimates motion from color alone. In [24 controlled rolls](tools/diagnostics/README.md#shared-motion), mode 62 supplied all 144 camera records without a reset. Live exchange and its cost remain untested.
+- [Checked motion](vulkan/README.md#optional-zerofg-motion) reuses coarse estimates from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p. The default path estimates motion from color alone. In [24 controlled rolls](tools/diagnostics/README.md#shared-motion), mode 62 supplied all 144 camera records without a reset. The adapter also accepts mode 63. Live exchange and its cost remain untested.
 - [Android and Hexagon builds](vulkan/README.md#android-and-hexagon). The system, Turnip and Turnip plus HTP builds compiled. The optional [packed controller](vulkan/README.md#packed-controller) reduced register use in the offline Turnip compiler. End-to-end handheld timing is unverified.
 
 The gallery and PDF use OpenMW renders of *The Elder Scrolls III: Morrowind* and measured model outputs. Training data, full game recordings, drivers and vendor SDKs are separate.

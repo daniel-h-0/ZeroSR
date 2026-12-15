@@ -1,13 +1,13 @@
 # ZeroSR tools
 
-**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.3.0) · [Arena controls](arena/README.md)
+**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.4.0) · [Arena controls](arena/README.md)
 
 Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **P** compares Lines 3 and 4, **E** restores the default pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
 
 | Task | Tool or guide |
 |---|---|
 | Measure thin lines, color boundaries and motion errors | [Diagnostic scripts and replay commands](diagnostics/README.md) |
-| Compare without installing anything | [OpenMW comparisons](../docs/progress/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) |
+| Compare without installing anything | [OpenMW comparisons](../docs/progress/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) |
 | Frame reconstruction | [OpenMW camera turn](../docs/how-it-works.md) |
 | Test model predictions | [Replay a 1080p prediction stream](../docs/experiments.md#spatial-model-evaluation) or [export measured motion](../docs/experiments.md#motion-export-from-the-arena) |
 | Inspect a moving edge | [Upscaler Arena](arena/README.md#comparison-controls) · freeze with **F**, blink with **Q**, magnify with the right mouse button |
@@ -15,9 +15,10 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 | Measure local GPU time | **Benchmark.cmd** runs a fast camera turn with a moving sign and HUD |
 | Compare the same raw input repeatedly | [Desktop replay and timing](arena/README.md#raw-rgba8-replay) |
 | Import compatible spatial networks | [CNN1 converter](arena/cnn_export.py) and [optional controls](arena/README.md#optional-comparison-files) |
+| Check what survives a disappearing HUD | [Paired overlay test](diagnostics/README.md#hud-removal) |
 | Test Vulkan, Android or checked motion | [Portable replay](../vulkan/README.md) and [measurement notes](../docs/results.md) |
 
-ZIP SHA-256 for v0.3.0 is `57549b86ffab91de2ee689e845d8dabe97fc1d0ca68f3899f390f86a14f70b3b`.
+ZIP SHA-256 for v0.4.0 is `1945b12a289082c20eec7f358d57839ff25cdce071bac814dc19d171a0cbf7f8`.
 
 ## Build from source
 
