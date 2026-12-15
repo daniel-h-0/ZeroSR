@@ -28,6 +28,9 @@
           "sha256": "9cebd0ccdc719f0d097279c8271d77528834d961c84e869162838efa0b276990",
           "psnr": 36.2285,
           "native": 34.5068
+        },
+        "lines4": {
+          "sha256": "65be9a864a5c22680427b3d1e340a864382b9676ab529d245ad65d6fe9e2ac6b"
         }
       }
     },
@@ -55,6 +58,9 @@
           "sha256": "3c987850ada198995465f8119c3260b541f3673b7615632db1e5440f43fd336a",
           "psnr": 41.5068,
           "native": 41.0326
+        },
+        "lines4": {
+          "sha256": "22596ab5538e72a2329651991b83a9398e9addc83d609a485650d7cc82f97d55"
         }
       }
     },
@@ -82,6 +88,9 @@
           "sha256": "29dad4a987c724614b3971d59a6e85b1808e88cc17067955edd26f3ccba3295a",
           "psnr": 39.7688,
           "native": 36.5743
+        },
+        "lines4": {
+          "sha256": "5cc7e8cf373d874ae4bd3125e51a666472e566e44300fb7ca4a95a4c188bcc7e"
         }
       }
     },
@@ -109,6 +118,9 @@
           "sha256": "68295429410b15b1ae1d04be5f9cc123e8f72851ee1c45b1afe2e8cf11eb53d9",
           "psnr": 41.0663,
           "native": 41.0372
+        },
+        "lines4": {
+          "sha256": "07ea00f9b63bd1bfa42c5be43793c3317ac1a87296e9cb6a891bec9d5a51e29f"
         }
       }
     },
@@ -136,6 +148,9 @@
           "sha256": "638fc6afb586d045720cf19b61019277ee5d27bf9b2590aa660dd31ce1901314",
           "psnr": 40.3196,
           "native": 36.8679
+        },
+        "lines4": {
+          "sha256": "5e1d40adec003cf738923847e0ab7613d70a0108b52680f3cfe53d022f71555f"
         }
       }
     }
@@ -149,11 +164,13 @@
       "files": [
         "gust-15-lines2.png",
         "gust-15-lines3.png",
+        "gust-15-lines4.png",
         "gust-15-truth.png"
       ],
       "mae": [
         2.3419,
-        2.0485
+        2.0485,
+        1.9895
       ]
     },
     {
@@ -164,11 +181,13 @@
       "files": [
         "gust-lines2.png",
         "gust-lines3.png",
+        "gust-lines4.png",
         "gust-truth.png"
       ],
       "mae": [
         3.1302,
-        2.2607
+        2.2607,
+        2.2316
       ]
     },
     {
@@ -179,10 +198,12 @@
       "files": [
         "gust-17-lines2.png",
         "gust-17-lines3.png",
+        "gust-17-lines4.png",
         "gust-17-truth.png"
       ],
       "mae": [
         3.1011,
+        2.4963,
         2.4963
       ]
     },
@@ -194,11 +215,13 @@
       "files": [
         "rush-6-lines2.png",
         "rush-6-lines3.png",
+        "rush-6-lines4.png",
         "rush-6-truth.png"
       ],
       "mae": [
         1.5834,
-        1.2058
+        1.2058,
+        1.2068
       ]
     },
     {
@@ -209,11 +232,13 @@
       "files": [
         "rush-lines2.png",
         "rush-lines3.png",
+        "rush-lines4.png",
         "rush-truth.png"
       ],
       "mae": [
         1.7229,
-        1.2736
+        1.2736,
+        1.2225
       ]
     },
     {
@@ -224,11 +249,13 @@
       "files": [
         "rush-8-lines2.png",
         "rush-8-lines3.png",
+        "rush-8-lines4.png",
         "rush-8-truth.png"
       ],
       "mae": [
         1.5618,
-        1.3032
+        1.3032,
+        1.2571
       ]
     },
     {
@@ -239,11 +266,13 @@
       "files": [
         "skiff-10-lines2.png",
         "skiff-10-lines3.png",
+        "skiff-10-lines4.png",
         "skiff-10-truth.png"
       ],
       "mae": [
         3.4237,
-        3.1149
+        3.1149,
+        3.0916
       ]
     },
     {
@@ -254,11 +283,13 @@
       "files": [
         "skiff-lines2.png",
         "skiff-lines3.png",
+        "skiff-lines4.png",
         "skiff-truth.png"
       ],
       "mae": [
         3.7913,
-        3.365
+        3.365,
+        3.3599
       ]
     },
     {
@@ -269,11 +300,13 @@
       "files": [
         "skiff-12-lines2.png",
         "skiff-12-lines3.png",
+        "skiff-12-lines4.png",
         "skiff-12-truth.png"
       ],
       "mae": [
         3.9538,
-        3.642
+        3.642,
+        3.6408
       ]
     },
     {
@@ -284,11 +317,13 @@
       "files": [
         "thicket-14-lines2.png",
         "thicket-14-lines3.png",
+        "thicket-14-lines4.png",
         "thicket-14-truth.png"
       ],
       "mae": [
         2.6717,
-        2.4125
+        2.4125,
+        2.4132
       ]
     },
     {
@@ -299,11 +334,13 @@
       "files": [
         "thicket-lines2.png",
         "thicket-lines3.png",
+        "thicket-lines4.png",
         "thicket-truth.png"
       ],
       "mae": [
         3.1918,
-        2.8605
+        2.8605,
+        2.8618
       ]
     },
     {
@@ -314,11 +351,13 @@
       "files": [
         "thicket-16-lines2.png",
         "thicket-16-lines3.png",
+        "thicket-16-lines4.png",
         "thicket-16-truth.png"
       ],
       "mae": [
         3.2676,
-        3.0493
+        3.0493,
+        3.051
       ]
     },
     {
@@ -329,11 +368,13 @@
       "files": [
         "jetty-6-lines2.png",
         "jetty-6-lines3.png",
+        "jetty-6-lines4.png",
         "jetty-6-truth.png"
       ],
       "mae": [
         3.5732,
-        4.0086
+        4.0086,
+        4.0003
       ]
     },
     {
@@ -344,11 +385,13 @@
       "files": [
         "jetty-lines2.png",
         "jetty-lines3.png",
+        "jetty-lines4.png",
         "jetty-truth.png"
       ],
       "mae": [
         3.8583,
-        4.2544
+        4.2544,
+        4.2492
       ]
     },
     {
@@ -359,11 +402,13 @@
       "files": [
         "jetty-8-lines2.png",
         "jetty-8-lines3.png",
+        "jetty-8-lines4.png",
         "jetty-8-truth.png"
       ],
       "mae": [
         4.1816,
-        4.515
+        4.515,
+        4.5112
       ]
     },
     {
@@ -374,11 +419,13 @@
       "files": [
         "wood-8-lines2.png",
         "wood-8-lines3.png",
+        "wood-8-lines4.png",
         "wood-8-truth.png"
       ],
       "mae": [
         1.719,
-        1.9182
+        1.9182,
+        1.9366
       ]
     },
     {
@@ -389,11 +436,13 @@
       "files": [
         "wood-lines2.png",
         "wood-lines3.png",
+        "wood-lines4.png",
         "wood-truth.png"
       ],
       "mae": [
         1.7984,
-        2.0728
+        2.0728,
+        2.0475
       ]
     },
     {
@@ -404,11 +453,13 @@
       "files": [
         "wood-10-lines2.png",
         "wood-10-lines3.png",
+        "wood-10-lines4.png",
         "wood-10-truth.png"
       ],
       "mae": [
         1.8321,
-        2.0467
+        2.0467,
+        2.043
       ]
     }
   ]

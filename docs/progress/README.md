@@ -1,12 +1,63 @@
-# Lines 2 and Lines 3 reconstruction quality
+# Lines 2, 3 and 4 reconstruction quality
 
-[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
+[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
+
+[Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
 
 Lines 3 reduces the gaps in the Ebonheart rigging and the duplicate outline around the Balmora crosshair. It also introduces bright specks in shadow and distorts part of the rail at the left edge of the Jetty frame.
 
 Each comparison covers a 192 × 96 crop from an OpenMW render of *Morrowind*. The reference averages 2 × 2 blocks of an independent 3840 × 2160 render in display RGB. Scores under the crops give mean absolute RGB error on a 0–255 scale. Lower is better. Coordinates are relative to the upper left. Frame numbers start at zero.
 
 The offline viewer includes the previous and next frames for each crop. Open the downloaded file in a browser or use [index.html](index.html) with the PNGs in this directory.
+
+## Lines 4 results
+
+The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) switches between Lines 2 vs 3 and Lines 3 vs 4 without moving the selected frame. The same six crops and their neighboring frames are used for both pairs. Replaying the original inputs with the new Windows build reproduced all five Lines 3 stream hashes.
+
+Each value links to the original 192 × 96 PNG. The scores are mean absolute RGB error in that crop, out of 255. Lower is better.
+
+| Route, input height · frame | Lines 3 | Lines 4 | Reduced 4K |
+|---|---:|---:|---|
+| Gust-540 · 16 | [2.2607](gust-lines3.png) | [2.2316](gust-lines4.png) | [Reference](gust-truth.png) |
+| Rush-540 · 7 | [1.2736](rush-lines3.png) | [1.2225](rush-lines4.png) | [Reference](rush-truth.png) |
+| Skiff-720 · 11 | [3.3650](skiff-lines3.png) | [3.3599](skiff-lines4.png) | [Reference](skiff-truth.png) |
+| Thicket-720 · 15 | [2.8605](thicket-lines3.png) | [2.8618](thicket-lines4.png) | [Reference](thicket-truth.png) |
+| Jetty-720 · 7 | [4.2544](jetty-lines3.png) | [4.2492](jetty-lines4.png) | [Reference](jetty-truth.png) |
+| Rush-540 · 9 | [2.0728](wood-lines3.png) | [2.0475](wood-lines4.png) | [Reference](wood-truth.png) |
+
+Across the 18 crops, 12 improved, five worsened and one was unchanged to four decimal places. The largest absolute difference was 0.0590 levels. These positions were selected for the older Lines 2 vs 3 comparison. They do not measure average game quality.
+
+### Motion selection and color edges
+
+1. When local motion differs from the camera estimate, [consensus](../../history.hlsl) favors one of the two vectors. A vector between them can land on a third surface.
+2. [Reconstruction](../../recurrent.hlsl) checks the variance within each earlier 2 × 2 footprint for evidence of a thin line. It also checks the current screen-space edge map at the previous sample positions to reduce HUD copies. Both steps affect history.
+3. The display pass estimates color coverage in a 5 × 5 neighborhood where luma alone provides little contrast. This correction stays out of the next frame’s history.
+
+The spatial model, recurrent weights and 720p motion format are unchanged. On the [wire test](../../tools/diagnostics/README.md#thin-lines-and-gaps) the share of weak sections fell from 6.47% to 6.44%. On the [equal-brightness test](../../tools/diagnostics/README.md#color-boundaries), applying the new display correction alone to Lines 3 reduced the share of large errors from 3.78% to 1.49%.
+
+### Full-frame comparisons
+
+The first three rows use OpenMW. The last three are procedural controls. Each change is the warm RGB PSNR difference in dB with independent motion and Detail off. Positive values favor Lines 4.
+
+| Case | Input | Change from Lines 3 |
+|---|---|---:|
+| Jetty | 540p, single sample | +0.009 dB |
+| Dive | 540p, single sample | +0.070 dB |
+| Gust | 720p, MSAA | −0.004 dB |
+| Wings | 720p, single sample | +0.233 dB |
+| Banks | 720p, four samples | +0.206 dB |
+| Terrace | 720p, four samples | −0.007 dB |
+
+On an RTX 5080, 14 comparisons across Jetty, Skiff and Gust measured a maximum difference of 0.0040 dB between D3D11 and the compact Vulkan path across three controller precisions. The largest individual channel difference between packed and half controllers was 19 out of 255. These results cover desktop replay only.
+
+In the Windows arena, press **P** to compare the two profiles. For a raw replay run these commands alongside `live.exe` with a fresh 720p folder containing `input.rgba`.
+
+```powershell
+.\live.exe --sr-lab .\clip 720 lines3 ZeroSR15.z15
+.\live.exe --sr-lab .\clip 720 lines4 ZeroSR15.z15
+```
+
+For 540p use `540` and `ZeroSR20.z20`. The 720p `lines4-bridge` profile requires [matching pair records](../../vulkan/README.md#optional-zerofg-motion).
 
 ## OpenMW crops
 
@@ -103,13 +154,40 @@ The table reports D3D11 replays at 1080p on an RTX 5080. Each sequence has 24 re
 
 Crop selection used a four-pixel grid of 192 × 96 windows inside the scored region. The examples show the largest increases and decreases in squared error on the five routes. Crop labels report absolute error, which gives less weight to outliers.
 
-### Full development set
+### Original 35 runs
 
 Lines 3 improved PSNR in 32 of 35 runs. Giving each run equal weight yields +0.220 dB against reduced 4K and +0.141 dB against native. The worst change against reduced 4K was −0.069 dB. These runs revisit nine camera paths with different sampling and input resolutions. They informed development.
 
-### Temporal stability
+### Temporal stability on the original routes
 
 Along the same estimated motion field, frame-to-frame change in signed brightness error improved by only 0.003 levels on average and worsened on 17 runs. On Gust at 540p the measured rope center jitter fell from 0.115 to 0.091 output pixels. On Jetty at 540p it rose from 0.122 to 0.173.
+
+### Fast camera rotations
+
+Five more OpenMW routes add 15 runs. Each row averages the 540p and 720p single-sample runs and a 720p MSAA run. The columns report RGB PSNR in dB. Higher is better. Lee and Heel use the same location with different camera roll.
+
+| Route | Reduced 4K, Lines 2 | Reduced 4K, Lines 3 | Native 1080p, Lines 2 | Native 1080p, Lines 3 |
+|---|---:|---:|---:|---:|
+| Lee | 39.484 | 39.578 | 36.538 | 36.636 |
+| Heel | 36.145 | 36.208 | 36.628 | 36.747 |
+| Drum | 38.327 | 38.880 | 35.654 | 35.954 |
+| Dive | 39.602 | 39.680 | 39.339 | 39.422 |
+| Wheel | 37.499 | 37.952 | 35.076 | 35.397 |
+
+Lines 3 improved PSNR on 14 of the 15 runs against each reference. In Heel frame 18 a flare changes the reduced 4K reference. Dropping that frame from scoring raises the mean gain on Heel from 0.063 to 0.174 dB against reduced 4K. The gain against native 1080p changes from 0.119 to 0.120 dB.
+
+Across **all 50 runs**, Lines 3 gained **0.229 dB** over Lines 2 against reduced 4K (46 wins) and **0.154 dB** against native 1080p (45 wins). Each run has equal weight, so routes with more sampling settings contribute more. These are development results.
+
+The temporal check follows camera rays between frames 3→4 and 22→23, inclusive. It excludes Dive because the HUD stays fixed. The table gives the change in signed luma error in 8-bit levels, averaged over 12 runs. Lower is better. The last column counts Lines 3 wins.
+
+| Reference and selection | Coverage | FSRCNNX 16 | Spatial | Lines 2 | Lines 3 | Wins vs Lines 2 |
+|---|---:|---:|---:|---:|---:|---:|
+| Reduced 4K, consistent | 85.45% | .975 | .930 | .772 | .765 | 8/12 |
+| Reduced 4K, edges | 1.91% | 10.239 | 8.748 | 5.348 | 4.680 | 12/12 |
+| Native, consistent | 85.15% | .922 | .880 | .731 | .727 | 8/12 |
+| Native, edges | 1.79% | 10.020 | 8.632 | 5.572 | 4.922 | 12/12 |
+
+High-contrast edges account for less than 2% of the image. Lines 3 reduced their error in all 12 runs. The difference over the full set of reference-consistent pixels was much smaller. The [diagnostics](../../tools/diagnostics/README.md) separate camera motion, foreground motion and thin geometry.
 
 ### OpenArena results
 
@@ -122,6 +200,30 @@ Lines 3 had higher PSNR than both single-frame baselines against both references
 | Lines 3 | 37.581 | 36.456 | 2.427 | 1.673 |
 
 The last two columns track changes in brightness error between frames. Keeping the screen coordinates fixed favors Lines 3. Following a moving object with one common motion field favors Lines 2.
+
+### Perceptual scores
+
+On all 18 OpenArena runs at 540p, CGVQM-2 ranked Lines 2 higher and CGVQM-5 ranked Lines 3 higher. At 720p both models ranked Lines 3 higher on all 18. These comparisons use the mean over patches. They measure model scores, with no human preference test.
+
+| Set | Method | CGVQM-2 mean / worst | CGVQM-5 mean / worst |
+|---|---|---:|---:|
+| OpenArena 540p, 18 | FSRCNNX 16 | 87.60 / 77.70 | 76.82 / 62.52 |
+| | Spatial | 87.66 / 77.78 | 79.53 / 66.95 |
+| | Lines 2 | 88.71 / 79.94 | 79.27 / 65.93 |
+| | Lines 3 | 88.27 / 78.94 | 80.30 / 67.88 |
+| OpenArena 720p, 18 | FSRCNNX 16 | 93.50 / 87.45 | 88.39 / 79.08 |
+| | Spatial | 93.46 / 87.28 | 89.70 / 81.24 |
+| | Lines 2 | 93.43 / 87.64 | 88.83 / 79.71 |
+| | Lines 3 | 93.72 / 87.81 | 90.16 / 81.66 |
+| | Lines 3 Bridge, mode 62 | 93.71 / 87.80 | 90.16 / 81.64 |
+| OpenMW subset, 8 | FSRCNNX 16 | 88.39 / 72.02 | 81.07 / 61.64 |
+| | Spatial | 88.79 / 72.62 | 82.58 / 64.22 |
+| | Lines 2 | 91.34 / 77.18 | 86.12 / 69.44 |
+| | Lines 3 | 91.24 / 77.28 | 86.05 / 70.13 |
+
+Each clip uses all 24 frames, including startup, against reduced 4K. Each entry averages the clip means and the clip minima across 16 patches of 480 × 270 pixels. Higher scores are better. The OpenMW subset covers Gust, Skiff, Jetty and Pine at 540p and 720p. Gust and Skiff use MSAA at 720p. Both models favored Lines 2 on five of those eight clips.
+
+Evaluation used Intel revision `38d8467`, one unpadded window, SDR, float32 and TF32 disabled on an RTX 5080. The window size of 24 is independent of game frame rate.
 
 ## Replay commands
 

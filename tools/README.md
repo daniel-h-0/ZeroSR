@@ -1,12 +1,13 @@
 # ZeroSR tools
 
-**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.2.0) · [Arena controls](arena/README.md)
+**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.3.0) · [Arena controls](arena/README.md)
 
-Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **E** restores that pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
+Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **P** compares Lines 3 and 4, **E** restores the default pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
 
 | Task | Tool or guide |
 |---|---|
-| Compare without installing anything | [OpenMW comparisons](../docs/progress/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Lines.html) |
+| Measure thin lines, color boundaries and motion errors | [Diagnostic scripts and replay commands](diagnostics/README.md) |
+| Compare without installing anything | [OpenMW comparisons](../docs/progress/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) |
 | Frame reconstruction | [OpenMW camera turn](../docs/how-it-works.md) |
 | Test model predictions | [Replay a 1080p prediction stream](../docs/experiments.md#spatial-model-evaluation) or [export measured motion](../docs/experiments.md#motion-export-from-the-arena) |
 | Inspect a moving edge | [Upscaler Arena](arena/README.md#comparison-controls) · freeze with **F**, blink with **Q**, magnify with the right mouse button |
@@ -16,7 +17,7 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 | Import compatible spatial networks | [CNN1 converter](arena/cnn_export.py) and [optional controls](arena/README.md#optional-comparison-files) |
 | Test Vulkan, Android or checked motion | [Portable replay](../vulkan/README.md) and [measurement notes](../docs/results.md) |
 
-ZIP SHA-256 for v0.2.0 is `9fb7053c911fea658e9eb59b0be6370eb49528bfeea23a770d4580b9c51a44fc`.
+ZIP SHA-256 for v0.3.0 is `57549b86ffab91de2ee689e845d8dabe97fc1d0ca68f3899f390f86a14f70b3b`.
 
 ## Build from source
 
