@@ -1826,14 +1826,25 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
 #endif
 
 #ifdef ZSR_LINES4
-// A color boundary can have almost no luma contrast. Use the strongest
-// axial color change to define a chromatic coordinate. Estimate pixel
-// coverage from the integral across the patch. A single step has a strong
-// first moment, unlike dots, alternating stripes and fine texture.
-float3 colorCoverage(int2 p, int2 n, float3 base, float3 axis, float edge2) {
+// A color edge can have almost no luma contrast. Take a centered RGB
+// gradient in both directions. At a corner a one-level change can swap
+// the two strongest neighbors, so do not use either alone as the axis.
+float3 colorCoverage(int2 p, int2 n, float3 base, float3 gx, float3 gy, float edge2) {
+    [branch] if (edge2<=.0025) return base;
+    float xx=dot(gx,gx), yy=dot(gy,gy), xy=dot(gx,gy);
+    float trace=xx+yy;
+    float2 pair=float2(xx-yy,2.*xy);
+    float gap=length(pair);
+    // Project the principal eigenvector of the 2x2 structure tensor into
+    // RGB. Pick the larger pivot for stability. Either sign works because
+    // the signed coverage estimate changes sign with the axis.
+    float3 axis=(gap+abs(pair.x))*(xx>yy ? gx : gy)+pair.y*(xx>yy ? gy : gx);
     float3 hue=axis-dot(axis,K709);
-    float power=dot(hue,hue);
-    [branch] if (edge2>.0025 && power>.65*.65*edge2) {
+    float power=dot(hue,hue), norm=dot(axis,axis);
+    [branch] if (gap>.34*trace && power>.65*.65*norm) {
+        // Opposite neighbors can agree across a thin stripe. A corner can
+        // have two good directions. Fade the correction in both cases.
+        float trust=smoothstep(.34,.86,gap/trace)*smoothstep(0.,.36,trace/edge2);
         float3 chromatic=hue*rsqrt(power);
         float3 dir=chromatic-dot(chromatic,1.)*K709;
         float low=0,high=0,volume=0;
@@ -1851,9 +1862,9 @@ float3 colorCoverage(int2 p, int2 n, float3 base, float3 axis, float edge2) {
         float mid=.5*(low+high);
         float delta=clamp(mid+.91*(.2*volume-5.*mid),low,high);
         float support=length(first)/(15.*span);
-        float mask=smoothstep(.56,.80,support)*smoothstep(.65,1.01,sqrt(power/edge2))
+        float mask=smoothstep(.56,.80,support)*smoothstep(.65,1.01,sqrt(power/norm))
                    *smoothstep(.05,.16,sqrt(edge2))*smoothstep(.09,.215,span);
-        base+=.93*mask*delta*chromatic;
+        base+=.93*(trust*mask)*delta*chromatic;
     }
     return base;
 }
@@ -1878,7 +1889,7 @@ void presentHistory(uint3 id, bool contour) {
 #endif
     float y = dot(base.rgb,K709);
 #ifdef ZSR_LINES4
-    float3 axis=0;
+    float3 gx=0,gy=0;
     float edge2=0;
 #endif
     float accum = 0, farSum = 0, lo = y, hi = y;
@@ -1889,7 +1900,11 @@ void presentHistory(uint3 id, bool contour) {
 #ifdef ZSR_LINES4
         float3 diff=value-base.rgb;
         float energy=dot(diff,diff);
-        if (energy>edge2) { axis=diff; edge2=energy; }
+        edge2=max(edge2,energy);
+        if (k==0) gx=value;
+        if (k==1) gx-=value;
+        if (k==2) gy=value;
+        if (k==3) gy-=value;
 #endif
         if (knob>1) farSum += dot(showA[clamp(p+2*d,0,n-1)].rgb,K709);
         accum += tap;
@@ -1926,7 +1941,7 @@ void presentHistory(uint3 id, bool contour) {
 #endif
 #ifdef ZSR_LINES4
     if (contour && control<240)
-        base.rgb=colorCoverage(p,n,base.rgb,axis,edge2);
+        base.rgb=colorCoverage(p,n,base.rgb,gx,gy,edge2);
 #endif
     out_color[p] = float4(base.rgb+delta,1);
 }

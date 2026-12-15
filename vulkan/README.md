@@ -1,5 +1,7 @@
 # ZeroSR Vulkan replay
 
+For a one-pixel perturbation test of the Lines 4 display pass, see [Color stability](../tools/diagnostics/README.md#color-stability). The standalone [probe](check_contour.cpp) bypasses motion and the spatial network.
+
 Run these commands from the repository root. The headless runner owns its images and submits one frame at a time. It needs no game, frame generator or vendor AI SDK for the default path.
 
 [Inside the pipeline](../docs/pipeline.md) explains the model shapes, history buffers and motion convention. [Comparing new models](../docs/experiments.md) covers offline quality tests in the Windows arena.

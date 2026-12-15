@@ -1,10 +1,16 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.8.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
+
+## Lines 4 color correction in Arena 0.9.0
+
+[Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Tools-Windows-x64.zip) · [Pixel comparisons](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Lines.html) · [Measurements and regressions](docs/progress/color/README.md)
+
+At a corner, two nearby edges can compete to set the color of one pixel. In a controlled test, changing one neighbor by one level moved the displayed color by up to 91 levels in 0.8.0 and two in 0.9.0. The average effect in ordinary OpenMW replays was small. Select **4× zoom** in the viewer to check the actual RGB values.
 
 ## Short histories in Arena 0.8.0
 

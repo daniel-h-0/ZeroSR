@@ -164,3 +164,30 @@ For 1280 × 720 inputs change `540` to `720` and `ZeroSR20.z20` to `ZeroSR15.z15
 **Cleared** counts positions in the eight fully hidden frames where at least one output channel differs by more than 20 levels. Positive changes in mean absolute error indicate worse reconstruction at those positions. On the desktop Lines 4 stroke build with independent motion and Detail off, the 540p Wings test recorded 42,671 such positions with an average error increase of 17.54. Fort at 540p recorded 2,688 with an increase of 2.96. The spatial-only control had zero in both. These tests measure persistence on a controlled HUD. Different methods may affect different pixels.
 
 The [Gust 540p replay](../../docs/progress/gust-overlay.json) uses the released Arena 0.4.0 ZIP. Its clean output matches the [gallery stream](../../docs/progress/measurements.json). Across the eight hidden frames, 2,869 positions crossed the 20-level threshold. At those positions, mean error rose by 21.09 levels. The HUD is procedural and the background comes from OpenMW. A clean input after removal does not guarantee an immediately clean output.
+
+## Color stability
+
+[Results and limitations](../../docs/progress/color/README.md) · [Test inputs](stability.py) · [Vulkan runner](../../vulkan/check_contour.cpp)
+
+The test compares the two center pixels of paired 5 × 5 patches. Each pair differs at one neighbor. For corners, the east and south color steps start at equal length. One channel of the southern neighbor moves one level toward the center. The other tests cover edges, wires, parallel lines, crossings, broken strokes, texture, weak contrast and color. Each runs with normal or Detail display and with stroke repair off or on.
+
+Use NumPy and a working Vulkan loader. Set the output directory and header path as in the Vulkan build. Seed 8431 reproduces the published inputs.
+
+Build the [Vulkan shaders](../../vulkan/README.md) from the version being tested.
+From `vulkan/`, with a fresh output file and the same header path as the runner,
+use the following commands on Linux.
+
+```sh
+c++ -O2 -std=c++17 -I"$VULKAN_INCLUDE" check_contour.cpp -ldl -o "$out/check-contour"
+python3 -I ../tools/diagnostics/stability.py "$out/check-contour" "$out/shaders" "$out/jumps.json"
+```
+
+On Windows use an x64 developer shell with Vulkan headers available.
+
+```powershell
+cl /nologo /std:c++17 /O2 /MD /EHsc /wd4996 check_contour.cpp "/Fo$out/check-contour.obj" "/Fe$out/check-contour.exe"
+& $python -X utf8 ../tools/diagnostics/stability.py "$out/check-contour.exe" "$out/shaders" "$out/jumps.json"
+```
+
+
+The report includes SHA-256 hashes, peak channel changes and counts strictly above each threshold. Compare runs with matching source hashes. The 0.9.0 [corner results](../../docs/progress/color/stability.json) used the same probe with each release's compiled shader. Run `python -m unittest discover -s tools/diagnostics -p test_stability.py` from the repository root for the host checks.

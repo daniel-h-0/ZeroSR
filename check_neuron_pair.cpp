@@ -77,7 +77,7 @@ void same_as_full_render(int mode) {
             a[index+3]=b[index+3]=255;
         }
         if (scenario==4) {
-            // Modes 60 through 65 can use the plan for a fixed graphic. Test
+            // Modes 60 through 66 can use the plan for a fixed graphic. Test
             // the very same case on the plan-free endpoint path.
             fixture::diagonal(a,meter_angle,meter_focal);
             fixture::diagonal(b,-meter_angle,meter_focal);
@@ -182,9 +182,9 @@ void scroll_sequence(int mode) {
 } // namespace
 
 int main() {
-    for (int mode : {56,57,58,59,60,61,62,63,64,65}) if (mode<=latest_mode) same_as_full_render(mode);
-    for (int mode : {61,62,63,64,65}) if (mode<=latest_mode) scroll_sequence(mode);
-    for (int mode : {62,63,64,65}) if (mode<=latest_mode) roll_sequence(mode);
+    for (int mode : {56,57,58,59,60,61,62,63,64,65,66}) if (mode<=latest_mode) same_as_full_render(mode);
+    for (int mode : {61,62,63,64,65,66}) if (mode<=latest_mode) scroll_sequence(mode);
+    for (int mode : {62,63,64,65,66}) if (mode<=latest_mode) roll_sequence(mode);
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);

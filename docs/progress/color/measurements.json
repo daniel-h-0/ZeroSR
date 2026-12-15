@@ -1,0 +1,1251 @@
+{
+  "backend": "Windows D3D11, RTX 5080, extracted Arena packages, stock Lines 4, independent motion, Detail off",
+  "source": "0b1cc158",
+  "warmup": 4,
+  "border": 4,
+  "reference": "4K averaged to 1080p. Native is a separate 1080p render.",
+  "selection": "Fixed Lee pixel (1439,36) plus gains and losses on a 4px grid. Adjacent frames keep the same marker.",
+  "scores": {
+    "lee-720": {
+      "input": "97c260e520639ff8e8f83b2011e5ae6571cbc819a33085401fab1b2561fe44d3",
+      "truth": "3e7092c7ff9c5a0759997ecfbcc821e524b071d1fb3bdd048fd560427d4d33af",
+      "native": "128ab62fdcc6166038d82cb36afd3f9fcffab890b307a06312de8d1d1bb42227",
+      "080": {
+        "output": "b3096d2ba61af70a449d77896d078d467d09cde468e0fb87b452f24fa2b4a956",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "1b60b9a96e1cff173e4d21c4828f4e5281b3545b19eb52b64674ee08fac5990e",
+        "truth_sse": 737628142,
+        "truth_db": 40.3507681,
+        "native_sse": 1461574801,
+        "native_db": 37.3809324
+      },
+      "090": {
+        "output": "f6c684dbf2d45b672279c91addd3ee06d4f5572ac4b0a25de86ed590a9859741",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "42135b9e5bafe4d4335bcfd84eac9fc17385b11e2bcf0c5a8314f07effcda3b4",
+        "truth_sse": 737585355,
+        "truth_db": 40.35102,
+        "native_sse": 1461524260,
+        "native_db": 37.3810826
+      }
+    },
+    "lee-540": {
+      "input": "e300adeac3898bf9ad38d303cb8b478e4539a248af52e59468d81623cb09be30",
+      "truth": "3e7092c7ff9c5a0759997ecfbcc821e524b071d1fb3bdd048fd560427d4d33af",
+      "native": "128ab62fdcc6166038d82cb36afd3f9fcffab890b307a06312de8d1d1bb42227",
+      "080": {
+        "output": "d47d2d6d55827460c0b86bb3b448acd6079e066e91366fd2c0841b4d023dab77",
+        "model": "ZeroSR20.z20",
+        "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+        "exe": "1b60b9a96e1cff173e4d21c4828f4e5281b3545b19eb52b64674ee08fac5990e",
+        "truth_sse": 1265887243,
+        "truth_db": 38.0051926,
+        "native_sse": 2081057680,
+        "native_db": 35.8463017
+      },
+      "090": {
+        "output": "2915cff4903e93e6c8fca9929b18df342659721f7f6218aa1d93bcff1a0106c3",
+        "model": "ZeroSR20.z20",
+        "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+        "exe": "42135b9e5bafe4d4335bcfd84eac9fc17385b11e2bcf0c5a8314f07effcda3b4",
+        "truth_sse": 1265809882,
+        "truth_db": 38.005458,
+        "native_sse": 2080951879,
+        "native_db": 35.8465225
+      }
+    },
+    "dive-720": {
+      "input": "d20c932fb511d8e6c5757b0e48c7acdc18e4e350ffc659584466546e9925cb3f",
+      "truth": "8c2fd836eb069af79b533cff162d9be83808aed5a04bfe7833552be1d3e57f2a",
+      "native": "766cb48f98c2c33d94907514fec76a60090e2a080aab6ee43de85f77c5850774",
+      "080": {
+        "output": "a1192f9fbaa2661432c7627a265742055dddbe9cb340127447dfc0ee10ca1d30",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "1b60b9a96e1cff173e4d21c4828f4e5281b3545b19eb52b64674ee08fac5990e",
+        "truth_sse": 851187711,
+        "truth_db": 39.7288894,
+        "native_sse": 894141391,
+        "native_db": 39.5150809
+      },
+      "090": {
+        "output": "683fd439de5b9ad980eb226542fe4bcff60e12511a320fd068e3f7f472fa569d",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "42135b9e5bafe4d4335bcfd84eac9fc17385b11e2bcf0c5a8314f07effcda3b4",
+        "truth_sse": 851232965,
+        "truth_db": 39.7286585,
+        "native_sse": 894186977,
+        "native_db": 39.5148594
+      }
+    },
+    "gale-720": {
+      "input": "4b66ee25e26aa105fde81ab3094c55e78ac54abb868f2f1b5fe564ad851499da",
+      "truth": "45c85646177f6ff087ac2ec967367d4b042e30bf1169370ab457d624388aed5c",
+      "native": "9804bee5f1d945d8bf1885d696eb9473a81446c0180196087bb829a84491d365",
+      "080": {
+        "output": "cc6e320e9da4d2b8df23fbbfd9830305c340951c925c404fa9a7da95d77eca6d",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "1b60b9a96e1cff173e4d21c4828f4e5281b3545b19eb52b64674ee08fac5990e",
+        "truth_sse": 21048974490,
+        "truth_db": 25.7968334,
+        "native_sse": 26032596082,
+        "native_db": 24.873968
+      },
+      "090": {
+        "output": "1070257a631d2efbdd88cdd18dd985abd9d7d190d2dc968f8abb5189766a3bc0",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "42135b9e5bafe4d4335bcfd84eac9fc17385b11e2bcf0c5a8314f07effcda3b4",
+        "truth_sse": 21049080307,
+        "truth_db": 25.7968116,
+        "native_sse": 26032676605,
+        "native_db": 24.8739546
+      }
+    },
+    "dive-540": {
+      "input": "b5c7e3f3a7f22b7bea8039637c5d8823cf12d71b739e9e86225e64d4adba6864",
+      "truth": "8c2fd836eb069af79b533cff162d9be83808aed5a04bfe7833552be1d3e57f2a",
+      "native": "766cb48f98c2c33d94907514fec76a60090e2a080aab6ee43de85f77c5850774",
+      "080": {
+        "output": "d96f756349534dbc65d02311af37be269e45ad27720fe219208a768aca393c4d",
+        "model": "ZeroSR20.z20",
+        "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+        "exe": "1b60b9a96e1cff173e4d21c4828f4e5281b3545b19eb52b64674ee08fac5990e",
+        "truth_sse": 576024951,
+        "truth_db": 41.4247299,
+        "native_sse": 630886941,
+        "native_db": 41.0296275
+      },
+      "090": {
+        "output": "30d84815b9f56bfbb7c800f6684c97bf622abdb02ae51204e32fa127a6d4db40",
+        "model": "ZeroSR20.z20",
+        "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+        "exe": "42135b9e5bafe4d4335bcfd84eac9fc17385b11e2bcf0c5a8314f07effcda3b4",
+        "truth_sse": 576020220,
+        "truth_db": 41.4247656,
+        "native_sse": 630882010,
+        "native_db": 41.0296614
+      }
+    },
+    "drum-720": {
+      "input": "a60bb5a801c28b617fda32b1da9a57a0d765d12215a8bbec0af3b261c433661f",
+      "truth": "e5d0bda375d1ae6af7d33bafbfa738e0b8480f780789d9e37b6620620f7ee785",
+      "native": "d584821597e275d4953716919eab5f5695f8df66fcd52a99eb7813c96d348314",
+      "080": {
+        "output": "999db78802650594d096010d6069f6f6459661f7f5359d1283d1514ed107f9b6",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "1b60b9a96e1cff173e4d21c4828f4e5281b3545b19eb52b64674ee08fac5990e",
+        "truth_sse": 875449714,
+        "truth_db": 39.6068308,
+        "native_sse": 1731576830,
+        "native_db": 36.6447252
+      },
+      "090": {
+        "output": "4ca91a3d078481307c18f6caa1da6dd729cbe71e597efd3c3dcead37eb89a6c2",
+        "model": "ZeroSR15.z15",
+        "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+        "exe": "42135b9e5bafe4d4335bcfd84eac9fc17385b11e2bcf0c5a8314f07effcda3b4",
+        "truth_sse": 875448157,
+        "truth_db": 39.6068385,
+        "native_sse": 1731572199,
+        "native_db": 36.6447368
+      }
+    }
+  },
+  "size": [
+    192,
+    96
+  ],
+  "mae_order": [
+    "0.8.0",
+    "0.9.0"
+  ],
+  "units": "Mean absolute RGB error in a 192 x 96 crop, 0 to 255",
+  "crops": [
+    {
+      "key": "lee-720",
+      "frame": 21,
+      "x": 1343,
+      "y": 0,
+      "files": [
+        "lee-720-site-21-080.png",
+        "lee-720-site-21-090.png",
+        "lee-720-site-21-truth.png"
+      ],
+      "mae": [
+        1.5231,
+        1.523
+      ],
+      "point": [
+        96,
+        36
+      ],
+      "rgb": [
+        [
+          101,
+          145,
+          219
+        ],
+        [
+          101,
+          145,
+          219
+        ],
+        [
+          101,
+          145,
+          219
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 22,
+      "x": 1343,
+      "y": 0,
+      "files": [
+        "lee-720-site-22-080.png",
+        "lee-720-site-22-090.png",
+        "lee-720-site-22-truth.png"
+      ],
+      "mae": [
+        2.2586,
+        2.2583
+      ],
+      "point": [
+        96,
+        36
+      ],
+      "rgb": [
+        [
+          130,
+          161,
+          202
+        ],
+        [
+          144,
+          160,
+          167
+        ],
+        [
+          144,
+          165,
+          188
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 23,
+      "x": 1343,
+      "y": 0,
+      "files": [
+        "lee-720-site-23-080.png",
+        "lee-720-site-23-090.png",
+        "lee-720-site-23-truth.png"
+      ],
+      "mae": [
+        2.1125,
+        2.1127
+      ],
+      "point": [
+        96,
+        36
+      ],
+      "rgb": [
+        [
+          24,
+          26,
+          22
+        ],
+        [
+          24,
+          26,
+          22
+        ],
+        [
+          26,
+          27,
+          24
+        ]
+      ]
+    },
+    {
+      "key": "lee-540",
+      "frame": 5,
+      "x": 1412,
+      "y": 204,
+      "files": [
+        "lee-540-gain-5-080.png",
+        "lee-540-gain-5-090.png",
+        "lee-540-gain-5-truth.png"
+      ],
+      "mae": [
+        0.7357,
+        0.7344
+      ],
+      "point": [
+        38,
+        4
+      ],
+      "rgb": [
+        [
+          104,
+          142,
+          206
+        ],
+        [
+          104,
+          142,
+          206
+        ],
+        [
+          104,
+          142,
+          206
+        ]
+      ]
+    },
+    {
+      "key": "lee-540",
+      "frame": 6,
+      "x": 1412,
+      "y": 204,
+      "files": [
+        "lee-540-gain-6-080.png",
+        "lee-540-gain-6-090.png",
+        "lee-540-gain-6-truth.png"
+      ],
+      "mae": [
+        1.4163,
+        1.4091
+      ],
+      "point": [
+        38,
+        4
+      ],
+      "rgb": [
+        [
+          161,
+          179,
+          206
+        ],
+        [
+          167,
+          179,
+          195
+        ],
+        [
+          160,
+          173,
+          190
+        ]
+      ]
+    },
+    {
+      "key": "lee-540",
+      "frame": 7,
+      "x": 1412,
+      "y": 204,
+      "files": [
+        "lee-540-gain-7-080.png",
+        "lee-540-gain-7-090.png",
+        "lee-540-gain-7-truth.png"
+      ],
+      "mae": [
+        0.9686,
+        0.9682
+      ],
+      "point": [
+        38,
+        4
+      ],
+      "rgb": [
+        [
+          110,
+          147,
+          211
+        ],
+        [
+          110,
+          147,
+          211
+        ],
+        [
+          109,
+          146,
+          211
+        ]
+      ]
+    },
+    {
+      "key": "dive-720",
+      "frame": 6,
+      "x": 4,
+      "y": 964,
+      "files": [
+        "dive-720-loss-6-080.png",
+        "dive-720-loss-6-090.png",
+        "dive-720-loss-6-truth.png"
+      ],
+      "mae": [
+        6.2986,
+        6.2992
+      ],
+      "point": [
+        42,
+        93
+      ],
+      "rgb": [
+        [
+          56,
+          48,
+          36
+        ],
+        [
+          56,
+          48,
+          36
+        ],
+        [
+          72,
+          53,
+          30
+        ]
+      ]
+    },
+    {
+      "key": "dive-720",
+      "frame": 7,
+      "x": 4,
+      "y": 964,
+      "files": [
+        "dive-720-loss-7-080.png",
+        "dive-720-loss-7-090.png",
+        "dive-720-loss-7-truth.png"
+      ],
+      "mae": [
+        6.0862,
+        6.0911
+      ],
+      "point": [
+        42,
+        93
+      ],
+      "rgb": [
+        [
+          64,
+          57,
+          45
+        ],
+        [
+          59,
+          58,
+          52
+        ],
+        [
+          72,
+          53,
+          30
+        ]
+      ]
+    },
+    {
+      "key": "dive-720",
+      "frame": 8,
+      "x": 4,
+      "y": 964,
+      "files": [
+        "dive-720-loss-8-080.png",
+        "dive-720-loss-8-090.png",
+        "dive-720-loss-8-truth.png"
+      ],
+      "mae": [
+        6.0698,
+        6.07
+      ],
+      "point": [
+        42,
+        93
+      ],
+      "rgb": [
+        [
+          50,
+          42,
+          32
+        ],
+        [
+          50,
+          42,
+          32
+        ],
+        [
+          72,
+          53,
+          30
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 5,
+      "x": 1392,
+      "y": 204,
+      "files": [
+        "lee-720-gain-5-080.png",
+        "lee-720-gain-5-090.png",
+        "lee-720-gain-5-truth.png"
+      ],
+      "mae": [
+        0.6397,
+        0.6388
+      ],
+      "point": [
+        36,
+        32
+      ],
+      "rgb": [
+        [
+          107,
+          145,
+          208
+        ],
+        [
+          107,
+          145,
+          208
+        ],
+        [
+          107,
+          145,
+          208
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 6,
+      "x": 1392,
+      "y": 204,
+      "files": [
+        "lee-720-gain-6-080.png",
+        "lee-720-gain-6-090.png",
+        "lee-720-gain-6-truth.png"
+      ],
+      "mae": [
+        1.0536,
+        1.0494
+      ],
+      "point": [
+        36,
+        32
+      ],
+      "rgb": [
+        [
+          169,
+          187,
+          209
+        ],
+        [
+          173,
+          187,
+          199
+        ],
+        [
+          168,
+          181,
+          196
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 7,
+      "x": 1392,
+      "y": 204,
+      "files": [
+        "lee-720-gain-7-080.png",
+        "lee-720-gain-7-090.png",
+        "lee-720-gain-7-truth.png"
+      ],
+      "mae": [
+        0.701,
+        0.7008
+      ],
+      "point": [
+        36,
+        32
+      ],
+      "rgb": [
+        [
+          115,
+          149,
+          214
+        ],
+        [
+          115,
+          149,
+          214
+        ],
+        [
+          115,
+          149,
+          214
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 20,
+      "x": 1068,
+      "y": 4,
+      "files": [
+        "lee-720-loss-20-080.png",
+        "lee-720-loss-20-090.png",
+        "lee-720-loss-20-truth.png"
+      ],
+      "mae": [
+        1.3843,
+        1.3855
+      ],
+      "point": [
+        157,
+        35
+      ],
+      "rgb": [
+        [
+          59,
+          65,
+          65
+        ],
+        [
+          59,
+          65,
+          65
+        ],
+        [
+          60,
+          66,
+          65
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 21,
+      "x": 1068,
+      "y": 4,
+      "files": [
+        "lee-720-loss-21-080.png",
+        "lee-720-loss-21-090.png",
+        "lee-720-loss-21-truth.png"
+      ],
+      "mae": [
+        0.7812,
+        0.7835
+      ],
+      "point": [
+        157,
+        35
+      ],
+      "rgb": [
+        [
+          143,
+          152,
+          167
+        ],
+        [
+          138,
+          152,
+          176
+        ],
+        [
+          142,
+          147,
+          158
+        ]
+      ]
+    },
+    {
+      "key": "lee-720",
+      "frame": 22,
+      "x": 1068,
+      "y": 4,
+      "files": [
+        "lee-720-loss-22-080.png",
+        "lee-720-loss-22-090.png",
+        "lee-720-loss-22-truth.png"
+      ],
+      "mae": [
+        0.4076,
+        0.4075
+      ],
+      "point": [
+        157,
+        35
+      ],
+      "rgb": [
+        [
+          119,
+          165,
+          235
+        ],
+        [
+          119,
+          165,
+          235
+        ],
+        [
+          120,
+          165,
+          235
+        ]
+      ]
+    },
+    {
+      "key": "gale-720",
+      "frame": 16,
+      "x": 4,
+      "y": 464,
+      "files": [
+        "gale-720-gain-16-080.png",
+        "gale-720-gain-16-090.png",
+        "gale-720-gain-16-truth.png"
+      ],
+      "mae": [
+        11.9593,
+        11.9593
+      ],
+      "point": [
+        159,
+        92
+      ],
+      "rgb": [
+        [
+          142,
+          154,
+          168
+        ],
+        [
+          142,
+          154,
+          168
+        ],
+        [
+          135,
+          147,
+          158
+        ]
+      ]
+    },
+    {
+      "key": "gale-720",
+      "frame": 17,
+      "x": 4,
+      "y": 464,
+      "files": [
+        "gale-720-gain-17-080.png",
+        "gale-720-gain-17-090.png",
+        "gale-720-gain-17-truth.png"
+      ],
+      "mae": [
+        14.9919,
+        14.9909
+      ],
+      "point": [
+        159,
+        92
+      ],
+      "rgb": [
+        [
+          54,
+          70,
+          47
+        ],
+        [
+          53,
+          71,
+          36
+        ],
+        [
+          43,
+          58,
+          39
+        ]
+      ]
+    },
+    {
+      "key": "gale-720",
+      "frame": 18,
+      "x": 4,
+      "y": 464,
+      "files": [
+        "gale-720-gain-18-080.png",
+        "gale-720-gain-18-090.png",
+        "gale-720-gain-18-truth.png"
+      ],
+      "mae": [
+        16.6874,
+        16.6878
+      ],
+      "point": [
+        159,
+        92
+      ],
+      "rgb": [
+        [
+          80,
+          94,
+          98
+        ],
+        [
+          80,
+          94,
+          98
+        ],
+        [
+          26,
+          39,
+          22
+        ]
+      ]
+    },
+    {
+      "key": "gale-720",
+      "frame": 13,
+      "x": 4,
+      "y": 20,
+      "files": [
+        "gale-720-loss-13-080.png",
+        "gale-720-loss-13-090.png",
+        "gale-720-loss-13-truth.png"
+      ],
+      "mae": [
+        16.0529,
+        16.0525
+      ],
+      "point": [
+        80,
+        8
+      ],
+      "rgb": [
+        [
+          39,
+          53,
+          51
+        ],
+        [
+          39,
+          53,
+          51
+        ],
+        [
+          25,
+          35,
+          23
+        ]
+      ]
+    },
+    {
+      "key": "gale-720",
+      "frame": 14,
+      "x": 4,
+      "y": 20,
+      "files": [
+        "gale-720-loss-14-080.png",
+        "gale-720-loss-14-090.png",
+        "gale-720-loss-14-truth.png"
+      ],
+      "mae": [
+        11.9547,
+        11.956
+      ],
+      "point": [
+        80,
+        8
+      ],
+      "rgb": [
+        [
+          39,
+          56,
+          29
+        ],
+        [
+          41,
+          57,
+          14
+        ],
+        [
+          51,
+          67,
+          37
+        ]
+      ]
+    },
+    {
+      "key": "gale-720",
+      "frame": 15,
+      "x": 4,
+      "y": 20,
+      "files": [
+        "gale-720-loss-15-080.png",
+        "gale-720-loss-15-090.png",
+        "gale-720-loss-15-truth.png"
+      ],
+      "mae": [
+        2.9011,
+        2.9012
+      ],
+      "point": [
+        80,
+        8
+      ],
+      "rgb": [
+        [
+          127,
+          170,
+          234
+        ],
+        [
+          127,
+          170,
+          234
+        ],
+        [
+          128,
+          170,
+          234
+        ]
+      ]
+    },
+    {
+      "key": "dive-540",
+      "frame": 9,
+      "x": 4,
+      "y": 964,
+      "files": [
+        "dive-540-gain-9-080.png",
+        "dive-540-gain-9-090.png",
+        "dive-540-gain-9-truth.png"
+      ],
+      "mae": [
+        5.3075,
+        5.3044
+      ],
+      "point": [
+        29,
+        94
+      ],
+      "rgb": [
+        [
+          46,
+          46,
+          44
+        ],
+        [
+          44,
+          46,
+          46
+        ],
+        [
+          44,
+          47,
+          49
+        ]
+      ]
+    },
+    {
+      "key": "dive-540",
+      "frame": 10,
+      "x": 4,
+      "y": 964,
+      "files": [
+        "dive-540-gain-10-080.png",
+        "dive-540-gain-10-090.png",
+        "dive-540-gain-10-truth.png"
+      ],
+      "mae": [
+        5.2818,
+        5.2785
+      ],
+      "point": [
+        29,
+        94
+      ],
+      "rgb": [
+        [
+          43,
+          43,
+          40
+        ],
+        [
+          41,
+          43,
+          44
+        ],
+        [
+          41,
+          46,
+          48
+        ]
+      ]
+    },
+    {
+      "key": "dive-540",
+      "frame": 11,
+      "x": 4,
+      "y": 964,
+      "files": [
+        "dive-540-gain-11-080.png",
+        "dive-540-gain-11-090.png",
+        "dive-540-gain-11-truth.png"
+      ],
+      "mae": [
+        5.2975,
+        5.2956
+      ],
+      "point": [
+        29,
+        94
+      ],
+      "rgb": [
+        [
+          50,
+          49,
+          47
+        ],
+        [
+          48,
+          49,
+          49
+        ],
+        [
+          49,
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "key": "dive-540",
+      "frame": 4,
+      "x": 44,
+      "y": 964,
+      "files": [
+        "dive-540-loss-4-080.png",
+        "dive-540-loss-4-090.png",
+        "dive-540-loss-4-truth.png"
+      ],
+      "mae": [
+        6.0378,
+        6.0385
+      ],
+      "point": [
+        109,
+        58
+      ],
+      "rgb": [
+        [
+          67,
+          51,
+          32
+        ],
+        [
+          67,
+          51,
+          32
+        ],
+        [
+          71,
+          52,
+          28
+        ]
+      ]
+    },
+    {
+      "key": "dive-540",
+      "frame": 5,
+      "x": 44,
+      "y": 964,
+      "files": [
+        "dive-540-loss-5-080.png",
+        "dive-540-loss-5-090.png",
+        "dive-540-loss-5-truth.png"
+      ],
+      "mae": [
+        5.9312,
+        5.9348
+      ],
+      "point": [
+        109,
+        58
+      ],
+      "rgb": [
+        [
+          63,
+          50,
+          32
+        ],
+        [
+          58,
+          51,
+          41
+        ],
+        [
+          71,
+          52,
+          28
+        ]
+      ]
+    },
+    {
+      "key": "dive-540",
+      "frame": 6,
+      "x": 44,
+      "y": 964,
+      "files": [
+        "dive-540-loss-6-080.png",
+        "dive-540-loss-6-090.png",
+        "dive-540-loss-6-truth.png"
+      ],
+      "mae": [
+        5.7131,
+        5.7146
+      ],
+      "point": [
+        109,
+        58
+      ],
+      "rgb": [
+        [
+          65,
+          51,
+          34
+        ],
+        [
+          65,
+          51,
+          34
+        ],
+        [
+          71,
+          52,
+          28
+        ]
+      ]
+    },
+    {
+      "key": "drum-720",
+      "frame": 4,
+      "x": 4,
+      "y": 720,
+      "files": [
+        "drum-720-gain-4-080.png",
+        "drum-720-gain-4-090.png",
+        "drum-720-gain-4-truth.png"
+      ],
+      "mae": [
+        0.3099,
+        0.3099
+      ],
+      "point": [
+        125,
+        87
+      ],
+      "rgb": [
+        [
+          106,
+          149,
+          224
+        ],
+        [
+          106,
+          149,
+          224
+        ],
+        [
+          106,
+          149,
+          224
+        ]
+      ]
+    },
+    {
+      "key": "drum-720",
+      "frame": 5,
+      "x": 4,
+      "y": 720,
+      "files": [
+        "drum-720-gain-5-080.png",
+        "drum-720-gain-5-090.png",
+        "drum-720-gain-5-truth.png"
+      ],
+      "mae": [
+        1.1242,
+        1.1235
+      ],
+      "point": [
+        125,
+        87
+      ],
+      "rgb": [
+        [
+          92,
+          91,
+          87
+        ],
+        [
+          93,
+          91,
+          84
+        ],
+        [
+          91,
+          82,
+          71
+        ]
+      ]
+    },
+    {
+      "key": "drum-720",
+      "frame": 6,
+      "x": 4,
+      "y": 720,
+      "files": [
+        "drum-720-gain-6-080.png",
+        "drum-720-gain-6-090.png",
+        "drum-720-gain-6-truth.png"
+      ],
+      "mae": [
+        3.668,
+        3.6681
+      ],
+      "point": [
+        125,
+        87
+      ],
+      "rgb": [
+        [
+          71,
+          69,
+          55
+        ],
+        [
+          71,
+          69,
+          55
+        ],
+        [
+          73,
+          75,
+          58
+        ]
+      ]
+    }
+  ]
+}

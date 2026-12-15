@@ -4,6 +4,12 @@
 
 This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock and Sintel models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
 
+## Lines 4 in Arena 0.9.0
+
+At a corner, two neighbors can compete to set the color of a pixel. Lines 4 now uses both directions and reduces the correction when the directions disagree. This affects the displayed picture only. Press **P** for Lines 3 and 4, then **F** to pause. Hold the right mouse button to magnify a color boundary.
+
+Use the [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Lines.html) to compare the same OpenMW frames in 0.8.0 and 0.9.0. Select **4× zoom** to inspect individual pixels. Keep the extracted releases in separate folders.
+
 ## Lines 4 in Arena 0.8.0
 
 Press **P** to compare Lines 3 with Lines 4. Use **F** to freeze a frame and hold the right mouse button to inspect a moving edge. Lines 4 now gives less weight to older samples as they leave the sampling area. After a scene cut it waits for two trusted motion estimates before using the wider brightness range.
