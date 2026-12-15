@@ -1,5 +1,7 @@
 # How to read the comparisons
 
+> This page and the PDF record [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). Later motion and cut handling can change stream hashes even for earlier profiles. See [the Lines 3 replay](progress/README.md) for current scores.
+
 [Illustrated walkthrough](how-it-works.md) · [Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
 
 The comparison lab renders the same OpenMW camera path separately at each resolution. The reference called **reduced 4K** averages each 2 × 2 block of a 3840 × 2160 render in display RGB. **Native** is a separate 1920 × 1080 render. Fine geometry can differ between the two. Only low-resolution frames and, when selected, their motion estimates enter the upscaler. All images here come from *The Elder Scrolls III: Morrowind* in OpenMW.

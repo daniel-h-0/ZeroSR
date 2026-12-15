@@ -1,0 +1,415 @@
+{
+  "size": [
+    192,
+    96
+  ],
+  "scores": {
+    "gust-540": {
+      "input": "0c46fa0891010958c230b44414298c69a76c0f2a31d198c89c57194e87b86af6",
+      "truth": "1b48d6310eef4020c2e3d4c4e0d0bad900da2ef8053592a1c2a01a4e143f3141",
+      "native": "5b589d73475d67caf2bcc865161778d64682d5c3a128c9153e3b96395bb9b748",
+      "profiles": {
+        "lines2": {
+          "sha256": "1fd9faa0cdc9fa43b7923be849ef50d5ef2d3f6dc2cf5338f3be2877ea61b5f2",
+          "psnr": 36.5031,
+          "native": 34.7194
+        },
+        "lines3": {
+          "sha256": "35a053dab199ecc1b265e47ece18255a4df49bb20a6c9b2ffaf16485cc477f20",
+          "psnr": 37.0875,
+          "native": 35.1366
+        },
+        "lines": {
+          "sha256": "cd782af5151839943eb97a88b78be6c2c7ca884a674982521cbd2003d666a0dd",
+          "psnr": 36.495,
+          "native": 34.7106
+        },
+        "lines+": {
+          "sha256": "9cebd0ccdc719f0d097279c8271d77528834d961c84e869162838efa0b276990",
+          "psnr": 36.2285,
+          "native": 34.5068
+        }
+      }
+    },
+    "rush-540": {
+      "input": "254b1a714dce9a8134dc0fba1cd3e72f2d2d8d01b6176628b434c027daa48e57",
+      "truth": "b88062568d4f95f0d72f102f96eb1656e69d91b8bb15ac5443965bfdc6b012e0",
+      "native": "f22ef9ec0978c04d5756a932b38d4faf2d922ece06e5f1534a04b43374d7778b",
+      "profiles": {
+        "lines2": {
+          "sha256": "b19c05352c5a5bbbcb928d06dc5e2013b44d03ceb5b7a883c2c729d697d717ab",
+          "psnr": 41.7493,
+          "native": 41.2412
+        },
+        "lines3": {
+          "sha256": "e6b1917af534ab91c7eaa71371aabd0b6ec3ec95a5038c46bae32198fa1163b5",
+          "psnr": 41.8756,
+          "native": 41.4019
+        },
+        "lines": {
+          "sha256": "23cc30f93ed25c5ddbd9125ab69c6b032150b5044866576f40534fb672d5e118",
+          "psnr": 41.7825,
+          "native": 41.2716
+        },
+        "lines+": {
+          "sha256": "3c987850ada198995465f8119c3260b541f3673b7615632db1e5440f43fd336a",
+          "psnr": 41.5068,
+          "native": 41.0326
+        }
+      }
+    },
+    "skiff-720": {
+      "input": "5d506acb58dc24cf8b57295b9efa4b0797b6dc5c9deef9bfbda9552c3e6a9421",
+      "truth": "9fc714b0a0bd1f01319eaac5b1a9f4bcdec1910e2b0fc798228bb4434ed52694",
+      "native": "50bc5406a9db514cf6c2a6c2f6ba88ef709b8608edec2df6d679de66db67d2c9",
+      "profiles": {
+        "lines2": {
+          "sha256": "e6b4909f23568b2d1f67ffd0c9387ac207576e62f667ee7c63f1caf357e3dcf0",
+          "psnr": 39.9593,
+          "native": 36.7507
+        },
+        "lines3": {
+          "sha256": "8e3e3ad253ce0ffbf45a362d2af66887d5696e731138a1bf0175a057189aace8",
+          "psnr": 40.5162,
+          "native": 36.9609
+        },
+        "lines": {
+          "sha256": "8a5bcc7cf4607b7c277ca9d2e4310487c0ee45b9d2928e436941de09bf4fe059",
+          "psnr": 39.9379,
+          "native": 36.7329
+        },
+        "lines+": {
+          "sha256": "29dad4a987c724614b3971d59a6e85b1808e88cc17067955edd26f3ccba3295a",
+          "psnr": 39.7688,
+          "native": 36.5743
+        }
+      }
+    },
+    "thicket-720": {
+      "input": "6c64bf89e6ea3fadbb5e616a05c06815ad581d06ea91e7780a742870e431f271",
+      "truth": "b659e229b8daf2d5be0f0234029f3fbd00abd390fc5d13d2cff7d0237dcae547",
+      "native": "081758060de1aff155d8764d6966ba418374a6d6d935f5f60c665eeb8d1ab4a1",
+      "profiles": {
+        "lines2": {
+          "sha256": "3e2e3794e70872d5425d64dd13ba9f3290594e5ebc39f025a51e96c1ba231e8e",
+          "psnr": 41.2964,
+          "native": 41.2876
+        },
+        "lines3": {
+          "sha256": "5290ed0ec9e4e8d61407f93778cc1baf991897e280e0731fa32407f6c118d51f",
+          "psnr": 41.4644,
+          "native": 41.4655
+        },
+        "lines": {
+          "sha256": "e43c4088ad4e23ab54395d6d82b16a514656c521ffd1ca3868e6ad0e83b7ead9",
+          "psnr": 41.1428,
+          "native": 41.1414
+        },
+        "lines+": {
+          "sha256": "68295429410b15b1ae1d04be5f9cc123e8f72851ee1c45b1afe2e8cf11eb53d9",
+          "psnr": 41.0663,
+          "native": 41.0372
+        }
+      }
+    },
+    "jetty-720": {
+      "input": "55d6c30e2d47ad7fdb2dc522031f352510dcbba6a858472ed8229da558c573d2",
+      "truth": "dfccfdfea8b9070e50229cec2b116d7d7b3e1d24868ed7044f7bb4e86000e8a6",
+      "native": "f614e0cef0c3bc9903875b8dc9f41685184c78c8fb2ad120a9a8437a177b2636",
+      "profiles": {
+        "lines2": {
+          "sha256": "a923e95e8ff8ad82d62ccb452f905385581363299cb652fd5bb0644ffd5b503f",
+          "psnr": 40.4963,
+          "native": 37.0445
+        },
+        "lines3": {
+          "sha256": "19fc797f71472cbf6d47f2854de92ccf8b6ad4841fae1a4e9b6a4815d2b0d9eb",
+          "psnr": 41.0967,
+          "native": 37.28
+        },
+        "lines": {
+          "sha256": "6d5f613e4dbce0ea3c231f2ccdc8049d6d7a049c992a66a2029b37c926127234",
+          "psnr": 40.5316,
+          "native": 37.0591
+        },
+        "lines+": {
+          "sha256": "638fc6afb586d045720cf19b61019277ee5d27bf9b2590aa660dd31ce1901314",
+          "psnr": 40.3196,
+          "native": 36.8679
+        }
+      }
+    }
+  },
+  "crops": [
+    {
+      "key": "gust-540",
+      "frame": 15,
+      "x": 788,
+      "y": 368,
+      "files": [
+        "gust-15-lines2.png",
+        "gust-15-lines3.png",
+        "gust-15-truth.png"
+      ],
+      "mae": [
+        2.3419,
+        2.0485
+      ]
+    },
+    {
+      "key": "gust-540",
+      "frame": 16,
+      "x": 788,
+      "y": 368,
+      "files": [
+        "gust-lines2.png",
+        "gust-lines3.png",
+        "gust-truth.png"
+      ],
+      "mae": [
+        3.1302,
+        2.2607
+      ]
+    },
+    {
+      "key": "gust-540",
+      "frame": 17,
+      "x": 788,
+      "y": 368,
+      "files": [
+        "gust-17-lines2.png",
+        "gust-17-lines3.png",
+        "gust-17-truth.png"
+      ],
+      "mae": [
+        3.1011,
+        2.4963
+      ]
+    },
+    {
+      "key": "rush-540",
+      "frame": 6,
+      "x": 860,
+      "y": 484,
+      "files": [
+        "rush-6-lines2.png",
+        "rush-6-lines3.png",
+        "rush-6-truth.png"
+      ],
+      "mae": [
+        1.5834,
+        1.2058
+      ]
+    },
+    {
+      "key": "rush-540",
+      "frame": 7,
+      "x": 860,
+      "y": 484,
+      "files": [
+        "rush-lines2.png",
+        "rush-lines3.png",
+        "rush-truth.png"
+      ],
+      "mae": [
+        1.7229,
+        1.2736
+      ]
+    },
+    {
+      "key": "rush-540",
+      "frame": 8,
+      "x": 860,
+      "y": 484,
+      "files": [
+        "rush-8-lines2.png",
+        "rush-8-lines3.png",
+        "rush-8-truth.png"
+      ],
+      "mae": [
+        1.5618,
+        1.3032
+      ]
+    },
+    {
+      "key": "skiff-720",
+      "frame": 10,
+      "x": 136,
+      "y": 424,
+      "files": [
+        "skiff-10-lines2.png",
+        "skiff-10-lines3.png",
+        "skiff-10-truth.png"
+      ],
+      "mae": [
+        3.4237,
+        3.1149
+      ]
+    },
+    {
+      "key": "skiff-720",
+      "frame": 11,
+      "x": 136,
+      "y": 424,
+      "files": [
+        "skiff-lines2.png",
+        "skiff-lines3.png",
+        "skiff-truth.png"
+      ],
+      "mae": [
+        3.7913,
+        3.365
+      ]
+    },
+    {
+      "key": "skiff-720",
+      "frame": 12,
+      "x": 136,
+      "y": 424,
+      "files": [
+        "skiff-12-lines2.png",
+        "skiff-12-lines3.png",
+        "skiff-12-truth.png"
+      ],
+      "mae": [
+        3.9538,
+        3.642
+      ]
+    },
+    {
+      "key": "thicket-720",
+      "frame": 14,
+      "x": 680,
+      "y": 400,
+      "files": [
+        "thicket-14-lines2.png",
+        "thicket-14-lines3.png",
+        "thicket-14-truth.png"
+      ],
+      "mae": [
+        2.6717,
+        2.4125
+      ]
+    },
+    {
+      "key": "thicket-720",
+      "frame": 15,
+      "x": 680,
+      "y": 400,
+      "files": [
+        "thicket-lines2.png",
+        "thicket-lines3.png",
+        "thicket-truth.png"
+      ],
+      "mae": [
+        3.1918,
+        2.8605
+      ]
+    },
+    {
+      "key": "thicket-720",
+      "frame": 16,
+      "x": 680,
+      "y": 400,
+      "files": [
+        "thicket-16-lines2.png",
+        "thicket-16-lines3.png",
+        "thicket-16-truth.png"
+      ],
+      "mae": [
+        3.2676,
+        3.0493
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 6,
+      "x": 4,
+      "y": 420,
+      "files": [
+        "jetty-6-lines2.png",
+        "jetty-6-lines3.png",
+        "jetty-6-truth.png"
+      ],
+      "mae": [
+        3.5732,
+        4.0086
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 7,
+      "x": 4,
+      "y": 420,
+      "files": [
+        "jetty-lines2.png",
+        "jetty-lines3.png",
+        "jetty-truth.png"
+      ],
+      "mae": [
+        3.8583,
+        4.2544
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 8,
+      "x": 4,
+      "y": 420,
+      "files": [
+        "jetty-8-lines2.png",
+        "jetty-8-lines3.png",
+        "jetty-8-truth.png"
+      ],
+      "mae": [
+        4.1816,
+        4.515
+      ]
+    },
+    {
+      "key": "rush-540",
+      "frame": 8,
+      "x": 1584,
+      "y": 892,
+      "files": [
+        "wood-8-lines2.png",
+        "wood-8-lines3.png",
+        "wood-8-truth.png"
+      ],
+      "mae": [
+        1.719,
+        1.9182
+      ]
+    },
+    {
+      "key": "rush-540",
+      "frame": 9,
+      "x": 1584,
+      "y": 892,
+      "files": [
+        "wood-lines2.png",
+        "wood-lines3.png",
+        "wood-truth.png"
+      ],
+      "mae": [
+        1.7984,
+        2.0728
+      ]
+    },
+    {
+      "key": "rush-540",
+      "frame": 10,
+      "x": 1584,
+      "y": 892,
+      "files": [
+        "wood-10-lines2.png",
+        "wood-10-lines3.png",
+        "wood-10-truth.png"
+      ],
+      "mae": [
+        1.8321,
+        2.0467
+      ]
+    }
+  ]
+}

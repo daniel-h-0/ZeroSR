@@ -1,21 +1,33 @@
 # ZeroSR
 
-**[Open the seven-page phone edition](docs/ZeroSR.pdf)** · **[Tools](tools/README.md)** · [Run the Vulkan replay](vulkan/README.md) · [Check the measurements](docs/results.md)
+**[Six new visual comparisons](docs/progress/README.md)** · [Download the offline slider](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Compare.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR rebuilds each 540p or 720p game frame at 1080p. A small network corrects the current image. During motion, ZeroSR can recover details that landed between pixels by aligning up to three earlier game frames. It also remembers the previous 1080p reconstruction. Each output shows the same instant as its input.
 
 **[How it works in pictures](docs/how-it-works.md)** · [Inside the pipeline](docs/pipeline.md) · [Compare a new model](docs/experiments.md)
 
+## Lines 3 • keeping thin details together
+
+Look at the thin strip of sky between the ropes. Both methods saw the same 540p turn in Ebonheart. The reference is an independent render at the same instant. The small numbers are mean absolute RGB errors out of 255 in this crop. Lower is closer.
+
+Lines 2 · 3.13 | Lines 3 · 2.26 | Reference
+:---:|:---:|:---:
+<img src="docs/progress/gust-lines2.png" width="310" alt="A dotted gap between two ropes"> | <img src="docs/progress/gust-lines3.png" width="310" alt="Two more continuous ropes"> | <img src="docs/progress/gust-truth.png" width="310" alt="Separate, finer strands in the reduced 4K view">
+
+Lines 3 rechecks the camera fit and learns how much of the previous color to keep. It improved the score on 32 of 35 development runs. Motion stability was mixed. [Inspect the crosshair, leaves and a panel that got worse](docs/progress/README.md) or [read how the two changes interact](docs/progress/README.md#why-the-motion-change-matters).
+
 ## Tools
 
-[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.1.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
+[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
 
-Extract the whole ZIP, then open **live.exe** for a live Pivot 2 vs Lines split. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
+Extract the whole ZIP, then open **live.exe** for a live **Lines 2 vs Lines 3** split. Press **E** to restore it or **S** for Pivot 2 vs Lines. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
 
 - **Capture.cmd** saves matched inputs, both clean outputs and the comparison view at both sizes.
 - **Benchmark.cmd** measures each method separately on your PC without saving raw video.
 
 ## A rope that disappears between pixels
+
+The [seven-page phone edition](docs/ZeroSR.pdf) and the examples below document the earlier Pivot 2 → Lines step with Detail on. For current output use the [Lines 3 comparison](docs/progress/README.md).
 
 Follow the diagonal coming down to the figure's waist. These are the same 160 × 56 pixels in an OpenMW camera turn at Ebonheart. Each mode saw the same 540p input. The reference comes from a separate 4K render at the same camera pose. [See what changes after one, two and four frames.](docs/how-it-works.md#same-instant-different-amounts-of-history)
 
@@ -75,7 +87,7 @@ Mean absolute change in signed RGB error increased from 0.72 to 0.95 levels per 
 
 </details>
 
-## What changed
+## What changed in the first Lines release
 
 Pivot 2 fits camera rotation and local motion. Lines also checks whether real samples from several frames support a thin stroke. It reduces that influence when the foreground moves independently. A separate check keeps saturated, screen-fixed elements closer to the current frame. The optional Detail pass affects the display only.
 
@@ -83,6 +95,7 @@ Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.
 
 ## What you can run
 
+- [Compare another model](comparison/README.md) with the motion, reset decisions and references used for your own render. The optional training kit is a separate input.
 - [Build the headless Vulkan runner](vulkan/README.md) and run its regression suite without any game files. Use your own consecutive RGBA8 frames for visual comparisons.
 - The direct [1.5×](direct15/ZeroSR15.z15) and [2×](direct15/ZeroSR20.z20) models ship with their [ArtCNN notice](direct15/NOTICE.txt). Each predicts a brightness correction for an RGB reconstruction.
 - [Try checked motion](vulkan/README.md#optional-zerofg-motion) to reuse coarse estimates from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p. The default path estimates motion from color alone. A 24-frame replay completed with 23 records. Live exchange and its cost remain open.

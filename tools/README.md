@@ -1,11 +1,12 @@
 # ZeroSR tools
 
-**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.1.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.1.0) · [Arena controls](arena/README.md)
+**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.2.0) · [Arena controls](arena/README.md)
 
-Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Pivot 2 and Lines. **S** restores that pair, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
+Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **E** restores that pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
 
 | I want to… | Start here |
 |---|---|
+| Compare without installing anything | [Open the six scenes](../docs/progress/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.2.0/ZeroSR-Compare.html) |
 | Understand the difference on screen | [Walk through a real camera turn](../docs/how-it-works.md) |
 | Test predictions from my training code | [Replay a 1080p prediction stream](../docs/experiments.md#test-a-spatial-model) or [export measured motion](../docs/experiments.md#use-motion-from-the-actual-replay) |
 | Inspect a moving edge | [Upscaler Arena](arena/README.md#first-comparison) · freeze with **F**, blink with **Q**, magnify with the right mouse button |
@@ -14,6 +15,8 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 | Compare the same raw input repeatedly | [Desktop replay and timing](arena/README.md#replay-your-own-raw-input) |
 | Add my own compatible spatial networks | [CNN1 converter](arena/cnn_export.py) and [optional controls](arena/README.md#optional-comparison-files) |
 | Test Vulkan, Android or checked motion | [Portable replay](../vulkan/README.md) and [measurement notes](../docs/results.md) |
+
+ZIP SHA-256 for v0.2.0 is `9fb7053c911fea658e9eb59b0be6370eb49528bfeea23a770d4580b9c51a44fc`.
 
 ## Build from source
 

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,"><title>ZeroSR · Field notes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101415;color:#edf0eb;font:16px/1.48 system-ui,sans-serif;--a:#7ce4c6;--m:#a3b1b3}
+main{max-width:880px;margin:auto;padding:20px clamp(14px,4vw,40px) 32px}
+header,nav,.ends,.mode{display:flex;align-items:center;gap:8px}header,.ends{justify-content:space-between}
+header{font-weight:750;padding-bottom:14px;border-bottom:1px solid #334144}b{color:var(--a)}small,footer,.ends,.meta{color:var(--m);font-size:13px}small,.meta{font:12px/1.6 ui-monospace,monospace;letter-spacing:.04em}
+h1{font-size:clamp(24px,5vw,36px);line-height:1.1;margin:18px 0 6px;letter-spacing:-.035em}
+button,select{min-height:44px;padding:7px 12px;border:1px solid #405052;background:#1b2325;color:inherit;border-radius:8px;font:600 14px system-ui;cursor:pointer}
+button:hover,select:hover{border-color:var(--a)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+nav{margin:14px 0}nav button{font-size:20px;min-width:44px}select{flex:1;min-width:0;font-size:16px}
+#stage{position:relative;aspect-ratio:2;touch-action:pan-y;cursor:ew-resize;overflow:hidden;background:#000;--at:50%}
+img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+#a{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+#line{position:absolute;left:var(--at);top:0;bottom:0;border-left:1px solid white;box-shadow:0 0 2px #111}
+#stage.single #line{display:none}#stage.single{cursor:auto}
+input{display:block;width:100%;margin:0;accent-color:var(--a);height:34px;cursor:ew-resize}
+.mode{gap:6px;margin:10px 0}.mode button{flex:1;padding:6px 2px;font-size:clamp(12px,3vw,15px)}
+[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#101415}
+.ends{font-variant-numeric:tabular-nums}.ends span:last-child{text-align:right;color:var(--a)}
+p{margin:12px 0}footer{border-top:1px solid #334144;margin-top:18px;padding-top:14px}
+</style></head><body><main>
+<header><b>ZeroSR</b><small>OPENMW / RECONSTRUCTION</small></header>
+<nav><button id="prev" aria-label="Previous scene">←</button><select aria-label="Scene" id="list"></select><button id="next" aria-label="Next scene">→</button></nav>
+<h1 id="title"></h1><div class="meta" id="meta"></div>
+<div class="mode" role="group" aria-label="View"><button>Wipe</button><button id="left"></button><button id="right"></button><button>Reference</button></div>
+<div id="stage"><img id="b" alt=""><img id="a" alt=""><img hidden id="gt" alt=""><div id="line"></div></div>
+<input id="split" aria-label="Left image share" type="range" max="100" value="50">
+<div class="ends" id="scores"></div>
+<div class="mode" id="frames" role="group" aria-label="Frame"></div>
+<p id="caption" aria-live="polite"></p>
+<footer>Drag across the picture to compare. Tap a version to see the whole crop. Reference shows a separate 4K render reduced to 1080p. Scores are mean absolute RGB errors in these 192 × 96 pixels, in levels out of 255. Lower is closer. The stills are enlarged without smoothing. Direct3D 11 replay with Detail off. Frame numbers start at zero.</footer>
+</main><script>
+const rows=[
+  {
+    "name": "Ebonheart · ropes",
+    "head": "Two ropes against the sky",
+    "desc": "Follow the light gap between the dark strands. Lines 2 leaves a dotted seam. Lines 3 keeps most of the gap open, but the distant tree at left is still missing fine branches.",
+    "left": "Lines 2",
+    "right": "Lines 3",
+    "sequence": [
+      {
+        "frame": 15,
+        "files": [
+          "gust-15-lines2.png",
+          "gust-15-lines3.png",
+          "gust-15-truth.png"
+        ],
+        "errors": [
+          2.3419,
+          2.0485
+        ],
+        "meta": "Gust · 540p → 1080p · frame 15"
+      },
+      {
+        "frame": 16,
+        "files": [
+          "gust-lines2.png",
+          "gust-lines3.png",
+          "gust-truth.png"
+        ],
+        "errors": [
+          3.1302,
+          2.2607
+        ],
+        "meta": "Gust · 540p → 1080p · frame 16"
+      },
+      {
+        "frame": 17,
+        "files": [
+          "gust-17-lines2.png",
+          "gust-17-lines3.png",
+          "gust-17-truth.png"
+        ],
+        "errors": [
+          3.1011,
+          2.4963
+        ],
+        "meta": "Gust · 540p → 1080p · frame 17"
+      }
+    ]
+  },
+  {
+    "name": "Balmora · crosshair",
+    "head": "A sight that stays put",
+    "desc": "Look just left of the crosshair. The faint second outline disappears. A few bright pixels still trace the wall where it meets the sky.",
+    "left": "Lines 2",
+    "right": "Lines 3",
+    "sequence": [
+      {
+        "frame": 6,
+        "files": [
+          "rush-6-lines2.png",
+          "rush-6-lines3.png",
+          "rush-6-truth.png"
+        ],
+        "errors": [
+          1.5834,
+          1.2058
+        ],
+        "meta": "Rush · 540p → 1080p · frame 6"
+      },
+      {
+        "frame": 7,
+        "files": [
+          "rush-lines2.png",
+          "rush-lines3.png",
+          "rush-truth.png"
+        ],
+        "errors": [
+          1.7229,
+          1.2736
+        ],
+        "meta": "Rush · 540p → 1080p · frame 7"
+      },
+      {
+        "frame": 8,
+        "files": [
+          "rush-8-lines2.png",
+          "rush-8-lines3.png",
+          "rush-8-truth.png"
+        ],
+        "errors": [
+          1.5618,
+          1.3032
+        ],
+        "meta": "Rush · 540p → 1080p · frame 8"
+      }
+    ]
+  },
+  {
+    "name": "Dagon Fel · deck",
+    "head": "The rail straightens",
+    "desc": "Follow the lower beam through the middle post. The new estimate takes out a kink. The top of the post stays softer than the reference.",
+    "left": "Lines 2",
+    "right": "Lines 3",
+    "sequence": [
+      {
+        "frame": 10,
+        "files": [
+          "skiff-10-lines2.png",
+          "skiff-10-lines3.png",
+          "skiff-10-truth.png"
+        ],
+        "errors": [
+          3.4237,
+          3.1149
+        ],
+        "meta": "Skiff · 720p → 1080p · frame 10"
+      },
+      {
+        "frame": 11,
+        "files": [
+          "skiff-lines2.png",
+          "skiff-lines3.png",
+          "skiff-truth.png"
+        ],
+        "errors": [
+          3.7913,
+          3.365
+        ],
+        "meta": "Skiff · 720p → 1080p · frame 11"
+      },
+      {
+        "frame": 12,
+        "files": [
+          "skiff-12-lines2.png",
+          "skiff-12-lines3.png",
+          "skiff-12-truth.png"
+        ],
+        "errors": [
+          3.9538,
+          3.642
+        ],
+        "meta": "Skiff · 720p → 1080p · frame 12"
+      }
+    ]
+  },
+  {
+    "name": "Suran · leaves",
+    "head": "The gap that remains",
+    "desc": "Look past the dark foreground leaves. Both versions blend much of the fine foliage into the sky. The route score improves more than the impression of sharpness here.",
+    "left": "Lines 2",
+    "right": "Lines 3",
+    "sequence": [
+      {
+        "frame": 14,
+        "files": [
+          "thicket-14-lines2.png",
+          "thicket-14-lines3.png",
+          "thicket-14-truth.png"
+        ],
+        "errors": [
+          2.6717,
+          2.4125
+        ],
+        "meta": "Thicket · 720p → 1080p · frame 14"
+      },
+      {
+        "frame": 15,
+        "files": [
+          "thicket-lines2.png",
+          "thicket-lines3.png",
+          "thicket-truth.png"
+        ],
+        "errors": [
+          3.1918,
+          2.8605
+        ],
+        "meta": "Thicket · 720p → 1080p · frame 15"
+      },
+      {
+        "frame": 16,
+        "files": [
+          "thicket-16-lines2.png",
+          "thicket-16-lines3.png",
+          "thicket-16-truth.png"
+        ],
+        "errors": [
+          3.2676,
+          3.0493
+        ],
+        "meta": "Thicket · 720p → 1080p · frame 16"
+      }
+    ]
+  },
+  {
+    "name": "Dagon Fel · edge",
+    "head": "Where the rail gets worse",
+    "desc": "Check the left end of the lower beam against the sky. Lines 3 changes its thickness and leaves a notch. The score for this crop moves opposite to the route average.",
+    "left": "Lines 2",
+    "right": "Lines 3",
+    "sequence": [
+      {
+        "frame": 6,
+        "files": [
+          "jetty-6-lines2.png",
+          "jetty-6-lines3.png",
+          "jetty-6-truth.png"
+        ],
+        "errors": [
+          3.5732,
+          4.0086
+        ],
+        "meta": "Jetty · 720p → 1080p · frame 6"
+      },
+      {
+        "frame": 7,
+        "files": [
+          "jetty-lines2.png",
+          "jetty-lines3.png",
+          "jetty-truth.png"
+        ],
+        "errors": [
+          3.8583,
+          4.2544
+        ],
+        "meta": "Jetty · 720p → 1080p · frame 7"
+      },
+      {
+        "frame": 8,
+        "files": [
+          "jetty-8-lines2.png",
+          "jetty-8-lines3.png",
+          "jetty-8-truth.png"
+        ],
+        "errors": [
+          4.1816,
+          4.515
+        ],
+        "meta": "Jetty · 720p → 1080p · frame 8"
+      }
+    ]
+  },
+  {
+    "name": "Balmora · wood",
+    "head": "Bright flecks on the panel",
+    "desc": "Look beneath the horizontal trim, beside the gold frame. The newer reconstruction catches bright specks in the shadow. Switch to the reference to see how dark the grain should be.",
+    "left": "Lines 2",
+    "right": "Lines 3",
+    "sequence": [
+      {
+        "frame": 8,
+        "files": [
+          "wood-8-lines2.png",
+          "wood-8-lines3.png",
+          "wood-8-truth.png"
+        ],
+        "errors": [
+          1.719,
+          1.9182
+        ],
+        "meta": "Rush · 540p → 1080p · frame 8"
+      },
+      {
+        "frame": 9,
+        "files": [
+          "wood-lines2.png",
+          "wood-lines3.png",
+          "wood-truth.png"
+        ],
+        "errors": [
+          1.7984,
+          2.0728
+        ],
+        "meta": "Rush · 540p → 1080p · frame 9"
+      },
+      {
+        "frame": 10,
+        "files": [
+          "wood-10-lines2.png",
+          "wood-10-lines3.png",
+          "wood-10-truth.png"
+        ],
+        "errors": [
+          1.8321,
+          2.0467
+        ],
+        "meta": "Rush · 540p → 1080p · frame 10"
+      }
+    ]
+  }
+];
+const $=id=>document.getElementById(id), buttons=[...document.querySelectorAll('#meta + .mode button')],list=$('list'),slider=$('split'),stage=$('stage');
+let view=0,grab=false;
+rows.forEach((r,i)=>list.add(new Option((i+1)+' / '+rows.length+'   '+r.name,i)));
+function show(k){
+ view=k;buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)));
+ stage.classList.toggle('single',k!==0);
+ $('gt').hidden=k!==3;$('a').hidden=k===2||k===3;
+ stage.style.setProperty('--at',(k===1?100:slider.value)+'%');
+}
+function frame(r,j){
+ const f=r.sequence[j];$('meta').textContent=f.meta;
+ [...$('frames').children].forEach((button,k)=>button.setAttribute('aria-pressed',String(k===j)));
+ ['a','b','gt'].forEach((id,k)=>{$(id).src=f.files[k];$(id).alt=r.name+' · '+[r.left,r.right,'Reference'][k]+', frame '+f.frame});
+ $('scores').replaceChildren(...[r.left,r.right].map((x,k)=>{let s=document.createElement('span');s.textContent=x+'  ·  '+f.errors[k].toFixed(2);return s}));
+ $('caption').textContent=j===1?r.desc:'Same screen area, '+(j===0?'one step earlier. ':'one step later. ')+'Compare the edge against the reference, then return to frame '+r.sequence[1].frame+' for the annotated example.';
+}
+function load(i){
+ list.selectedIndex=(i+rows.length)%rows.length;const r=rows[list.selectedIndex];
+ $('title').textContent=r.head;
+ $('left').textContent=r.left;$('right').textContent=r.right;
+ $('frames').replaceChildren(...r.sequence.map((f,j)=>{let b=document.createElement('button');b.textContent='Frame '+f.frame;b.onclick=()=>frame(r,j);return b}));
+ frame(r,1);
+ slider.value=r.name.includes('ropes')?21:50;show(0);
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));slider.oninput=()=>show(0);
+list.onchange=()=>load(list.selectedIndex);$('prev').onclick=()=>load(list.selectedIndex-1);$('next').onclick=()=>load(list.selectedIndex+1);
+function drag(e){let box=stage.getBoundingClientRect();slider.value=100*(e.clientX-box.left)/box.width;show(0)}
+stage.onpointerdown=e=>{if(view===0){grab=true;stage.setPointerCapture(e.pointerId);drag(e)}};
+stage.onpointermove=e=>{if(grab)drag(e)};stage.onlostpointercapture=()=>{grab=false};load(0)
+</script></body></html>

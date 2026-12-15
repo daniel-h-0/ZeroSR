@@ -1,5 +1,7 @@
 # How ZeroSR rebuilds one frame
 
+> These examples and stream hashes belong to [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). For the current build, [follow the two ropes in Lines 3](progress/README.md).
+
 [Overview](../README.md) · [Inside the pipeline](pipeline.md) · [Comparing new models](experiments.md) · [Arena](../tools/arena/README.md)
 
 Watch the **upper diagonal** that runs down from the sky to the figure's waist. At 540p the rope is sometimes thinner than the distance between two pixel centers. The game draws a dark dot where a sample hits the rope and pale sky where it misses. These images come from *The Elder Scrolls III: Morrowind* running in OpenMW. A camera turn changes which parts of the rope get sampled.

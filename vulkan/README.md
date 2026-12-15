@@ -34,8 +34,8 @@ Place consecutive frames in a directory as `input.rgba`. Use raw RGBA8, row-majo
 
 ```sh
 build/zsr build/shaders direct15/ZeroSR20.z20 clip540 pivot2+ 16 build/baseline.rgba 1
-build/zsr build/shaders direct15/ZeroSR20.z20 clip540 lines+ 16 build/lines.rgba 1
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines+ 16 build/large.rgba 1
+build/zsr build/shaders direct15/ZeroSR20.z20 clip540 lines3 16 build/lines.rgba 1
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3 16 build/large.rgba 1
 ```
 
 The model extension selects the resolution. Each output is a raw 1920 × 1080 RGBA8 stream with 8,294,400 bytes per frame. Require a fresh output path, successful exit, a completion message and the expected size. Use one pass when saving.
@@ -45,23 +45,29 @@ The model extension selects the resolution. Each output is a raw 1920 × 1080 RG
 - For timing, substitute `-` for the output path and use multiple passes. Discard pass zero and frames 0–3 in every measured pass. Plain GPU timestamps exclude transfers and CPU waits. Keep the same device and driver when comparing modes.
 
 ```sh
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines+ compact - 8
-build/zsr --half-controller build/shaders direct15/ZeroSR15.z15 clip720 lines+ compact - 8
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3 compact - 8
+build/zsr --half-controller build/shaders direct15/ZeroSR15.z15 clip720 lines3 compact - 8
 ```
+
+`lines2` is the comparison point for [Lines 3](../docs/progress/README.md). Use `lines3` for the independent search and `lines3-bridge` with checked pair records at 720p. Keep the same direct model and precision on both sides. Add `+` only to compare the optional display finish. Refresh the entire shader directory after updating.
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/940c5c89254e0201f148a806f13ba32911d2e648/bench/resident) with compatible headers. The tested revision is `940c5c89`. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 62](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
 c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
 build/check-pair
 c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
-build/neuron-motion 58 < clip720/input.rgba > clip720/motion.bin
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines-checked+ 16 build/shared.rgba 1
+build/neuron-motion 62 < clip720/input.rgba > clip720/motion.bin
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/shared.rgba 1
 ```
 
-Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. Measure the producer and exchange costs when evaluating integration.
+Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. A 24-frame Skiff replay consumed 23 mode 62 records on both Direct3D and Vulkan. The host check also covered the inverse at the edges during positive and negative rolls. Measure the producer and exchange costs when evaluating live integration.
+
+## Inspect compiled shaders
+
+If the Vulkan device exposes pipeline executable statistics, run `python3 vulkan/stats.py build/zsr build/shaders`. Pass individual kernel names from `shaders.txt` to narrow the list. Keep the reported shader and runner hashes with your results. Compare counters on the same driver. Instruction counts alone do not measure frame time.
 
 ## Android and Hexagon
 
