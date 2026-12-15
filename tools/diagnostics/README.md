@@ -100,6 +100,8 @@ In Banks the mesh and wall can both contribute to a pixel. The scorer uses the s
 
 ## Shared motion
 
+[History visibility and paired tests](HISTORY.md) compare modes 63 and 64 on the same Lines 4 bridge. Use `--both-bridges` for two producers, `--coverage` for the three-step check and `--case` to select a single route. The [measurements](history.json) include a smooth turn where every visible one-step match passed but the shared result lost 4.31 dB.
+
 The [Neuron+ producer](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack) emits one 7,392-byte motion record per real pair. ZeroSR keeps its own local refinement. The camera and local vectors in the record supply starting estimates.
 
 Across 24 controlled camera rolls, mode 61 flagged 43 of 144 transitions as cuts. Mode 62 supplied a camera estimate on all 144. Lines 3 with shared motion went from 33.793 to 34.282 dB. Independent Lines 3 scored 34.272 dB.

@@ -133,7 +133,7 @@ def expected_motion(turn, degrees, *, pitch=32, roll=0):
     ax, ay = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
     x = np.arange(0, 1280, pitch) + pitch / 2 - 640
     y = np.arange(0, 720, pitch)[:, None] + pitch / 2 - 360
-    if roll:
+    if roll or not d:
         focal, step = geometry(*turn)
         pose = step_matrix(step, degrees, roll)
         a, b, z = (u*x + v*y + w*focal for u, v, w in pose)
@@ -176,12 +176,8 @@ def clear_hints(records):
     return clean
 
 
-def field_error(data, turn, degrees, *, roll=0):
-    """Score the actual 4-pixel consensus field before any history rejection.
-
-    The 16 floats at the start of each pair describe a separate fitted camera.
-    Both the ray transform and visibility test are exclusive to this scorer.
-    """
+def field_vectors(data):
+    """Skip the 16-float camera headers, leaving the 4-pixel inverse fields."""
     samples = 180 * 320
     if len(data) != (COUNT - 1) * (16 + samples * 4) * 4:
         raise ValueError("incomplete refined motion field")
@@ -189,11 +185,79 @@ def field_error(data, turn, degrees, *, roll=0):
     vectors = pairs[:, 16:].reshape(-1, 180, 320, 4)[..., :2]
     if not np.isfinite(vectors).all():
         raise ValueError("nonfinite motion vector")
+    return vectors
+
+
+def field_error(data, turn, degrees, *, roll=0):
+    """Score the actual 4-pixel consensus field before any history rejection.
+
+    The 16 floats at the start of each pair describe a separate fitted camera.
+    Both the ray transform and visibility test are exclusive to this scorer.
+    """
+    vectors = field_vectors(data)
     expected, valid = expected_motion(turn, degrees, pitch=4, roll=roll)
     distances = np.linalg.norm(vectors[:, valid] - expected[valid], axis=-1)
     return dict(samples=distances.size, total=vectors[..., 0].size,
                 over2=int(np.count_nonzero(distances > 2)),
                 median=float(np.median(distances)) if distances.size else None,
+                p95=float(np.percentile(distances, 95)) if distances.size else None)
+
+
+def advect(field, xy):
+    """One inverse step in input pixels, with bilinear clamp at field edges."""
+    h, w = field.shape[:2]
+    coord = np.clip(xy * .25 - .5, 0, (w-1, h-1))
+    cell = coord.astype(np.intp)
+    x0, y0 = cell.T
+    x1, y1 = np.minimum(x0+1, w-1), np.minimum(y0+1, h-1)
+    dx, dy = np.split(coord-cell, 2, axis=1)
+    low = (1-dx)*field[y0, x0] + dx*field[y0, x1]
+    high = (1-dx)*field[y1, x0] + dx*field[y1, x1]
+    return xy + (1-dy)*low + dy*high
+
+
+def history_coverage(data, turn, degrees, *, roll=0):
+    """How many earlier frames can actually see each point on the dome?
+
+    Compare geometric access before trust, tap selection and any rejection.
+    Use input pixel centers as the bounds on *every* hop, including the first.
+    An out-of-bounds point cannot return even if a later step re-enters.
+    """
+    vectors = field_vectors(data)
+    size = np.array((1280, 720))
+    y, x = np.mgrid[2:720:4, 2:1280:4]
+    start = np.column_stack((x.ravel(), y.ravel())).astype(float)
+
+    def visible(xy):
+        return ((xy >= .5) & (xy <= size-.5)).all(axis=1)
+
+    # The test has a constant step. All four windows see the same true
+    # projection. Rotate the original rays without clipping to the viewport.
+    focal, yaw = geometry(*turn)
+    pose = step_matrix(yaw, degrees, roll)
+    ray = np.column_stack((start - .5*size, np.full(len(start), focal)))
+    actual = np.zeros(len(start), dtype=np.intp)
+    for depth in range(3):
+        ray = ray @ pose.T
+        front = ray[:, 2] > 0
+        ideal = ray[:, :2]*focal / np.where(front, ray[:, 2], 1)[:, None] + .5*size
+        actual += (actual == depth) & front & visible(ideal)
+
+    counts = np.zeros((4, 4), dtype=np.int64)
+    errors = []
+    for end in range(3, COUNT):
+        xy = start
+        predicted = np.zeros_like(actual)
+        for depth in range(3):
+            xy = advect(vectors[end-1-depth], xy)
+            predicted += (predicted == depth) & visible(xy)
+        counts += np.bincount(4*actual + predicted, minlength=16).reshape(4, 4)
+        both = (actual == 3) & (predicted == 3)
+        errors.append(np.linalg.norm(xy[both] - ideal[both], axis=1))
+    distances = np.concatenate(errors)
+    return dict(counts=counts.tolist(), total=int(counts.sum()),
+                false_full=int(counts[:3, 3].sum()), lost_full=int(counts[3, :3].sum()),
+                shared_full=distances.size, over2=int(np.count_nonzero(distances > 2)),
                 p95=float(np.percentile(distances, 95)) if distances.size else None)
 
 
@@ -217,7 +281,8 @@ def replay(live, raw, motion, profile, *, field=False):
 
 def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
             degrees=0, roll=0, modes=(57, 58), wide_search=False, bridge=False, lines2=False,
-            lines3=False, fields=False, lines4=False):
+            lines3=False, fields=False, lines4=False, both_bridges=False, coverage=False):
+    bridge = bridge or both_bridges
     if (wide_search or bridge or lines2 or lines3 or lines4) and method != "lines":
         raise ValueError("wide search, bridge and versioned Lines profiles require Lines")
     raw = render(turn, cables, degrees=degrees, roll=roll).tobytes()
@@ -257,6 +322,14 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
             if bridge:
                 controls[name + "_bridge"] = controls["bridge"]
                 profiles[name + "_bridge"] = name + "-bridge"
+    if both_bridges:
+        # The checked profiles above use a different seed path. Replay both
+        # endpoint estimators through each requested bridge with its own cuts.
+        for name, profile in list(profiles.items()):
+            if profile.endswith("-bridge") and name in controls:
+                old = name + "_old"
+                controls[old] = variants[f"mode{modes[0]}"]
+                profiles[old] = profile
     for name, data in {**controls, **variants}.items():
         profile = profiles.get(name, method + "-checked") + ("+" if detail else "")
         rgb = replay(live, raw, data, profile)
@@ -266,14 +339,18 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
             result["frame_mse"][name] = mse.tolist()
             mse = mse[4:]
         result[name] = float(np.mean(10*np.log10(255**2/mse)))
-        if fields:
+        if fields or coverage:
             # An explicit producer reset leaves no valid field at that pair.
             # The diagnostic runner refuses discontinuous streams.
             if data is not None and any(flag & 4 for flag in data[16::RECORD]):
                 result[name + "_field"] = {"skipped": "producer reset"}
+                if coverage:
+                    result[name + "_coverage"] = {"skipped": "producer reset"}
             else:
                 payload = replay(live, raw, data, profile, field=True)
                 result[name + "_field"] = field_error(payload, turn, degrees, roll=roll)
+                if coverage:
+                    result[name + "_coverage"] = history_coverage(payload, turn, degrees, roll=roll)
     return result
 
 
@@ -284,18 +361,23 @@ def main():
     parser.add_argument("--wsl", action="store_true", help="run the producer in WSL")
     parser.add_argument("--detail", action="store_true")
     parser.add_argument("--smooth", action="store_true", help="remove the sharp silhouettes and cables")
-    parser.add_argument("--all", action="store_true", help="run all turns in the selected set")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--all", action="store_true", help="run all turns in the selected set")
+    selection.add_argument("--case", type=int, metavar="INDEX",
+                           help="run one zero-based route in the selected set (default 0)")
     series = parser.add_mutually_exclusive_group()
     series.add_argument("--diagonal", action="store_true", help="compare 59 and 60 on mixed-axis turns")
     series.add_argument("--wide", action="store_true", help="test a second group of harder mixed turns")
     series.add_argument("--rolling", action="store_true", help="add roll or rotate about the optical axis")
     parser.add_argument("--modes", type=int, nargs=2, metavar=("OLD", "NEW"),
-                        choices=(48, *range(52, 64)), help="override the default producer pair, e.g. 61 62")
+                        choices=(48, *range(52, 65)), help="override the default producer pair, e.g. 63 64")
     parser.add_argument("--method", choices=("pivot2", "lines"), default="pivot2")
     parser.add_argument("--wide-search", action="store_true",
                         help="also run Lines with wide independent search on the same frames")
     parser.add_argument("--bridge", action="store_true",
                         help="check the second producer's hints on both the 16- and 4-pixel grids")
+    parser.add_argument("--both-bridges", action="store_true",
+                        help="run --bridge with both streams, suffixing the first producer's scores with _old")
     parser.add_argument("--lines2", action="store_true",
                         help="add Lines 2 with independent search and, with --bridge, the same pair records")
     parser.add_argument("--lines3", action="store_true",
@@ -304,9 +386,12 @@ def main():
                         help="add Lines 4 with independent search and, with --bridge, the same pair records")
     parser.add_argument("--fields", action="store_true",
                         help="score refined vectors on pairs with a visible preceding surface")
+    parser.add_argument("--coverage", action="store_true",
+                        help="include --fields and trace three preceding observations through the fields")
     args = parser.parse_args()
-    if (args.wide_search or args.bridge or args.lines2 or args.lines3 or args.lines4) and args.method != "lines":
-        parser.error("--wide-search, --bridge, --lines2, --lines3 and --lines4 require --method lines")
+    if (args.wide_search or args.bridge or args.both_bridges or args.lines2 or
+            args.lines3 or args.lines4) and args.method != "lines":
+        parser.error("wide search, bridges and --lines2 through --lines4 require --method lines")
     modes = (60, 61) if args.rolling else (59, 60) if args.diagonal or args.wide else (57, 58)
     if args.modes:
         if args.modes[0] == args.modes[1]:
@@ -315,11 +400,17 @@ def main():
     command = ["wsl.exe", "--exec", args.producer] if args.wsl else [args.producer]
     turns = WIDE if args.wide else DIAGONAL if args.diagonal else tuple((*turn, 0) for turn in TURNS)
     routes = ROLLING if args.rolling else tuple((*t, 0) for t in turns)
-    for displacement, curve, degrees, roll in routes if args.all else routes[:1]:
+    if not args.all:
+        index = 0 if args.case is None else args.case
+        if not 0 <= index < len(routes):
+            parser.error(f"--case must be in the range 0 to {len(routes)-1} for this set")
+        routes = (routes[index],)
+    for displacement, curve, degrees, roll in routes:
         result = compare(args.live.resolve(), command, (displacement, curve), cables=not args.smooth,
                          detail=args.detail, method=args.method, degrees=degrees, roll=roll,
                          modes=modes, wide_search=args.wide_search, bridge=args.bridge,
-                         lines2=args.lines2, lines3=args.lines3, lines4=args.lines4, fields=args.fields)
+                         lines2=args.lines2, lines3=args.lines3, lines4=args.lines4, fields=args.fields,
+                         both_bridges=args.both_bridges, coverage=args.coverage)
         print(json.dumps(result), flush=True)
 
 

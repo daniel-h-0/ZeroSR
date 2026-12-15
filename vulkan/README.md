@@ -106,15 +106,17 @@ In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan 
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 63](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 64](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-64-gallery/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
 c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
 build/check-pair
 c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
-build/neuron-motion 63 < clip720/input.rgba > clip720/motion.bin
+build/neuron-motion 64 < clip720/input.rgba > clip720/motion.bin
 build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/shared.rgba 1
 ```
+
+Mode 52 remains the default if you omit the argument. Use [the paired scorer](../tools/diagnostics/HISTORY.md#run-the-tests) to compare two producers with independent history resets.
 
 Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. A 24-frame Skiff replay consumed 23 mode 62 records on both Direct3D and Vulkan. The host check also covered the inverse at the edges during positive and negative rolls. [The rotation tests](../tools/diagnostics/README.md#shared-motion) compare independent search with the same motion records. Measure the producer and exchange costs when evaluating live integration.
 

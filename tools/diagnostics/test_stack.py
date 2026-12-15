@@ -1,0 +1,432 @@
+"""The shared-motion turn probe exposes only real RGB and validated hints."""
+
+import importlib.util
+import unittest
+from pathlib import Path
+from unittest import mock
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+SRC = Path(__file__).resolve().parent
+
+
+def module(name, filename):
+    spec = importlib.util.spec_from_file_location(name, SRC / filename)
+    result = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(result)
+    return result
+
+
+@unittest.skipIf(np is None, "needs NumPy")
+class StackedTurn(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.check = module("zerosr_stack", "stack_check.py")
+
+    def test_motion_has_an_independent_zero_control(self):
+        z = self.check
+        raw = np.arange(z.RECORD * (z.COUNT-1), dtype=np.int64).astype("u1").tobytes()
+        result = z.clear_hints(raw)
+        for offset in range(0, len(result), z.RECORD):
+            row = result[offset:offset+z.RECORD]
+            self.assertEqual(row[:16], raw[offset:offset+16])
+            self.assertEqual(row[20:32], raw[offset+20:offset+32])
+            self.assertFalse(any(row[16:20]))
+            self.assertFalse(any(row[32:]))
+        for bad in (raw[1:], raw + b"\0"):
+            with self.assertRaises(ValueError):
+                z.clear_hints(bad)
+
+    def test_yaw_is_calibrated_in_input_pixels(self):
+        for displacement, curve in self.check.TURNS:
+            focal, angle = self.check.geometry(displacement, curve)
+            self.assertAlmostEqual(focal*np.tan(angle), displacement)
+            self.assertAlmostEqual((640/focal)**2 * displacement, curve)
+            self.assertLess(angle*3 + np.arctan(640/focal), np.pi/2)
+
+    def test_diagonal_rotates_the_ray_and_preserves_the_central_pose(self):
+        z = self.check
+        focal, angle = z.geometry(*z.DIAGONAL[0][:2])
+        rgb = z.image(focal, 0, False, degrees=37)
+        np.testing.assert_array_equal(rgb, z.image(focal, 0, False))
+        # Check the sign and both components independently at one real
+        # pixel. The horizontal case has its own expression in the probe.
+        x, y = 797, 124
+        ray = np.array([(x+.5-640)/focal, (y+.5-360)/focal, 1.])
+        target = np.array([np.cos(np.deg2rad(37)), np.sin(np.deg2rad(37)), 0.])
+        axis = np.cross([0., 0., 1.], target)
+        rotated = (ray*np.cos(angle) + np.cross(axis, ray)*np.sin(angle)
+                   + axis*np.dot(axis, ray)*(1 - np.cos(angle)))
+        px, py, pz = rotated
+        u = focal*np.arctan2(px, pz)
+        v = focal*np.arctan2(py, np.hypot(px, pz))
+        expected = round(float(z.environment(u, v, False)))
+        self.assertEqual(z.image(focal, angle, False, degrees=37)[y, x], expected)
+
+    def test_roll_matches_the_closed_form_at_zero_and_moves_both_axes(self):
+        z = self.check
+        for d, bend, direction in z.DIAGONAL:
+            focal, yaw = z.geometry(d, bend)
+            m = z.step_matrix(yaw, direction, 0)
+            np.testing.assert_allclose(m.T @ m, np.eye(3), atol=1e-12)
+            x, y = np.meshgrid(np.arange(16, 1280, 32)-640., np.arange(16, 720, 32)-360.)
+            rays = np.stack([x, y, np.full_like(x, focal)], axis=-1)
+            mapped = rays @ m.T
+            actual = mapped[..., :2]*(focal/mapped[..., 2:]) - rays[..., :2]
+            expected, _ = z.expected_motion((d, bend), direction)
+            np.testing.assert_allclose(actual, expected[:len(y)], atol=1.e-10)
+        # At +90 degrees the later point (x,y) lies at (-y,x) in the earlier view.
+        motion, valid = z.expected_motion((0, 940), 0, pitch=4, roll=90)
+        x, y = np.meshgrid(np.arange(2, 1280, 4)-640., np.arange(2, 720, 4)-360.)
+        np.testing.assert_allclose(motion, np.stack((-y-x, x-y), axis=-1), atol=1.e-10)
+        np.testing.assert_array_equal(valid, abs(x) < 360)
+        self.assertEqual(len(z.ROLLING), 24)
+
+    def test_rolling_frame_uses_successive_ray_rotations(self):
+        z = self.check
+        d, bend, degrees, roll = z.ROLLING[0]
+        focal, yaw = z.geometry(d, bend)
+        step = z.step_matrix(yaw, degrees, roll)
+        # Mock only the sampling stage. The relative rotation must be
+        # the same across frame zero, the center and the final frame.
+        poses = []
+
+        def take(f, angle, cables, ref, *, degrees, pose):
+            poses.append(pose)
+            return np.array([[41]], dtype="u1")
+
+        with mock.patch.object(z, "image", take):
+            raw = z.render((d, bend), True, degrees=degrees, roll=roll)
+        self.assertTrue(np.all(raw[..., 3] == 255))
+        np.testing.assert_array_equal(poses[len(poses)//2], np.eye(3))
+        for prev, cur in zip(poses, poses[1:]):
+            np.testing.assert_allclose(prev.T @ cur, step, atol=2.e-7)
+        # Pixel (0,0) of a positive quarter turn samples the upper right.
+        image = z.image(640, 0, True, pose=z.step_matrix(0, 0, 90).astype("f"))
+        x0, y0 = 359.5, -639.5
+        u = 640*np.arctan2(x0, 640)
+        v = 640*np.arctan2(y0, np.hypot(x0, 640))
+        self.assertEqual(image[0, 0], round(z.environment(u, v, True)))
+
+    def test_guide_error_uses_inverse_rotation_and_only_observable_sites(self):
+        z = self.check
+        turn, degrees = (195, 70), -31
+        expected, valid = z.expected_motion(turn, degrees)
+        f, angle = z.geometry(*turn)
+        theta = np.deg2rad(degrees)
+        axis = np.array([-np.sin(theta), np.cos(theta), 0.])
+        x, y = 16*32+16-640, 12*32+16-360
+        ray = np.array([x/f, y/f, 1.])
+        r = (ray*np.cos(angle) + np.cross(axis, ray)*np.sin(angle)
+             + axis*np.dot(axis, ray)*(1 - np.cos(angle)))
+        np.testing.assert_allclose(expected[12, 16], f*r[:2]/r[2] - [x, y])
+        self.assertTrue(valid[12, 16])
+        self.assertFalse(valid[-1].any())
+        self.assertFalse(valid[:, -1].any())
+        data = bytearray((z.COUNT-1)*z.RECORD)
+        missing = z.camera_error(data, turn, degrees)
+        self.assertEqual(missing, dict(guided=0, samples=0, median=None, p95=None))
+        data[16] = 3
+        grid = np.frombuffer(data, "<i2", offset=32, count=23*40*4).reshape(23, 40, 4)
+        grid[..., :2] = -2048
+        grid[valid, 2:] = np.rint(expected[valid]*16)
+        result = z.camera_error(data, turn, degrees)
+        self.assertEqual(result["guided"], 1)
+        self.assertEqual(result["samples"], valid.sum())
+        self.assertLess(result["p95"], .045)
+        with self.assertRaises(ValueError):
+            z.camera_error(data[:-1], turn, degrees)
+
+    def test_newer_comparison_supplies_only_presented_rgb_to_both_estimators(self):
+        z = self.check
+        rgb = np.arange(z.COUNT*4, dtype="u1").reshape(z.COUNT, 1, 1, 4)
+        target = np.full((z.COUNT, 1, 1, 1), 120, "u1")
+        streams = {}
+        calls = []
+
+        def export(cmd, **kwargs):
+            self.assertEqual(kwargs["input"], rgb.tobytes())
+            mode = int(cmd[-1])
+            record = bytearray(z.RECORD)
+            record[16] = 1 if mode == 60 else 4
+            streams[mode] = bytes(record)*(z.COUNT-1)
+            return mock.Mock(stdout=streams[mode])
+
+        def replay(live, raw, hints, profile):
+            self.assertEqual(raw, rgb.tobytes())
+            calls.append((hints, profile))
+            return rgb
+
+        with mock.patch.object(z.subprocess, "run", export), mock.patch.object(z, "replay", replay), \
+                mock.patch.object(z, "render", side_effect=[rgb, target]) as frames:
+            result = z.compare("live", ["producer"], (36, 205), degrees=37, modes=(59, 60),
+                               method="lines", detail=True, wide_search=True, bridge=True, lines2=True, lines3=True,
+                               lines4=True)
+        self.assertEqual(frames.call_count, 2)
+        self.assertEqual(result["mode60_flags"], [1]*(z.COUNT-1))
+        self.assertEqual(result["mode59_flags"], [4]*(z.COUNT-1))
+        self.assertEqual(calls, [(None, "lines+"), (z.clear_hints(streams[60]), "lines-checked+"),
+                                 (None, "lines-wide+"), (streams[60], "lines-bridge+"),
+                                 (None, "lines2+"), (streams[60], "lines2-bridge+"),
+                                 (None, "lines3+"), (streams[60], "lines3-bridge+"),
+                                 (None, "lines4+"), (streams[60], "lines4-bridge+"),
+                                 (streams[59], "lines-checked+"),
+                                 (streams[60], "lines-checked+")])
+        self.assertEqual(result["wide_search"], result["independent"])
+        with self.assertRaisesRegex(ValueError, "Lines"):
+            z.compare("live", ["producer"], (36, 205), method="pivot2", wide_search=True)
+
+    def test_roll_reports_all_frame_errors_and_preserves_the_warm_average(self):
+        z = self.check
+        rgb = np.zeros((z.COUNT, 1, 1, 4), "u1")
+        target = np.arange(1, z.COUNT+1, dtype="u1").reshape(z.COUNT, 1, 1, 1)
+        reset = bytearray((z.COUNT-1) * z.RECORD)
+        reset[z.RECORD + 16] = 4
+        with mock.patch.object(z.subprocess, "run", return_value=mock.Mock(stdout=bytes(reset))), \
+                mock.patch.object(z, "render", side_effect=[rgb, target]), \
+                mock.patch.object(z, "replay", return_value=rgb):
+            scores = z.compare("live", ["producer"], (0, 720), roll=24,
+                               method="lines", modes=(60, 61), bridge=True)
+        self.assertEqual(scores["focal"], 720)
+        self.assertEqual(scores["curvature"], 0)
+        self.assertEqual(scores["mode61_flags"][1], 4)
+        self.assertEqual(scores["frame_mse"]["bridge"], [1, 4, 9, 16, 25, 36, 49])
+        self.assertAlmostEqual(scores["bridge"], np.mean(20*np.log10(255/np.arange(5., 8.))))
+
+    def test_motion_diagnostics_skip_explicit_resets_without_suppressing_image_scores(self):
+        z = self.check
+        rgb = np.zeros((z.COUNT, 1, 1, 4), "u1")
+        payload = bytes((z.COUNT - 1) * (16 + 180 * 320 * 4) * 4)
+        reset = bytearray((z.COUNT - 1) * z.RECORD)
+        reset[2*z.RECORD + 16] = 4
+        requests = []
+
+        def export(cmd, **kwargs):
+            return mock.Mock(stdout=bytes(reset) if cmd[-1] == "61" else bytes(len(reset)))
+
+        def replay(live, raw, hints, profile, *, field=False):
+            requests.append((profile, field))
+            return payload if field else rgb
+
+        with mock.patch.object(z.subprocess, "run", export), mock.patch.object(z, "replay", replay), \
+                mock.patch.object(z, "render", side_effect=[rgb, rgb[..., :1] + 120]):
+            scores = z.compare("live", ["producer"], (36, 205), method="lines", modes=(60, 61),
+                               wide_search=True, bridge=True, lines2=True, lines3=True, lines4=True, coverage=True)
+        self.assertEqual(scores["mode61"], scores["independent"])
+        self.assertEqual(scores["mode61_field"], {"skipped": "producer reset"})
+        self.assertEqual(scores["mode61_coverage"], scores["mode61_field"])
+        self.assertEqual(scores["lines4_bridge_coverage"], scores["mode61_field"])
+        self.assertGreater(scores["lines4_coverage"]["false_full"], 0)
+        self.assertEqual(scores["bridge_field"], scores["mode61_field"])
+        self.assertEqual(scores["lines2_bridge_field"], scores["mode61_field"])
+        self.assertIn(("lines2-bridge", False), requests)
+        self.assertNotIn(("lines2-bridge", True), requests)
+        self.assertGreater(scores["lines2_field"]["samples"], 0)
+        self.assertEqual(scores["lines3_bridge_field"], scores["mode61_field"])
+        self.assertIn(("lines3-bridge", False), requests)
+        self.assertNotIn(("lines3-bridge", True), requests)
+        self.assertGreater(scores["lines3_field"]["samples"], 0)
+        self.assertEqual(scores["lines4_bridge_field"], scores["mode61_field"])
+        self.assertIn(("lines4-bridge", False), requests)
+        self.assertNotIn(("lines4-bridge", True), requests)
+        self.assertGreater(scores["lines4_field"]["samples"], 0)
+        self.assertIn(("lines-bridge", False), requests)
+        self.assertNotIn(("lines-bridge", True), requests)
+        # A continuous synthetic turn also clears producer cuts in the zero control.
+        self.assertEqual(scores["zero_field"], scores["mode60_field"])
+        self.assertGreater(scores["wide_search_field"]["samples"], 0)
+        self.assertEqual(requests.count(("lines-checked", False)), 3)
+        self.assertEqual(requests.count(("lines-checked", True)), 2)
+
+    def test_both_bridges_keep_each_producers_resets_and_seeds(self):
+        z = self.check
+        rgb = np.zeros((z.COUNT, 1, 1, 4), "u1")
+        payload = bytes((z.COUNT - 1) * (16 + 180 * 320 * 4) * 4)
+        reset = bytearray((z.COUNT - 1) * z.RECORD)
+        reset[2*z.RECORD + 16] = 4
+        streams = {"62": bytes(reset), "63": bytes(len(reset))}
+        requests = []
+
+        def export(cmd, **kwargs):
+            return mock.Mock(stdout=streams[cmd[-1]])
+
+        def replay(live, raw, hints, profile, *, field=False):
+            if profile.endswith("-bridge+"):
+                requests.append((profile, hints, field))
+            return payload if field else rgb
+
+        with mock.patch.object(z.subprocess, "run", export), mock.patch.object(z, "replay", replay), \
+                mock.patch.object(z, "render", side_effect=[rgb, rgb[..., :1] + 120]):
+            scores = z.compare("live", ["producer"], (36, 205), method="lines", modes=(62, 63),
+                               detail=True, both_bridges=True, lines4=True, fields=True)
+        for version in ("lines", "lines4"):
+            profile = version + "-bridge+"
+            key = "bridge" if version == "lines" else version + "_bridge"
+            self.assertEqual(scores[key + "_old_field"], {"skipped": "producer reset"})
+            self.assertGreater(scores[key + "_field"]["samples"], 0)
+            self.assertIn((profile, streams["62"], False), requests)
+            self.assertNotIn((profile, streams["62"], True), requests)
+            self.assertIn((profile, streams["63"], True), requests)
+            self.assertIn((profile, streams["63"], False), requests)
+        with self.assertRaisesRegex(ValueError, "require Lines"):
+            z.compare("live", ["producer"], (36, 205), both_bridges=True)
+
+    def test_cli_keeps_previous_defaults_and_allows_new_endpoint_pair(self):
+        z = self.check
+        with mock.patch.object(z, "compare", return_value={}) as run, mock.patch("builtins.print"):
+            for args, expect in [([], (57, 58)), (["--diagonal"], (59, 60)),
+                                 (["--wide", "--modes", "60", "61"], (60, 61)),
+                                 (["--rolling", "--method", "lines", "--lines2", "--lines3", "--lines4"], (60, 61)),
+                                 (["--rolling", "--modes", "61", "62"], (61, 62)),
+                                 (["--rolling", "--method", "lines", "--modes", "63", "64",
+                                   "--lines4", "--both-bridges", "--coverage"], (63, 64))]:
+                with mock.patch("sys.argv", ["stack_check", "live", "producer", *args]):
+                    z.main()
+                self.assertEqual(run.call_args.kwargs["modes"], expect)
+                self.assertEqual(run.call_args.kwargs["lines2"], "--lines2" in args)
+                self.assertEqual(run.call_args.kwargs["lines3"], "--lines3" in args)
+                self.assertEqual(run.call_args.kwargs["lines4"], "--lines4" in args)
+                self.assertEqual(run.call_args.kwargs["both_bridges"], "--both-bridges" in args)
+                self.assertEqual(run.call_args.kwargs["coverage"], "--coverage" in args)
+            with mock.patch("sys.stderr"):
+                for pair in [("61", "61"), ("60", "49"), ("61", "65")]:
+                    with mock.patch("sys.argv", ["stack_check", "live", "producer", "--modes", *pair]), \
+                            self.assertRaises(SystemExit):
+                        z.main()
+            self.assertEqual(run.call_count, 6)
+            self.assertEqual(run.call_args.kwargs["roll"], z.ROLLING[0][3])
+
+    def test_single_case_matches_the_full_sequence(self):
+        z = self.check
+        args = ["stack_check", "live", "producer", "--rolling"]
+        with mock.patch.object(z, "compare", return_value={}) as run, mock.patch("builtins.print"):
+            with mock.patch("sys.argv", [*args, "--all"]):
+                z.main()
+            self.assertEqual(run.call_count, len(z.ROLLING))
+            expected = run.call_args_list[22]
+            run.reset_mock()
+            with mock.patch("sys.argv", [*args, "--case", "22"]):
+                z.main()
+            self.assertEqual(run.call_args_list, [expected])
+            for invalid in [["-1"], [str(len(z.ROLLING))], ["0", "--all"]]:
+                with mock.patch("sys.argv", [*args, "--case", *invalid]), mock.patch("sys.stderr"):
+                    with self.assertRaises(SystemExit):
+                        z.main()
+            self.assertEqual(run.call_count, 1)
+
+    def test_field_scoring_uses_visible_cells_and_skips_camera_headers(self):
+        z = self.check
+        turn = (290, 45)
+        truth, valid = z.expected_motion(turn, 38, pitch=4)
+        self.assertEqual(truth.shape, (180, 320, 2))
+        self.assertTrue(0 < valid.sum() < valid.size)
+        data = np.zeros((z.COUNT - 1, 16 + valid.size * 4), "<f4")
+        data[:, :16] = 91
+        field = data[:, 16:].reshape(z.COUNT - 1, 180, 320, 4)
+        field[..., :2] = truth
+        field[:, ~valid, :2] = -1000
+        y, x = np.argwhere(valid)[0]
+        field[0, y, x, 0] += 3
+        result = z.field_error(data.tobytes(), turn, 38)
+        self.assertEqual(result["samples"], (z.COUNT - 1) * valid.sum())
+        self.assertEqual(result["total"], (z.COUNT - 1) * valid.size)
+        self.assertEqual(result["over2"], 1)
+        self.assertLess(result["p95"], .001)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            z.field_error(data.tobytes()[:-4], turn, 38)
+        field[0, y, x, 0] = np.nan
+        with self.assertRaisesRegex(ValueError, "nonfinite"):
+            z.field_error(data.tobytes(), turn, 38)
+
+    def test_advection_uses_subpixel_sampling_and_clamps_at_last_center(self):
+        z = self.check
+        field = np.array([[[0, 1], [1, 2]], [[4, 8], [5, 9]]], dtype="f")
+        xy = np.array([[2, 2], [3, 4], [6, 6], [.5, 7.5], [6.5, .75]])
+        np.testing.assert_array_equal(z.advect(field, xy) - xy,
+                                      [[0, 1], [2.25, 4.75], [5, 9], [4, 8], [1, 2]])
+
+    def test_three_step_access_uses_camera_projection_and_stops_on_first_exit(self):
+        z = self.check
+        sites = 180*320
+        total = (z.COUNT-3)*sites
+        turn = (0, 720)
+        data = np.zeros((z.COUNT-1, 16 + sites*4), "<f4")
+        field = data[:, 16:].reshape(-1, 180, 320, 4)
+        data[:, :16] = 1000
+        self.assertEqual(z.field_error(data.tobytes(), turn, 0)["over2"], 0)
+        info = z.history_coverage(data.tobytes(), turn, 0)
+        self.assertEqual(info["counts"][3][3], total)
+        self.assertEqual(info["shared_full"], total)
+        self.assertEqual(info["p95"], 0)
+        # A quarter-turn loses the side columns immediately. They would
+        # re-enter after two steps. Neither path can use the missing frame.
+        core = (z.COUNT-3)*180**2
+        for sign in (-1, 1):
+            field.fill(0)
+            info = z.history_coverage(data.tobytes(), turn, 0, roll=90*sign)
+            self.assertEqual(info["false_full"], total-core)
+            self.assertEqual(info["over2"], core)
+            y, x = np.mgrid[-358:360:4, -638:640:4]
+            field[..., 0] = -sign*y - x
+            field[..., 1] = sign*x - y
+            info = z.history_coverage(data.tobytes(), turn, 0, roll=90*sign)
+            self.assertEqual(info["counts"][0][0], total-core)
+            self.assertEqual(info["shared_full"], core)
+            self.assertEqual(info["false_full"] + info["lost_full"] + info["over2"], 0)
+            self.assertLess(info["p95"], 1e-8)
+            # Leaving out-of-view sites stationary cannot change the
+            # one-step visible error, but invents three predecessors.
+            field[:, abs(x) > 360, :2] = 0
+            self.assertEqual(z.field_error(data.tobytes(), turn, 0, roll=90*sign)["over2"], 0)
+            false = z.history_coverage(data.tobytes(), turn, 0, roll=90*sign)
+            self.assertEqual(false["false_full"], total-core)
+            self.assertEqual(false["shared_full"], core)
+            self.assertEqual(false["over2"], 0)
+
+    def test_coverage_walks_backwards_and_handles_no_shared_endpoints(self):
+        z = self.check
+        sites = 180*320
+        data = np.zeros((z.COUNT-1, 16 + sites*4), "<f4")
+        field = data[:, 16:].reshape(-1, 180, 320, 4)
+        field[[0, -1], ..., 0] = 1280
+        info = z.history_coverage(data.tobytes(), (0, 720), 0)
+        self.assertEqual(info["counts"][3], [sites, 0, sites, 2*sites])
+        field.fill(0)
+        field[2, ..., 0] = 1280
+        field[3, ..., 0] = -1280
+        info = z.history_coverage(data.tobytes(), (0, 720), 0)
+        self.assertEqual(info["counts"][3], [2*sites, sites, sites, 0])
+        self.assertEqual(info["lost_full"], 4*sites)
+        self.assertIsNone(info["p95"])
+        self.assertEqual(info["over2"], 0)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            z.history_coverage(data.tobytes()[:-4], (0, 720), 0)
+        field[1, 2, 3, 0] = np.inf
+        with self.assertRaisesRegex(ValueError, "nonfinite"):
+            z.history_coverage(data.tobytes(), (0, 720), 0)
+
+    def test_reference_stays_outside_the_replay(self):
+        z = self.check
+        raw = b"rgb data"
+        hints = b"paired checksums"
+
+        def fake(cmd, **kwargs):
+            self.assertEqual(cmd[1], "--sr-lab")
+            folder = Path(cmd[2])
+            self.assertEqual({p.name for p in folder.iterdir()}, {"input.rgba", "motion.bin"})
+            self.assertEqual((folder/"input.rgba").read_bytes(), raw)
+            self.assertEqual((folder/"motion.bin").read_bytes(), hints)
+            self.assertEqual(cmd[3:], ["720", "pivot2-checked", "ZeroSR15.z15"])
+            (folder / cmd[4]).mkdir()
+            (folder / cmd[4] / "ZeroSR15.rgba").write_bytes(b"short")
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(z.subprocess, "run", fake), self.assertRaises(ValueError):
+            z.replay(Path("unused"), raw, hints, "pivot2-checked")
+
+
+if __name__ == "__main__":
+    unittest.main()
