@@ -4,17 +4,17 @@
 
 This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes both ZeroSR models. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
 
-## Three ways to start
+## Launchers
 
-| Open | What happens |
+| Launcher | Function |
 |---|---|
 | `live.exe` | Inspect Lines 2 on the left and Lines 3 on the right. Both start on the same 720p input with Detail off. |
 | `Capture.cmd` | Save the fast turn at 540p and 720p to a new folder under `shots`. Each size includes the input, a split, loupe, controls, a clean A/B pair and the plain presentation check. |
 | `Benchmark.cmd` | Compare isolated Pivot 2, Lines, Lines 2 and Lines 3 GPU times with Detail off at both input sizes without writing raw frames. |
 
-## First comparison
+## Comparison controls
 
-Press **V** to change the camera path. Look at the fence, moving sign and thin overhead wires. Drag the divider, hold the right mouse button, and roll the wheel to magnify. Press **F** to freeze the view, hold **Q** to see B, then release it to return. **F12** saves the window and the visible outputs beside the program in `shots`. Keep split view enabled to save both clean images.
+Press **V** to change the camera path. The fence, moving sign and overhead wires provide stationary and moving edges for comparison. Drag the divider, hold the right mouse button, and roll the wheel to magnify. Press **F** to freeze the view, hold **Q** to see B, then release it to return. **F12** saves the window and the visible outputs beside the program in `shots`. Keep split view enabled to save both clean images.
 
 Drop a video, image or folder of pictures onto the window. The viewer reads pictures in filename order. A dropped video becomes a local scene and its path is saved in `videos.txt`. Delete that file with the viewer closed to clear the list. Video support depends on the installed decoders.
 
@@ -36,7 +36,7 @@ Drop a video, image or folder of pictures onto the window. The viewer reads pict
 
 Direct models require 1080p output. **F11** scales that picture to the screen. If **O** switches to a different output size, press it again to return. After a change, allow several frames for history to settle. The interactive GPU readouts share motion work. Use the benchmark for separate timing.
 
-## Repeatable runs
+## Automated checks and benchmarks
 
 Open a shell in the extracted folder. Choose fresh output directories.
 
@@ -52,7 +52,7 @@ Open a shell in the extracted folder. Choose fresh output directories.
 
 The benchmark renders a 32-frame turn at a fixed simulation step with HUD and moving objects. Each method owns its motion search. After one warm-up pass the order alternates across four measured passes. It drops the first four frames of each pass and reports up to 112 valid GPU measurements per method and size. The intervals include motion and upscaling. Scene rendering, CPU waits and presentation are excluded. These desktop D3D11 times do not estimate handheld performance.
 
-## Replay your own raw input
+## Raw RGBA8 replay
 
 Use the same input layout as the Vulkan runner. Each directory needs `input.rgba` containing consecutive raw, tightly packed, top-down RGBA8 frames. Use 960 × 540 with ZeroSR20 or 1280 × 720 with ZeroSR15. The model argument is a bare filename.
 

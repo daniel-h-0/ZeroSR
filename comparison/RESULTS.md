@@ -1,8 +1,8 @@
-# Which part of a new core survives temporal reconstruction?
+# Spatial model accuracy before and after temporal reconstruction
 
 On ten 540p OpenMW camera paths the 16-channel spatial model gained 0.51 dB over ZeroSR20. After both went through Lines the difference was 0.016 dB, and changed sign against a second reference. Improving the independent prediction helps at startup and cuts. For sustained camera movement there is more to gain by improving reconstruction from the actual samples.
 
-## What was compared
+## Models and test conditions
 
 All new fits used [the synthetic sequence bank](CROP.md). These are **local experiments with the external architectures**, independent of any weights trained elsewhere. No captures, fonts, frame generation or game vectors went into training or prediction. The data generator supplied synthetic motion during training. Full-frame inference used only the current and previous presented RGB frames and motion estimated from those frames. The estimates were the independent Windows arena's refined current-to-previous field. Use the [bridge and scorer](README.md) to run alternative checkpoints.
 
@@ -33,11 +33,11 @@ The 80-pixel window helped nine routes out of ten at each width. Mean gains with
 
 Convolution work alone at 960×540 is 1.57 billion multiply-accumulates for Cell, 1.45 and 5.28 billion for the two spatial widths, and 1.97 and 6.32 billion for the recurrent models. This excludes motion estimation, sampling, rendering, control and traffic. There are no mobile timings for these fits.
 
-### Check against the unmodified spatial trainer
+### Unmodified spatial trainer baseline
 
-I repeated the two spatial fits using the original CPU script at `1f2da296`, with three threads, 20,000 steps, batch 64, seed 1 and the same 18,432 training and 768 validation pairs. Final validation scores were 29.385 dB for width 8 and 29.736 for width 16. The accelerated runs above used batch 32. The CPU runs therefore saw twice as many examples. The experiment checks sensitivity to the complete training recipe and cannot isolate the effect of compute hardware.
+Both spatial models were retrained with the original CPU script at `1f2da296`, with three threads, 20,000 steps, batch 64, seed 1 and the same 18,432 training and 768 validation pairs. Final validation scores were 29.385 dB for width 8 and 29.736 for width 16. The accelerated runs above used batch 32. The CPU runs therefore saw twice as many examples. The experiment checks sensitivity to the complete training recipe and cannot isolate the effect of compute hardware.
 
-For a paired comparison I kept the original replay build. Across all ten OpenMW routes and the four controls, the earlier spatial and Lines output hashes, fields and references matched the first run. The new network predictions were fed back as external RGB images through exactly the same Lines with Detail off. The first four frames are reported separately. All other columns use the warm interval.
+The paired comparison used the original replay build. Across all ten OpenMW routes and the four controls, the earlier spatial and Lines output hashes, fields and references matched the first run. The new network predictions were fed back as external RGB images through exactly the same Lines with Detail off. The first four frames are reported separately. All other columns use the warm interval.
 
 | CPU fit | Initial 4K dB | Reduced 4K dB | Native dB | Screen | Aligned |
 |---|---:|---:|---:|---:|---:|
@@ -46,15 +46,15 @@ For a paired comparison I kept the original replay build. Across all ten OpenMW 
 | Spatial 8 + Lines | 36.034 | 36.563 | 35.231 | 2.421 | 1.070 |
 | Spatial 16 + Lines | 36.171 | 36.608 | 35.275 | 2.418 | 1.066 |
 
-The spatial gain over the earlier fits averaged 0.069 dB at each width. Lines kept 0.023 dB at width 8 and 0.010 dB at width 16. Against ZeroSR20 with Lines, the wider fit gained 0.026 dB on the reduced reference and less than 0.001 dB on native. On the stationary synthetic control it gained 0.328 dB. The same swap cost 0.180 dB on the single-sample turn and 0.379 dB on the multisampled turn. Those controls are why I kept the spatial cores interchangeable. Weight archive SHA-256 prefixes are `57af1eacb25ffacd` and `1ee0ff91b5e7bc81`.
+The spatial gain over the earlier fits averaged 0.069 dB at each width. Lines kept 0.023 dB at width 8 and 0.010 dB at width 16. Against ZeroSR20 with Lines, the wider fit gained 0.026 dB on the reduced reference and less than 0.001 dB on native. On the stationary synthetic control it gained 0.328 dB. The same swap cost 0.180 dB on the single-sample turn and 0.379 dB on the multisampled turn. The runtime supports interchangeable spatial cores for these comparisons. Weight archive SHA-256 prefixes are `57af1eacb25ffacd` and `1ee0ff91b5e7bc81`.
 
-## Why holding can help when the input is still
+## History retention on static input
 
 A counterexample was rush. At output pixel (286, 1047) the corresponding low-resolution sample stayed near 168 and the reference was 145. With almost no estimated motion the recurrent result climbed from 186 to 200, 212 and 220 on the first four frames and ended at 234. The lower-left 480×180 region accounted for 84% of the warm excess squared RGB error relative to a reset on every frame. This pixel came from looking for failures. It is diagnostic evidence, not a random sample.
 
 [The optional hold](zsr_guard.py) uses the largest absolute displacement component at each input pixel. Between 0.029 and 0.31 input pixels it smoothly restores the warped prediction in place of the model's bicubic startup input. It scales confidence by the same factor. At an exactly unchanged 3×3 RGB neighborhood it retains the earlier unrounded 2×2 output instead. The example stayed at 186 for all 24 frames. That prevented the drift but left a 41-level spatial error. Cuts always clear the history first.
 
-Here are selected warm full-frame results for the wider 16-channel model. The second HUD path and the synthetic controls are additional tests outside the ten-path average. Cold resets on every frame. Fade only suppresses low-motion feedback. Hold combines the fade and the exact local repeat rule.
+The table reports selected full-frame results after warm-up for the 16-channel model. The second HUD path and the synthetic controls are additional tests outside the ten-path average. Cold resets on every frame. Fade only suppresses low-motion feedback. Hold combines the fade and the exact local repeat rule.
 
 | Sequence | Cold dB | Stock dB | Fade dB | Hold dB | Aligned stock → hold |
 |---|---:|---:|---:|---:|---:|
@@ -76,7 +76,7 @@ On the turn at one and four samples per input pixel, stock recurrent 16 with the
 
 The initial spatial 8 and 16 NPZ SHA-256 prefixes were `8a629943dc8ad9a` and `a89b43a72338aff`. The recurrent prefixes for widths 8 then 16, window 48 then 80, were `62c9523b46972bc`, `c2db2c1fd355204`, `12b36a7766297b1` and `6c8de39091834a3`. Keep each fit and its manifest with the local experiment. No third-party source, checkpoints or rendered game data are included here.
 
-## Does coarse training motion help at deployment?
+## Coarse motion during training and inference
 
 In the updated kit at `5600e502`, finer motion in training helped even though every replay used exactly the same estimated 4×4 field. Averaging input flow into 20×20 blocks for training cost the 16-channel network 0.227 dB against reduced 4K, relative to dense training. A 4×4 average cost 0.072 dB. Removing the temporal loss from the 4×4 fit cost 0.172 dB more. These are local fits on the same synthetic data. They do not measure the quality of different motion estimators.
 

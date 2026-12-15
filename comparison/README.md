@@ -1,12 +1,12 @@
-# Compare spatial and recurrent cores
+# Spatial and recurrent model comparisons
 
 The bridge accepts the external **ZeroSRNet** kit (`zsr_model.py`) and its plain `weights.npz` files. It writes ordinary RGBA8 prediction streams for the Windows arena. The [scorer](measure.py) also works with arbitrary predictions, independently of that kit. The kit and its weights are separate inputs, and a Python model file runs as code. Use a trusted local checkout. Tested with model source SHA-256 `8f2cd98ee4f791f847cc664908e043f97c3dd49660d5dcba71002394de2e2ce0` and PyTorch 2.8.0.
 
 See the [native-render comparison](RESULTS.md) for the paired window experiment, cut recovery and a feedback failure on static graphics.
 
-Supply aligned low-resolution, native and supersampled renders of your own. Start with [the arena](../tools/arena/README.md) and the [experiment guide](../docs/experiments.md).
+Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/experiments.md)
 
-## A directly loadable cell model
+## ZeroSRCell export
 
 The kit's `ZeroSRCell` (tested at `5600e502`, model source SHA-256 `6ef746ade121c7a10953bb083c033c2d0cc1ccb3262cfba0ab01fdac99b9805e`) exports a ready-to-run spatial core. Train with `zsr_train.py --arch cell --depth 6 --width 16` and the same spatial pairs as [the context experiment](CROP.md). Supply `--train`, `--val` and `--out`. Use the text file `model.z20` as written. The kit's `weights.npz` contains the unfolded first layer. The exporter subtracts each filter's mean across 36 taps so the correction for a flat input stays zero. No runtime model conversion is needed.
 
@@ -28,7 +28,7 @@ Use a distinct filename because built-in names are resolved beside the executabl
 
 One locally trained model (SHA-256 `5d6a6d0d5d32bb9fd3f7bebadd5d1097a4055c46a45cd1e42d5ff9f12a88485b`, 20,000 steps on train-s, CUDA placement as in CROP) matched the independent NumPy reference within 0.00011 levels out of 255 on flat, corner impulse, checkerboard and random luma. On eight 540p frames, Windows Direct3D and desktop Vulkan preserved alpha and four flat colours exactly. Each backend passed the [independent corner and interior checks](../direct15/check.py). Across all output RGB bytes, Vulkan 32, 16, compact and fast differed from Direct3D by 0.000003, 0.00622, 0.02909 and 0.02909 levels on average, respectively. Maximum difference was one level. This checks the format and runtime math on an RTX 5080. It says nothing about mobile speed or which weights look best.
 
-## A matched 2× run
+## Matched 2× replay
 
 See [the training context experiment](CROP.md) for a reproducible synthetic input set and loss functions. Existing predictions can go straight to the scorer.
 
@@ -61,7 +61,7 @@ if ((Get-FileHash "$clip/lines/ZeroSR20.rgba").Hash -ne (Get-FileHash "$clip/lin
 
 Stop after any failed command. Include `FSRCNNX_x2_16-0-4-1.cnn` in both `--sr-lab` calls for a local comparison if that network is installed. Add its corresponding paths as candidates. The 720p scorer accepts 1280×720 input motion and 1080p outputs. The external model bridge deliberately runs the native 2× case only.
 
-## Keep the tests independent
+## Comparison controls
 
 * **Single frame.** Both external widths get the same rounded Rec. 709 luma. Restore colour by replacing luma in the same Catmull-Rom interpolation of the current RGB. Clip to display range and round to bytes. The external route checks what happens when each spatial prediction is given to the same [Lines](../docs/pipeline.md) controller.
 * **Recurrent.** Score the direct recurrent output against Lines. It already has its own feedback loop. Carry its unrounded, unclipped luma between real frames, with no reference images, scoring annotations, game vectors or generated frames. At startup use the kit's zero-confidence initialization. `--ablate` adds a copy with history reset on every frame. `--reset never` retains state after startup. The manifest records all resets.
@@ -71,10 +71,10 @@ Stop after any failed command. Include `FSRCNNX_x2_16-0-4-1.cnn` in both `--sr-l
 * **Motion.** For each current frame from index 1, the arena writes 16 little-endian camera floats and then four floats per 4×4 input cell in row-major order. At 540p this is 518,464 bytes per pair. Only the first two cell values are displacement, in input pixels, current to previous. Interpolate directly to output pixel centers and scale both components. The last two values are matching error and squared length. Inference uses the valid fraction of the four output samples per input pixel as confidence. A valid coordinate can still be occluded. The [coarse pair format](../vulkan/README.md#optional-zerofg-motion) is different. For a 720p checked comparison, regenerate the refined field with `lines-checked` and the matching `motion.bin`, split discontinuous captures at resets and keep an independent replay.
 * **Verification.** Both tools record hashes while streaming. Compare the field, outputs and inputs with the run manifest. Byte counts and vector length checks catch many layout errors but cannot identify a different same-sized clip. Always regenerate the field from the clip being scored.
 
-## Read the results
+## Scoring and interpretation
 
 The default border is four **output** pixels. `--warmup 4` separates the initial frames from steady state. Pass each known cut as `--cut 16` to the scorer only, using the first frame index of the new shot. The scorer separates the cut frame and recovery ages 1–3. A transition belongs to its current frame, including age 3 to 4. No transition crosses a cut. Each row retains its shot age and the sums needed to pool clips.
 
 For the same current points and times, compute RGB and luma PSNR from pooled squared errors, mean absolute error in byte levels, and two absolute changes in **signed luma error**. One compares the same screen coordinate. The other bilinearly samples the previous signed error at the estimated previous location, excluding samples outside the trusted previous crop. Divide by the actual number of valid samples. `coverage` is this count over all eligible current pixels on transitions. A missing denominator or an infinite PSNR appears as JSON null. Check MSE for a perfect match.
 
-Read both temporal measures beside coverage and individual pixels. Using the same flow to reconstruct and score can favour mistakes consistent with that flow. Screen error is especially useful on labels. A lower temporal error alone can also reward a softer prediction. These are offline quality measurements. They include no end-to-end mobile timing.
+Report both temporal metrics, coverage and per-pixel examples. Using the same flow to reconstruct and score can favour mistakes consistent with that flow. Screen error is especially useful on labels. A lower temporal error alone can also reward a softer prediction. These are offline quality measurements. They include no end-to-end mobile timing.

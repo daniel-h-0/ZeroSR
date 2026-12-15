@@ -1,45 +1,45 @@
-# How ZeroSR rebuilds one frame
+# ZeroSR frame reconstruction
 
-> These examples and stream hashes belong to [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). For the current build, [follow the two ropes in Lines 3](progress/README.md).
+> The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0.
 
 [Overview](../README.md) · [Inside the pipeline](pipeline.md) · [Comparing new models](experiments.md) · [Arena](../tools/arena/README.md)
 
-Watch the **upper diagonal** that runs down from the sky to the figure's waist. At 540p the rope is sometimes thinner than the distance between two pixel centers. The game draws a dark dot where a sample hits the rope and pale sky where it misses. These images come from *The Elder Scrolls III: Morrowind* running in OpenMW. A camera turn changes which parts of the rope get sampled.
+The diagonal rope in this OpenMW scene is narrower than a pixel in parts of the 540p input. As the camera turns, some sample positions fall on the rope and others on the sky. The input shows a series of dots along the diagonal.
 
-**What the game gave us** · 80 × 28 pixels from a 960 × 540 frame
+**Input** · 80 × 28 crop from a 960 × 540 frame
 
 <img src="rope-input.png" width="480" alt="The top diagonal to the figure breaks into dots in the low-resolution input." />
 
-**What we want to recover** · the same view rendered separately at 4K and reduced to 1080p
+**Reference** · independent 4K render reduced to 1080p
 
 <img src="rope-ref.png" width="480" alt="The same diagonal forms a thin, almost continuous rope against the sky." />
 
-ZeroSR produces **one 1080p picture for the current instant**. The second image is an answer key we use afterwards. The upscaler gets the game's color frames in order. It can also use a motion estimate from ZeroFG. It needs no future frame, depth buffer, camera angles or changes to the game's sampling pattern.
+ZeroSR uses the current and earlier color frames, with optional motion estimates from ZeroFG. It needs no future frame, depth buffer, camera angles or changes to the game’s sampling pattern. Only the scoring step uses the reference.
 
-## What one frame can tell us
+## Single-frame reconstruction
 
 **Spatial only** · ZeroSR20 · 18.47 RGB error
 
 <img src="rope-spatial.png" width="480" alt="The single-frame upscale resolves the figure but leaves the rope in segments." />
 
-Start by looking at the surrounding pixels to estimate the red, green and blue values between them. ZeroSR uses a cubic filter called **Catmull–Rom**. Beside it, a small neural network reads patterns of brightness in the original image and suggests how much lighter or darker each new pixel should be. Add that correction to all three color channels.
+The Catmull–Rom filter interpolates red, green and blue between neighboring pixels. A small network predicts a brightness correction from the input and adds it to all three channels.
 
-That is the **spatial** part. It can give an edge a better shape. A gap between two dots is harder. From this frame alone the dots might really be separate objects.
+This spatial correction can refine an edge. A single frame may give too little information to distinguish a continuous rope from separate dots.
 
-## What changes when the camera moves
+## Motion compensation
 
-Suppose the rope moves half an input pixel to the right. To check the same piece of rope in the last frame, look half a pixel to the left. The older pixel centers now fall between the current ones. A dark sample there is evidence for something the current frame missed. Repeating an identical frame gives us no new positions to sample.
+If the rope moves half an input pixel to the right, its previous position is half a pixel to the left. Aligning the frames places older samples between the current sample positions. Repeated identical frames add no new sample positions.
 
-The hard part is deciding **where to look, and when to believe the answer**. ZeroSR estimates the movement of small patches, fits a camera turn to many of them, then checks where the two disagree. A moving character can follow its own path. A newly revealed patch of sky should shed the old character's color. A health bar can stay fixed while the whole world turns.
+ZeroSR estimates local motion and fits a camera rotation across many patches. Where they disagree, the local estimate can account for an independently moving character. As the character moves away, ZeroSR limits how much of its color carries over to the newly visible background. The HUD can stay fixed throughout the turn.
 
-There are two ways to look back.
+ZeroSR stores two forms of history.
 
-- **Earlier game frames** preserve the original samples. The Lines profile can inspect four nearby brightness samples in each of up to four real frames, including the current one. It keeps their positions, so a row of dark dots can support a narrow diagonal.
-- **The previous reconstruction** carries forward a 1080p estimate. ZeroSR aligns it to the current image, limits how far it can pull the color and decides locally how much to keep. This feedback can preserve useful evidence, or prolong a mistake.
+- **Game frames.** Lines retains the original sample positions and reads four nearby brightness samples from each of up to four frames, including the current one.
+- **Previous reconstruction.** ZeroSR aligns the previous 1080p image, bounds the color change and selects a blend weight at each pixel. An incorrect estimate can persist through this feedback.
 
-## Same instant, different amounts of history
+## Effect of history length
 
-We restarted the Windows player at different points in the Ebonheart turn. Every picture below ends on **frame 21**. The model, target pose and crop stay fixed. Detail is off.
+Each run ends on frame 21 of the Ebonheart turn. Only the starting frame changes. The model, target pose and crop are fixed, with Detail off.
 
 **Two real frames** · 20–21 · 15.04 RGB error
 
@@ -53,7 +53,7 @@ We restarted the Windows player at different points in the Ebonheart turn. Every
 
 <img src="rope-warm.png" width="480" alt="The long replay connects more of the diagonal, leaving uneven thickness." />
 
-| Where replay began | Frames seen through 21 | RGB error ↓ |
+| First frame | Frames through 21 | RGB error ↓ |
 |---|---:|---:|
 | 21 | 1 | 18.47 |
 | 20 | 2 | 15.04 |
@@ -61,13 +61,13 @@ We restarted the Windows player at different points in the Ebonheart turn. Every
 | 18 | 4 | 13.30 |
 | 0 | 22 | 12.60 |
 
-On the first frame, Lines gave the same RGB values as the spatial model across the entire image. The last two runs had **the same four most recent inputs**. Their results still differed. Four frames is the limit on direct access to game images. Earlier frames can still matter through feedback and other saved state. This test changes all of that state together.
+On the first frame, Lines matched the spatial model across the image. The last two runs share the same four most recent inputs, yet their errors differ. Earlier frames still affect the previous reconstruction and other stored state. Restarting the replay resets all of that state together.
 
-The numbers are root mean square RGB error in this crop, in levels out of 255. Lower means closer to the reference. We picked this spot because it shows a large difference. [Reproduce the comparison](pipeline.md#repeat-the-rope-test) or see the [broader measurements](results.md).
+The score is root mean square RGB error in the crop, on a 0–255 scale. Lower is better. The crop was selected for a large local difference. [Replay procedure](pipeline.md#ebonheart-replay-procedure) · [Full results](results.md)
 
-## Follow one pixel
+## RGB values at two adjacent pixels
 
-At **(1080, 584)** in the output, the current frame gives us mostly sky where the reference shows a dark rope. Here are the measured RGB values.
+At output coordinate **(1080, 584)** the spatial estimate is close to the color of the sky. The reference pixel lies on the rope.
 
 | Step | Red | Green | Blue |
 |---|---:|---:|---:|
@@ -76,17 +76,17 @@ At **(1080, 584)** in the output, the current frame gives us mostly sky where th
 | Lines with Detail | 95 | 104 | 113 |
 | Reference | 98 | 96 | 91 |
 
-One diagonal step away, at **(1079, 583)**, the reference green value is **86**. Spatial gets **78**. Lines takes it down to **51**. The same reconstruction that fills a gap can also make the rope too dark.
+At **(1079, 583)**, one pixel diagonally above and to the left, the reference green value is **86**. The spatial estimate is **78**. Lines darkens it too far, to **51**.
 
 **Lines with Detail** · same frame · 13.00
 
 <img src="rope-ly49.png" width="480" alt="The optional finish emphasizes local contrast along the rope and the figure." />
 
-The **+** in `lines+` switches on Detail. It changes the picture you see. The next frame receives the reconstruction from **before** the display pass. Here the extra contrast raises the crop error slightly. You can prefer the appearance and still measure a larger difference.
+The `+` in `lines+` enables Detail. The pass increases local contrast and slightly increases error in this crop. ZeroSR saves the reconstruction before this pass for the next frame.
 
-## When two ropes are close together
+## Rope separation, frame 16
 
-Five frames earlier, look at the strip of sky *between* the ropes. Preserving that gap matters as much as joining the dots.
+The two ropes are closer together in frame 16. Lines fills part of the gap with dark flecks.
 
 **Pivot 2 with Detail** · 6.35
 
@@ -100,13 +100,13 @@ Five frames earlier, look at the strip of sky *between* the ropes. Preserving th
 
 <img src="pair-ref.png" width="480" alt="Two thin parallel ropes remain separate." />
 
-This is why we check both missing detail and extra marks. We also watch moving footage. The [Balmora HUD example](../README.md#a-rope-that-disappears-between-pixels) scores closer in still images even as its error fluctuates more between frames.
+The [Balmora HUD comparison](../README.md#pivot-2-vs-lines-with-detail-enabled) measures both reconstruction error and changes in that error between frames.
 
-## Try it in the arena
+## Arena controls
 
 1. Open [live.exe](../tools/README.md), press **S** for Pivot 2 and Lines, then **R** for 540p. The built-in world has its own fence and wires. The OpenMW recordings stay outside the download.
-2. Press **V** to find a turn. Let it move for several frames. Follow a wire, then switch your attention to the empty space beside it.
-3. Press **F** to freeze the result. Hold and release **Q** to blink between sides. Toggle **D** to judge how much of the difference comes from the finish.
-4. Resume with **F**. Try **B** to change camera fitting or **M** to toggle temporal processing, one at a time. Allow history to rebuild after each change. Toggle the control back before the next test.
+2. Press **V** to select a turn. Allow several frames for history to accumulate, then check for gaps in the wires and stray pixels beside them.
+3. Press **F** to freeze the result. Hold **Q** to display side B. Toggle **D** to compare the same frame with and without Detail.
+4. Resume with **F**. Toggle **B** for camera fitting or **M** for temporal processing. Change one setting at a time and allow the history to rebuild.
 
-For a repeatable comparison on identical inputs, use [raw replay](../tools/arena/README.md#replay-your-own-raw-input). For the implementation, start with [how one pixel gets its correction](pipeline.md#the-spatial-correction).
+[Raw replay](../tools/arena/README.md#raw-rgba8-replay) · [Spatial correction](pipeline.md#spatial-correction)

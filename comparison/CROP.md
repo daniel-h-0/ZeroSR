@@ -1,6 +1,6 @@
-# Context for recurrent training
+# Training crop size for recurrent models
 
-The 2× experiment changes how much of the *previous* frame a model can see. Both runs predict full sequences and score the same central 96×96 output pixels. One gets 48×48 input pixels. The other gets 80×80, with 16 extra input pixels at each edge. Moving objects and the camera can bring previous samples across that boundary.
+The two 2× training runs use 48 × 48 and 80 × 80 input crops. Both predict full sequences and score the central 96 × 96 output pixels. The larger crop adds 16 input pixels per side, so more previous-frame samples remain available during camera or object motion.
 
 ## Data
 
@@ -33,4 +33,4 @@ Use the external trainers with the same seed, architecture, initialization, sequ
 * In the existing temporal trainer replace the reconstruction **and** temporal loss calculation with `center_loss.loss(out, h, f, weight=args.w_temp)`. This uses an absolute spatial error on all six central crops and the change in signed error along valid backward coordinates for five transitions. It normalizes the latter by the surviving samples. Exterior context can affect this loss through reprojection and convolutions.
 * For validation, pass the predictions, targets and fields into `center_loss.validation_sums`. Sum each returned field across batches. Compute luma PSNR as `10 log10(pixels / squared)`, temporal error in levels as `255 × change / valid` and coverage as `valid / eligible`. Use the same current center (88×88) and frames (2 through 5) for both metrics. There is no temporal score with zero valid samples.
 
-**Read the full-frame comparison first.** Validation here checks whether a previous sample is accessible anywhere in the supplied patch. A larger patch changes that denominator. Full-frame comparisons in [measure.py](measure.py) use the identical independent motion, target, scored area and previous bounds for every candidate. They separate startup, cuts and recovery.
+Crop validation checks whether a previous sample is accessible anywhere in the supplied patch. A larger patch changes that denominator. Full-frame comparisons in [measure.py](measure.py) use the identical independent motion, target, scored area and previous bounds for every candidate. They separate startup, cuts and recovery.

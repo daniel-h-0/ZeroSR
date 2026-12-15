@@ -1,10 +1,10 @@
-# Inside the ZeroSR pipeline
+# ZeroSR pipeline
 
-> The walkthrough follows the original Lines controller. [Lines 3](progress/README.md#why-the-motion-change-matters) changes motion fitting and replaces its reconstruction rules with one recurrent filter.
+> This page covers the original Lines controller. [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
 
-[Illustrated tour](how-it-works.md) · [Comparing new models](experiments.md) · [Source and output hashes](streams.json) · [Run Vulkan](../vulkan/README.md)
+[Reconstruction example](how-it-works.md) · [Comparing new models](experiments.md) · [Source and output hashes](streams.json) · [Run Vulkan](../vulkan/README.md)
 
-Read `ZeroSR15.z15` with `lines-checked+` from left to right. The file chooses the **1.5× spatial model**. `lines` chooses the **reconstruction profile**, `-checked` requests recorded **motion** at 720p and `+` enables the **Detail finish**. For 540p, use `ZeroSR20.z20` with `lines+` to get 2× scaling and estimate motion from the images.
+For 720p input, `ZeroSR15.z15` selects the 1.5× spatial model. The profile `lines-checked+` combines Lines reconstruction, recorded motion (`-checked`) and the Detail pass (`+`). For 540p input, `ZeroSR20.z20` with `lines+` selects 2× scaling and estimates motion from the images.
 
 ```text
 Spatial estimate ─────────┐
@@ -19,7 +19,7 @@ Previous 1080p estimate ──┤
 
 The diagram shows data dependencies. The [Vulkan engine](../vulkan/engine.h#L181-L229) can estimate motion before the spatial result is ready. The reconstruction step waits for both. The Windows arena uses [the same profile names](../tools/arena/profiles.h#L5-L16) and the same reconstruction shaders.
 
-## The spatial correction
+## Spatial correction
 
 | | ZeroSR20 | ZeroSR15 |
 |---|---:|---:|
@@ -36,38 +36,38 @@ The diagram shows data dependencies. The [Vulkan engine](../vulkan/engine.h#L181
 
 **Place.** For block side `S` and zero-based output position `(x,y)`, [directOutput](../live.hlsl#L200-L209) takes channel `(y % S) * S + (x % S)` from cell `(floor(x / S), floor(y / S))`. It adds that number to each channel of the Catmull–Rom RGB estimate and clamps. For 720p the nine positions land directly on the 1080p grid. No 1440p intermediate is required.
 
-**Worked example.** At the [rope pixel](how-it-works.md#follow-one-pixel) `(1080,584)`, `S = 4`, so the cell is `(270,146)` and the channel is 0. In coordinates where the first input pixel center is zero, the sampling location is `(539.75,291.75)`. In 8-bit units the [CPU reference](../direct15/check.py#L39-L74) gives a cubic estimate of `(189.44,205.18,227.80)` and a learned delta of about `+2.85`. Rounded RGB is `(192,208,231)`, the value recorded from the Windows spatial pass. The large change to `(99,108,117)` comes later, with history.
+**Worked example.** At the [rope pixel](how-it-works.md#rgb-values-at-two-adjacent-pixels) `(1080,584)`, `S = 4`, so the cell is `(270,146)` and the channel is 0. In coordinates where the first input pixel center is zero, the sampling location is `(539.75,291.75)`. In 8-bit units the [CPU reference](../direct15/check.py#L39-L74) gives a cubic estimate of `(189.44,205.18,227.80)` and a learned delta of about `+2.85`. Rounded RGB is `(192,208,231)`, the value recorded from the Windows spatial pass. The large change to `(99,108,117)` comes later, with history.
 
 The [model reader](../direct15/model.h#L12-L48) checks the header, shape and coefficients. Multiplying the number of coefficients by the grid area gives the dense convolution counts above. They omit packing, RGB sampling, motion, reconstruction, memory traffic and presentation. A MAC is one multiply and accumulate. Counts alone cannot predict frame time.
 
-## Where the motion comes from
+## Motion estimation
 
 The motion vector points **from the current frame into the previous frame**, in low-resolution pixels. For normalized coordinates `uv` and input size `(W,H)`, sample the old frame at `uv + v / (W,H)`. A feature that moved right by three input pixels needs `v.x = -3`. Using output pixels here would move history by the wrong distance.
 
-1. **Get a starting point.** The [independent search](../vulkan/engine.h#L87-L113) builds six grayscale levels. Flow and median passes work from the coarsest back to half resolution. With checked motion the runner skips that search and starts from the recorded pair.
+1. **Coarse search.** The [independent search](../vulkan/engine.h#L87-L113) builds six grayscale levels. Flow and median passes work from the coarsest back to half resolution. With checked motion the runner skips that search and starts from the recorded pair.
 2. **Refine locally.** [HistoryRefine](../history.hlsl#L146-L180) estimates a vector every four input pixels in each direction. It compares brightness and gradients across a weighted 7 × 7 neighborhood. A clean match in featureless sky says little about the correct displacement, so the shader keeps a separate texture measurement.
 3. **Fit the camera.** [Pivot](../history.hlsl#L237-L344) uses measurements distributed over a 32 × 32 grid to fit how a rotation would move the world. Pivot 2 tests how widely the supporting matches are spread and whether nearby deviations agree. A nearby surface can slide farther than a distant one.
-4. **Check competing explanations.** [HistoryConsensus](../history.hlsl#L550-L700) compares local motion to the camera fit and nearby estimates. During a turn, an independently moving object can keep a well-supported local vector. Misalignment and ambiguity reduce the influence of older color.
+4. **Motion consensus.** [HistoryConsensus](../history.hlsl#L550-L700) compares local motion to the camera fit and nearby estimates. During a turn, an independently moving object can keep a well-supported local vector. Misalignment and ambiguity reduce the influence of older color.
 
-### Sharing work with ZeroFG
+### ZeroFG motion records
 
 The [pair format](../motion_pair.h#L1-L33) carries one record per adjacent pair of **real** 1280 × 720 frames. A 32-byte header and 40 × 23 samples of 8 bytes make 7,392 bytes per pair. Grid centers are at `16 + 32i` and `16 + 32j`. Local and camera displacements use signed sixteenths of an input pixel. The header includes the pair index, flags and checksums of both inputs.
 
-A reset record starts fresh. On an ordinary pair ZeroSR still refines, fits its own camera, checks agreement and reconstructs. It never uses a generated intermediate as the next game frame. [Recorded replay](../vulkan/README.md#optional-zerofg-motion) tests that interface. Timing a live producer and consumer together remains a separate experiment.
+A reset record clears the history. On an ordinary pair ZeroSR still refines, fits its own camera, checks agreement and reconstructs. It never uses a generated intermediate as the next game frame. [Recorded replay](../vulkan/README.md#optional-zerofg-motion) tests that interface. Timing a live producer and consumer together remains a separate experiment.
 
-## What survives into the next frame
+## History buffers
 
 | Stored state | Purpose |
 |---|---|
 | Four input RGB images | Keep actual observations on their original sample grids. |
-| Three refined fields and trust records | Follow each adjacent pair back in time and decide how far it is safe to go. |
+| Three refined fields and trust records | Align adjacent frames and limit history where motion is unreliable. |
 | Two 1080p buffers | Read the previous reconstruction while writing the current one. Alpha carries internal control information. |
 
 The [engine](../vulkan/engine.h#L7-L48) tracks up to three previous frames. On frame zero or an explicit reset it seeds reconstruction with the spatial result. [HistoryCut](../history.hlsl#L922-L1053) also measures pair agreement and large color changes. A low trust score can suppress old evidence even while the buffers still exist.
 
 [historySample](../history.hlsl#L1159-L1195) reprojects the last 1080p result. [boundHistory](../history.hlsl#L1343-L1366) limits the effect of implausible old colors. Separately, [phasePatch](../history.hlsl#L1256-L1335) gathers local brightness samples and their fractional positions. To reach an older frame it samples the next motion field **at the position it just reached**. It stops when history runs out, trust fails or the new position leaves the image. This matters on turns, where motion changes across the screen.
 
-## What the learned controllers decide
+## Learned reconstruction controls
 
 [HistoryResolve](../history.hlsl#L1491-L1624) combines the current spatial RGB, a bounded difference from older RGB and a brightness correction. Local contrast, agreement, motion and sample positions help determine how much each contributes.
 
@@ -80,11 +80,11 @@ The [engine](../vulkan/engine.h#L7-L48) tracks up to three previous frames. On f
 
 The experimental [Hexagon path](../vulkan/README.md#android-and-hexagon) targets the spatial correction. Vulkan handles motion, history and display. A model that needs reprojected history before its first layer would change this scheduling opportunity. Measure the time waiting for motion and transferring data along with the network itself.
 
-## Repeat the rope test
+## Ebonheart replay procedure
 
-The [illustrated tour](how-it-works.md) used the [Windows arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.1.0) on an RTX 5080. Its `gust-540` input and the full `lines+` and `pivot2+` output streams matched [the recorded SHA-256 values](streams.json). The `spatial` entry in that manifest names an **FSRCNNX comparison**. The tour runs **ZeroSR20** for every row, including spatial.
+The [reconstruction example](how-it-works.md) used the [Windows arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.1.0) on an RTX 5080. Its `gust-540` input and the full `lines+` and `pivot2+` output streams matched [the recorded SHA-256 values](streams.json). The `spatial` entry in that manifest names an **FSRCNNX comparison**. The example uses **ZeroSR20** for every row, including spatial.
 
-With your own 960 × 540 clip, put tightly packed, top-down RGBA8 frames in `clip\input.rgba`. From the extracted arena directory run the following. Use fresh output folders. Each 1080p output frame needs 8,294,400 bytes per method.
+Store consecutive 960 × 540 frames as tightly packed, top-down RGBA8 in `clip\input.rgba`. From the extracted arena directory run the following. Use fresh output folders. Each 1080p output frame needs 8,294,400 bytes per method.
 
 ```powershell
 .\live.exe --sr-lab .\clip 540 spatial ZeroSR20.z20
@@ -95,4 +95,4 @@ With your own 960 × 540 clip, put tightly packed, top-down RGBA8 frames in `cli
 
 For the history test, use the same endpoint in every run. Put the final 1, 2, 3 and 4 inputs through that endpoint in four new folders, in order. Run `lines` on each and compare their last frames with the same frame from uninterrupted playback. Full recordings stay outside this repository.
 
-For Ebonheart we read frame 21 of a 24-frame stream, counting from zero. The source crop starts at `(501,283)` and measures 80 × 28. The output crop starts at `(1002,566)` and measures 160 × 56. Compute `sqrt(mean((output - reference)²))` over every RGB channel in that rectangle using floating-point subtraction and [the reduced 4K target](rope-ref.png). Ignore alpha. You can check the published crops directly without the source recording.
+The Ebonheart example uses frame 21 of a 24-frame stream, indexed from zero. The source crop starts at `(501,283)` and measures 80 × 28. The output crop starts at `(1002,566)` and measures 160 × 56. Compute `sqrt(mean((output - reference)²))` over every RGB channel in that rectangle using floating-point subtraction and [the reduced 4K target](rope-ref.png). Ignore alpha. You can check the published crops directly without the source recording.

@@ -1,4 +1,4 @@
-# Replay ZeroSR
+# ZeroSR Vulkan replay
 
 Run these commands from the repository root. The headless runner owns its images and submits one frame at a time. It needs no game, frame generator or vendor AI SDK for the default path.
 
@@ -28,7 +28,7 @@ python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 
 The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks, build and run `direct15/check_model.cpp`, `vulkan/check_coefficients.cpp` and `vulkan/check_dma.cpp` individually with C++17 and `-I.`.
 
-## Compare your own frames
+## Frame comparison
 
 Place consecutive frames in a directory as `input.rgba`. Use raw RGBA8, row-major from the top left, no padding or headers. Supply only real frames at a fixed size. Each 540p frame has 2,073,600 bytes. Each 720p frame has 3,686,400. Keep the input and output paths separate.
 
@@ -65,7 +65,7 @@ build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/sha
 
 Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. A 24-frame Skiff replay consumed 23 mode 62 records on both Direct3D and Vulkan. The host check also covered the inverse at the edges during positive and negative rolls. Measure the producer and exchange costs when evaluating live integration.
 
-## Inspect compiled shaders
+## Compiled shader statistics
 
 If the Vulkan device exposes pipeline executable statistics, run `python3 vulkan/stats.py build/zsr build/shaders`. Pass individual kernel names from `shaders.txt` to narrow the list. Keep the reported shader and runner hashes with your results. Compare counters on the same driver. Instruction counts alone do not measure frame time.
 

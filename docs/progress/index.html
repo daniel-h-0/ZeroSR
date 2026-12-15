@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark"><link rel="icon" href="data:,"><title>ZeroSR · Field notes</title>
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,"><title>ZeroSR · Lines 2 and Lines 3</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101415;color:#edf0eb;font:16px/1.48 system-ui,sans-serif;--a:#7ce4c6;--m:#a3b1b3}
 main{max-width:880px;margin:auto;padding:20px clamp(14px,4vw,40px) 32px}
@@ -30,13 +30,13 @@ p{margin:12px 0}footer{border-top:1px solid #334144;margin-top:18px;padding-top:
 <div class="ends" id="scores"></div>
 <div class="mode" id="frames" role="group" aria-label="Frame"></div>
 <p id="caption" aria-live="polite"></p>
-<footer>Drag across the picture to compare. Tap a version to see the whole crop. Reference shows a separate 4K render reduced to 1080p. Scores are mean absolute RGB errors in these 192 × 96 pixels, in levels out of 255. Lower is closer. The stills are enlarged without smoothing. Direct3D 11 replay with Detail off. Frame numbers start at zero.</footer>
+<footer>Drag the divider or select a single image. Scores show mean absolute RGB error in the 192 × 96 crop on a 0–255 scale. Lower is better. Reference uses the 4K render reduced to 1080p. D3D11, Detail off. Nearest-neighbor display. Frame numbers start at zero.</footer>
 </main><script>
 const rows=[
   {
     "name": "Ebonheart · ropes",
-    "head": "Two ropes against the sky",
-    "desc": "Follow the light gap between the dark strands. Lines 2 leaves a dotted seam. Lines 3 keeps most of the gap open, but the distant tree at left is still missing fine branches.",
+    "head": "Rope separation",
+    "desc": "Lines 2 leaves dark specks between the two ropes. Lines 3 preserves more of the gap. Both versions lose fine branches on the left.",
     "left": "Lines 2",
     "right": "Lines 3",
     "sequence": [
@@ -83,8 +83,8 @@ const rows=[
   },
   {
     "name": "Balmora · crosshair",
-    "head": "A sight that stays put",
-    "desc": "Look just left of the crosshair. The faint second outline disappears. A few bright pixels still trace the wall where it meets the sky.",
+    "head": "Crosshair ghosting",
+    "desc": "Lines 3 removes the faint duplicate outline to the left of the crosshair. A few bright pixels remain along the wall.",
     "left": "Lines 2",
     "right": "Lines 3",
     "sequence": [
@@ -131,8 +131,8 @@ const rows=[
   },
   {
     "name": "Dagon Fel · deck",
-    "head": "The rail straightens",
-    "desc": "Follow the lower beam through the middle post. The new estimate takes out a kink. The top of the post stays softer than the reference.",
+    "head": "Rail alignment",
+    "desc": "Lines 3 straightens the lower rail at the middle post. The top of the post remains softer than the reference.",
     "left": "Lines 2",
     "right": "Lines 3",
     "sequence": [
@@ -179,8 +179,8 @@ const rows=[
   },
   {
     "name": "Suran · leaves",
-    "head": "The gap that remains",
-    "desc": "Look past the dark foreground leaves. Both versions blend much of the fine foliage into the sky. The route score improves more than the impression of sharpness here.",
+    "head": "Foliage detail",
+    "desc": "Both versions lose fine branches against the sky, even though Lines 3 reduces the average error in this crop.",
     "left": "Lines 2",
     "right": "Lines 3",
     "sequence": [
@@ -227,8 +227,8 @@ const rows=[
   },
   {
     "name": "Dagon Fel · edge",
-    "head": "Where the rail gets worse",
-    "desc": "Check the left end of the lower beam against the sky. Lines 3 changes its thickness and leaves a notch. The score for this crop moves opposite to the route average.",
+    "head": "Rail distortion at the frame edge",
+    "desc": "Lines 3 introduces a notch and uneven thickness at the left end of the lower rail. Error increases in this crop despite lower error across the route.",
     "left": "Lines 2",
     "right": "Lines 3",
     "sequence": [
@@ -275,8 +275,8 @@ const rows=[
   },
   {
     "name": "Balmora · wood",
-    "head": "Bright flecks on the panel",
-    "desc": "Look beneath the horizontal trim, beside the gold frame. The newer reconstruction catches bright specks in the shadow. Switch to the reference to see how dark the grain should be.",
+    "head": "Bright specks in shadow",
+    "desc": "Lines 3 adds bright specks to the dark wood below the trim, just left of the gold border.",
     "left": "Lines 2",
     "right": "Lines 3",
     "sequence": [
@@ -336,7 +336,7 @@ function frame(r,j){
  [...$('frames').children].forEach((button,k)=>button.setAttribute('aria-pressed',String(k===j)));
  ['a','b','gt'].forEach((id,k)=>{$(id).src=f.files[k];$(id).alt=r.name+' · '+[r.left,r.right,'Reference'][k]+', frame '+f.frame});
  $('scores').replaceChildren(...[r.left,r.right].map((x,k)=>{let s=document.createElement('span');s.textContent=x+'  ·  '+f.errors[k].toFixed(2);return s}));
- $('caption').textContent=j===1?r.desc:'Same screen area, '+(j===0?'one step earlier. ':'one step later. ')+'Compare the edge against the reference, then return to frame '+r.sequence[1].frame+' for the annotated example.';
+ $('caption').textContent=j===1?r.desc:(j===0?'Previous':'Next')+' frame at the same coordinates. The caption describes frame '+r.sequence[1].frame+'.';
 }
 function load(i){
  list.selectedIndex=(i+rows.length)%rows.length;const r=rows[list.selectedIndex];

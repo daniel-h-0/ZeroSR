@@ -1,14 +1,14 @@
-# How to read the comparisons
+# Pivot 2 and Lines measurements
 
 > This page and the PDF record [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). Later motion and cut handling can change stream hashes even for earlier profiles. See [the Lines 3 replay](progress/README.md) for current scores.
 
 [Illustrated walkthrough](how-it-works.md) · [Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
 
-The comparison lab renders the same OpenMW camera path separately at each resolution. The reference called **reduced 4K** averages each 2 × 2 block of a 3840 × 2160 render in display RGB. **Native** is a separate 1920 × 1080 render. Fine geometry can differ between the two. Only low-resolution frames and, when selected, their motion estimates enter the upscaler. All images here come from *The Elder Scrolls III: Morrowind* in OpenMW.
+The comparison lab renders the same OpenMW camera path separately at each resolution. The reference called **reduced 4K** averages each 2 × 2 block of a 3840 × 2160 render in display RGB. **Native** is a separate 1920 × 1080 render. Fine geometry can differ between the two. The upscaler receives the low-resolution frames and optional motion estimates. All images here come from *The Elder Scrolls III: Morrowind* in OpenMW.
 
-## Where to look
+## Crop coordinates and references
 
-The desktop D3D11 lab supplied the stills. Each source has 24 frames indexed from zero, without multisampling. For the two Ebonheart examples we searched 160 × 56 windows in frames 4–23 for the largest local decreases and increases in mean squared RGB error. These are deliberately strong examples. The overview pictures in the PDF are JPEGs for download size. The comparison strips are lossless RGB crops.
+The desktop D3D11 lab supplied the stills. Each source has 24 frames indexed from zero, without multisampling. The Ebonheart comparison searched 160 × 56 windows in frames 4–23 for the largest local decreases and increases in mean squared RGB error. The overview pictures in the PDF are JPEGs for download size. The comparison strips are lossless RGB crops.
 
 | Page | Route and input | Frame | Region in 1080p output |
 |---|---|---:|---|
@@ -37,7 +37,7 @@ For each path we average frame-by-frame changes in RGB PSNR after dropping the f
 
 Without rush, the first four reduced-4K gains become +0.227, +0.113, +0.211 and +0.069 dB. Retrace lost 0.005 dB at 720p with 4× MSAA. The checked rows use recorded mode 56 motion for both algorithms. They compare reconstruction choices under the same motion source. The separate mode 58 adapter smoke test on page 7 only checks playback.
 
-## GPU cost on one desktop
+## RTX 5080 GPU timings
 
 RTX 5080, Vulkan, compact convolutions, Detail, a 32-frame fast turn. Each row and precision has 672 GPU timestamps after dropping the first pass and frames 0–3 of every measured pass. Four blocks alternate precision and reverse clip order halfway through. All times are milliseconds, median / 95th percentile. The precision label applies to the history networks.
 
@@ -50,9 +50,9 @@ RTX 5080, Vulkan, compact convolutions, Detail, a 32-frame fast turn. Each row a
 
 These intervals cover resident GPU work. They exclude transfers and host waits. They cannot predict end-to-end Android time, battery cost, or the benefit of sharing motion with a running game.
 
-## Checks on this export
+## Replay and build verification
 
-The four real sequences above replayed through the desktop lab. Each of the twelve 24-frame output streams matched its earlier SHA-256. The source hashes in [streams.json](streams.json) identify the input, native and reduced-4K recordings. Keys in the results section name the D3D11 profile. The spatial comparison uses FSRCNNX x2 16-0-4-1. No game data or external comparison model is needed for the standalone regression suite.
+The desktop lab replayed all four sequences. Each of the twelve 24-frame output streams matched its earlier SHA-256. The source hashes in [streams.json](streams.json) identify the input, native and reduced-4K recordings. Keys in the results section name the D3D11 profile. The spatial comparison uses FSRCNNX x2 16-0-4-1. No game data or external comparison model is needed for the standalone regression suite.
 
 A separate Windows Vulkan pass used the included runner, Lines with Detail, backend 16, default FP32 history and the same low-resolution inputs. The table compares it to **D3D11 Lines**, including warm-up. This checks agreement between implementations. Values are absolute RGB channel differences out of 255.
 
@@ -65,4 +65,4 @@ A separate Windows Vulkan pass used the included runner, Lines with Detail, back
 
 Across 597,196,800 channels the mean is 0.00846. Inspect rare local differences separately. The desktop regression suite passed both sizes with fast kernels enabled. The 49 shader modules passed SPIR-V validation, and the Android arm64 variants compiled with NDK 28.2. No Android execution was part of this export check.
 
-The original headless export came from research revision `060d5184` and entered this repository in `87a15e3`. The [standalone Windows arena](../tools/README.md) followed in `5e699c2`. The [history comparison](how-it-works.md#same-instant-different-amounts-of-history) and [external prediction check](experiments.md#test-a-spatial-model) use that arena on the original Ebonheart input.
+The original headless export came from research revision `060d5184` and entered this repository in `87a15e3`. The [standalone Windows arena](../tools/README.md) followed in `5e699c2`. The [history comparison](how-it-works.md#effect-of-history-length) and [external prediction check](experiments.md#spatial-model-evaluation) use that arena on the original Ebonheart input.
