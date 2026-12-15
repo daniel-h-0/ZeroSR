@@ -1,0 +1,208 @@
+{
+  "arena": "arena-v0.4.0",
+  "zip_sha256": "1945b12a289082c20eec7f358d57839ff25cdce071bac814dc19d171a0cbf7f8",
+  "profile": "lines4",
+  "extent": 80,
+  "length": 6,
+  "frames": 24,
+  "units": "absolute difference per displacement component in input pixels",
+  "expansion": "PyTorch 2.8.0 CPU, float32, bilinear, align_corners=False",
+  "replays": {
+    "gust-540": {
+      "windows": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          880,
+          0
+        ],
+        [
+          12,
+          0,
+          460
+        ],
+        [
+          18,
+          880,
+          460
+        ],
+        [
+          2,
+          400,
+          240
+        ],
+        [
+          2,
+          400,
+          241
+        ],
+        [
+          2,
+          400,
+          242
+        ],
+        [
+          2,
+          400,
+          243
+        ],
+        [
+          2,
+          401,
+          240
+        ],
+        [
+          2,
+          401,
+          241
+        ],
+        [
+          2,
+          401,
+          242
+        ],
+        [
+          2,
+          401,
+          243
+        ],
+        [
+          2,
+          402,
+          240
+        ],
+        [
+          2,
+          402,
+          241
+        ],
+        [
+          2,
+          402,
+          242
+        ],
+        [
+          2,
+          402,
+          243
+        ],
+        [
+          2,
+          403,
+          240
+        ],
+        [
+          2,
+          403,
+          241
+        ],
+        [
+          2,
+          403,
+          242
+        ],
+        [
+          2,
+          403,
+          243
+        ]
+      ],
+      "source_sha256": "0c46fa0891010958c230b44414298c69a76c0f2a31d198c89c57194e87b86af6",
+      "field_sha256": "1554c49fed5ff28093d9e71326069e435f3d7546f22e3cd35a2e31de1bb4e836",
+      "trust_sha256": "2b77999f6f48bb23fa8156c46c5ea56c45d6a40df677a098cd3819d8f8939fd8",
+      "input": {
+        "aligned": {
+          "mean": 0.0,
+          "peak": 0.0
+        },
+        "rounded_down": {
+          "mean": 0.10347791225556836,
+          "peak": 9.37724781036377
+        }
+      },
+      "output": {
+        "aligned": {
+          "mean": 0.0,
+          "peak": 0.0
+        },
+        "rounded_down": {
+          "mean": 0.1042281373556607,
+          "peak": 9.952997207641602
+        }
+      },
+      "positive_trust_pairs": 100
+    },
+    "jetty-720": {
+      "windows": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          1200,
+          0
+        ],
+        [
+          12,
+          0,
+          640
+        ],
+        [
+          18,
+          1200,
+          640
+        ],
+        [
+          2,
+          400,
+          240
+        ],
+        [
+          2,
+          400,
+          242
+        ],
+        [
+          2,
+          402,
+          240
+        ],
+        [
+          2,
+          402,
+          242
+        ]
+      ],
+      "source_sha256": "55d6c30e2d47ad7fdb2dc522031f352510dcbba6a858472ed8229da558c573d2",
+      "field_sha256": "6469722cd2781fef9507312f4c812b0a7c3a39041ca1c88a349e47cd0f52b5f0",
+      "trust_sha256": "277a5a74a6918df6c8bd0a065ec8c6d2d50b11f91c7da0da87935ac77e6f7e93",
+      "input": {
+        "aligned": {
+          "mean": 0.0,
+          "peak": 0.0
+        },
+        "rounded_down": {
+          "mean": 0.006777026075869799,
+          "peak": 0.1719503402709961
+        }
+      },
+      "output": {
+        "aligned": {
+          "mean": 1.404184207943773e-06,
+          "peak": 0.0005779266357421875
+        },
+        "rounded_down": {
+          "mean": 0.00678144265535391,
+          "peak": 0.17510986328125
+        }
+      },
+      "positive_trust_pairs": 40
+    }
+  }
+}

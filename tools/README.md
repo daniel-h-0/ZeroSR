@@ -9,6 +9,7 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 | Measure thin lines, color boundaries and motion errors | [Diagnostic scripts and replay commands](diagnostics/README.md) |
 | Compare without installing anything | [OpenMW comparisons](../docs/progress/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) |
 | Frame reconstruction | [OpenMW camera turn](../docs/how-it-works.md) |
+| Extract training windows | [Crop full-frame motion and keep reset decisions](../comparison/README.md#motion-for-training-crops) with NumPy |
 | Test model predictions | [Replay a 1080p prediction stream](../docs/experiments.md#spatial-model-evaluation) or [export measured motion](../docs/experiments.md#motion-export-from-the-arena) |
 | Inspect a moving edge | [Upscaler Arena](arena/README.md#comparison-controls) · freeze with **F**, blink with **Q**, magnify with the right mouse button |
 | Save the same frame from both methods | **F12** in split view, or **Capture.cmd** for both standard resolutions |

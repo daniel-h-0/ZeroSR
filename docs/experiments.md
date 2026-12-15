@@ -58,6 +58,8 @@ For a 2× prediction, interpolate the field at the corresponding pixel centers a
 
 ### Training crop size and motion coverage
 
+The [motion crop exporter](../comparison/README.md#motion-for-training-crops) preserves full-frame sampling positions and history resets. Its [replay measurements](../comparison/README.md#full-frame-comparison) isolate the error from rounding a crop origin. The test below measures how much of the previous image the trainer can reach.
+
 A fixed training window can discard matches that remain on screen during a camera turn. The full frame can still contain the matching sample. We checked the 23 exported fields from `gust-540`. For each 48 × 48 input crop we asked whether a sample's previous location falls inside the same crop. Then we allowed extra context on each side while keeping the scored center fixed.
 
 | Available previous image | In bounds out of 662,400 | Share |

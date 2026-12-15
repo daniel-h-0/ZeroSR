@@ -2,6 +2,8 @@
 
 The two 2× training runs use 48 × 48 and 80 × 80 input crops. Both predict full sequences and score the central 96 × 96 output pixels. The larger crop adds 16 input pixels per side, so more previous-frame samples remain available during camera or object motion.
 
+For clips with measured motion, [export the field from the full replay](README.md#motion-for-training-crops) before selecting patches. The synthetic comparison below uses known trajectories.
+
 ## Data
 
 [synthetic.py](synthetic.py) generates two translating layers with edges, spots, textured regions, thin shapes and optional occlusion. Source samples use point, four-sample or area filtering, selected once per sequence. The targets average four finer samples per output pixel. Backward motion comes from the dominant analytic surface at each input location. The two-layer approximation can be wrong at partially covered samples and disocclusions. This is a training stimulus. No game frames, evaluation fonts, scene scripts or teacher weights enter it.

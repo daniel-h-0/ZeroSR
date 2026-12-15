@@ -61,6 +61,66 @@ if ((Get-FileHash "$clip/lines/ZeroSR20.rgba").Hash -ne (Get-FileHash "$clip/lin
 
 Stop after any failed command. Include `FSRCNNX_x2_16-0-4-1.cnn` in both `--sr-lab` calls for a local comparison if that network is installed. Add its corresponding paths as candidates. The 720p scorer accepts 1280×720 input motion and 1080p outputs. The external model bridge deliberately runs the native 2× case only.
 
+## Motion for training crops
+
+A training patch can start between cells of the motion grid. For example, at input X = 37 the previous cell boundary is X = 36. Moving the crop back one pixel changes every motion lookup. [crop_motion.py](crop_motion.py) keeps the original sampling position and the neighboring motion cells needed at the edges. It reads motion measured on the whole frame.
+
+### Export
+
+Use Python 3.11 or newer and NumPy. Run from this directory. The script works with the [Arena 0.4.0 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.4.0). Set `$exe` to the extracted `live.exe`, `$python` to the interpreter and `$clip` to a new directory containing `input.rgba`. This example needs at least eight 960 × 540 RGBA8 frames.
+
+```powershell
+& $exe --sr-field $clip 540 lines4 ZeroSR20.z20
+& $exe --sr-trust $clip 540 lines4 ZeroSR20.z20
+$field = "$clip/lines4/ZeroSR20.field.f32"
+$trust = "$clip/lines4/ZeroSR20.trust.f32"
+'[[0,37,112],[2,560,243]]' | Set-Content -Encoding ascii "$clip/windows.json"
+& $python crop_motion.py "$clip/input.rgba" $field $trust "$clip/windows.json" "$clip/crops.npz"
+```
+
+Each triple gives the zero-based first frame, left and top in input pixels. The defaults are `--length 6` and `--extent 80`. For 1280 × 720, use `720` and `ZeroSR15.z15` in both arena commands, `ZeroSR15` in the two output paths and `--height 720` in the Python command. Use even origins such as `[[0,38,112],[2,560,244]]` so the 1.5× output starts on a pixel. The default output crop is then 120 × 120, compared with 160 × 160 at 540p.
+
+The exporter validates both streams through their last record, prints the three input SHA-256 values and refuses to replace an existing archive. The raw field carries no source ID. Use the same frame order, profile and motion source for both exports and check the hashes against your replay. The archive contains motion and metadata only. Sample the input and training target separately at the recorded positions.
+
+### History and sampling
+
+The first frame in each window starts with zero motion and zero trust. A later zero trust value marks a reset. The archive keeps the vector at that frame so the motion data can be inspected. Discard prior history at the reset or split the window. Mask any sample that falls outside the available previous crop, even when it would be inside the full image.
+
+For 80 × 80 inputs, each set of XY vectors uses 22 × 22 cells in float32, or 3,872 bytes. A dense 80 × 80 float16 XY field uses 25,600 bytes. The archive stores `cells` in window, frame, XY, row, column order. `offset` gives the crop origin in input pixels relative to its padded grid.
+
+To expand up to 16 uninterrupted windows in PyTorch, run this from the comparison directory with `archive` set to the path of `crops.npz`.
+
+```python
+import numpy as np
+import torch
+from crop_motion import expand_cells
+
+with np.load(archive, allow_pickle=False) as data:
+    batch = np.flatnonzero((data["trust"][:, 1:] > 0).all(axis=1))[:16]
+    if not len(batch):
+        raise ValueError("no uninterrupted windows")
+    grids = torch.from_numpy(data["cells"][batch])
+    offset = torch.from_numpy(data["offset"][batch])
+    height = int(data["height"])
+    output_xy = expand_cells(grids, offset, height)
+    input_xy = expand_cells(grids, offset, height, output=False)
+```
+
+Both arrays contain current-to-previous motion in **input pixels**. To sample the previous 1080p prediction, add `output_xy * (1080 / height)` to the output coordinates. Use `input_xy` with a trainer that expects its own low-resolution field. Interpolating that field again can smooth motion boundaries.
+
+### Full-frame comparison
+
+We replayed two 24-frame [OpenMW inputs](../docs/progress/README.md#lines-4-results) with Arena 0.4.0, Lines 4, independent motion and Detail off on an RTX 5080. The CPU comparison used PyTorch 2.8.0. We expanded the original full field onto the output grid and took each requested crop. We measured the largest absolute difference from that reference in either vector component, in input pixels.
+
+| Route | Windows | Origin rounded down to a multiple of four | Original origin and neighboring cells |
+|---|---:|---:|---:|
+| Gust, 540p | 20 | 9.9530 | 0 |
+| Jetty, 720p | 8 | 0.1751 | 0.000578 |
+
+The [replay record](crop-replay.json) lists every window, the source and stream hashes, and mean and peak differences for both grids. Use its `windows` array as your JSON input to repeat the selection. It includes all four corners and all supported positions within a cell. Each six-frame window contributes five transitions. All 140 had positive trust. The input-grid results matched exactly at both sizes. The test checks sampling alignment. It does not measure the accuracy of the original motion or the quality of a trained model.
+
+Run `python test_crop_motion.py` for bounds, overlapping windows, resets and damaged records. Run `python check.py` or `python check.py --device cuda` to compare direct expansion with a whole-frame interpolation on both grids.
+
 ## Comparison controls
 
 * **Single frame.** Both external widths get the same rounded Rec. 709 luma. Restore colour by replacing luma in the same Catmull-Rom interpolation of the current RGB. Clip to display range and round to bytes. The external route checks what happens when each spatial prediction is given to the same [Lines](../docs/pipeline.md) controller.

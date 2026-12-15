@@ -76,6 +76,30 @@ def chroma(device):
     assert np.all(pixels == [51, 102, 204, 255])
 
 
+def field_crops(device):
+    from crop_motion import crop_cells, expand_cells, tiles_for
+    from torch.nn import functional as F
+
+    for h in (540, 720):
+        w = h * 16 // 9
+        stride = 1 if h == 540 else 2
+        points = [[0, 0], [w - 80, h - 80]]
+        points.extend([160 + i, 96 + j] for i in range(0, 4, stride) for j in range(0, 4, stride))
+        _, offsets, _ = tiles_for(np.array(points), 80)
+        # The two transitions must stay distinct under the gather.
+        field = torch.randn(2, 2, h // 4, w // 4, device=device)
+        raw = field.permute(0, 2, 3, 1).cpu().numpy()
+        tiles = np.stack([crop_cells(f, points) for f in raw], axis=1)
+        for high in (True, False):
+            step = (4 * 1080 // h) if high else 4
+            whole = F.interpolate(field, scale_factor=step, mode="bilinear", align_corners=False)
+            direct = expand_cells(torch.from_numpy(tiles).to(device),
+                                  torch.from_numpy(offsets), h, output=high)
+            for i, (x, y) in enumerate(points):
+                expected = whole[:, :, y * step // 4:(y + 80) * step // 4, x * step // 4:(x + 80) * step // 4]
+                close(direct[i], expected, atol=1.5e-4 if step == 6 else 2.e-6)
+
+
 def stable_feedback(device):
     from zsr_guard import advance, anchor
 
@@ -190,6 +214,7 @@ if __name__ == "__main__":
     torch.backends.cuda.matmul.allow_tf32 = False
     with torch.inference_mode():
         motion(args.device)
+        field_crops(args.device)
         metrics(args.device)
         chroma(args.device)
         stable_feedback(args.device)
