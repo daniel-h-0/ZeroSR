@@ -121,6 +121,7 @@ const char *CS_ENTRIES[] = {"Render", "Gray", "Shrink", "Flow", "WideSeeds", "Wi
                             "R2HistoryConsensus", "R2HistoryCut", "R2HistoryResolve", "R2HistoryContour",
                             "LineHistoryGradient", "LineHistoryBridge", "LineHistoryRefine", "LineHistoryConsensus", "LineHistoryCut", "LineHistoryResolve", "LineHistoryContour",
                             "Line2HistoryCamera", "Line2HistoryConsensus", "Line2HistoryResolve",
+                            "Line4HistoryConsensus", "Line4HistoryResolve", "Line4HistoryContour",
                             "Line3HistoryCamera", "Line3HistoryConsensus", "Line3HistoryResolve",
                             "PvtHistoryCamera", "PvtHistoryConsensus", "P2HistoryCamera", "P2HistoryConsensus",
                             "Bilin", "Mitch", "Resample", "NnLuma", "NnConv1", "NnConv16", "NnAdd", "NnConvOut", "NnLast", "FoldY", "DirectY", "DirectY20", "CnnConv", "CnnConvG", "CnnConv3", "CnnAdd", "VideoArea"};
@@ -168,14 +169,18 @@ ComPtr<ID3DBlob> compile_blob(const std::string &key, const std::string &entry, 
     const D3D_SHADER_MACRO lines3[] = {{"ZSR_RESOLVE","1"}, {"ZSR_SUPPORT","1"}, {"ZSR_MATCH","1"},
                                        {"ZSR_PIVOT","1"}, {"ZSR_PIVOT2","1"}, {"ZSR_LINES","1"},
                                        {"ZSR_LINES2","1"}, {"ZSR_LINES3","1"}, {nullptr,nullptr}};
+    const D3D_SHADER_MACRO lines4[] = {{"ZSR_RESOLVE","1"}, {"ZSR_SUPPORT","1"}, {"ZSR_MATCH","1"},
+                                       {"ZSR_PIVOT","1"}, {"ZSR_PIVOT2","1"}, {"ZSR_LINES","1"},
+                                       {"ZSR_LINES2","1"}, {"ZSR_LINES3","1"}, {"ZSR_LINES4","1"}, {nullptr,nullptr}};
+    const bool line4 = entry.rfind("Line4History",0) == 0;
     const bool line3 = entry.rfind("Line3History",0) == 0;
     const bool line2 = entry.rfind("Line2History",0) == 0;
     const bool line = entry.rfind("LineHistory",0) == 0;
     const bool p2 = entry.rfind("P2History",0) == 0;
     const bool r2 = entry.rfind("R2History",0) == 0;
     const bool pvt = entry.rfind("PvtHistory",0) == 0;
-    const char *function = art ? "InverseArea" : entry.c_str() + (line2 || line3 ? 5 : line ? 4 : resolve || pvt ? 3 : r2 || p2 ? 2 : 0);
-    const auto *defs = line3 ? lines3 : line2 ? lines2 : line ? lines : p2 ? pivot2 : pvt ? pivot : r2 ? matched : art || resolve ? fit : nullptr;
+    const char *function = art ? "InverseArea" : entry.c_str() + (line2 || line3 || line4 ? 5 : line ? 4 : resolve || pvt ? 3 : r2 || p2 ? 2 : 0);
+    const auto *defs = line4 ? lines4 : line3 ? lines3 : line2 ? lines2 : line ? lines : p2 ? pivot2 : pvt ? pivot : r2 ? matched : art || resolve ? fit : nullptr;
     std::vector<D3D_SHADER_MACRO> macros;
     if (defs) while (defs->Name) macros.push_back(*defs++);
     if (fsr1) macros.push_back({"ZSR_FSR1","1"});
@@ -467,7 +472,7 @@ struct Side {
 Side sides[2];
 
 enum Profile { Rendered, Filtered, Projection, Burst, LinearArea, ResampledArea, DisplayArea, Automatic };
-enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23 };
+enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23, Compare34 };
 struct App {
     int iw = 1280, ih = 720, ow = 1920, oh = 1080;
     bool capture_steps = false;
@@ -481,7 +486,7 @@ struct App {
     bool phase_train = false, consensus = true, vivid = false, camera_fit = true;
     // Optional endpoint hints for --sr-lab. Interactive runs never set these.
     bool share_search = false, share_camera = false, check_seeds = false;
-    bool wide_search = false, bridge_search = false, lines2 = false, lines3 = false;
+    bool wide_search = false, bridge_search = false, lines2 = false, lines3 = false, lines4 = false;
     unsigned pair_flags = 0;
     float edge_gain = 1;
     bool split = false, blink = false, loupe = false, loupe_hold = false, info = true, help = false, frozen = false, dragging = false, looking = false;
@@ -673,8 +678,10 @@ bool native_picture() {                  // the result's size drawn directly (or
     }
     R.native_at = app.frame; return true;
 }
-bool compare23() { return app.burst_mode == BurstMode::Compare23; }
-bool wide_search() { return app.wide_search || compare23(); }
+bool compare_versions() {
+    return app.burst_mode == BurstMode::Compare23 || app.burst_mode == BurstMode::Compare34;
+}
+bool wide_search() { return app.wide_search || compare_versions(); }
 bool flow(bool half = false) {            // the history shader does its own subpixel fit from level 1
     bool fresh = R.flow_at != app.frame;
     if (!fresh && (half || R.full_at == app.frame || R.flow_ok_at != app.frame)) return R.flow_ok_at == app.frame;
@@ -802,11 +809,11 @@ void inverse_area(Side &s, const std::string &core) {
 }
 
 bool use_lines(const Side &s) {
-    return compare23() || app.burst_mode == BurstMode::Lines ||
+    return compare_versions() || app.burst_mode == BurstMode::Lines ||
            (app.burst_mode == BurstMode::CompareLines && &s == &sides[1]);
 }
 bool use_pivot2(const Side &s) {
-    return compare23() || app.burst_mode == BurstMode::Lines || app.burst_mode == BurstMode::CompareLines ||
+    return compare_versions() || app.burst_mode == BurstMode::Lines || app.burst_mode == BurstMode::CompareLines ||
            app.burst_mode == BurstMode::Pivot2 ||
            (app.burst_mode == BurstMode::ComparePivot2 && &s == &sides[1]);
 }
@@ -829,13 +836,17 @@ bool use_resolve(const Side &s) {
     return use_contour(s) || app.burst_mode == BurstMode::Resolve || app.burst_mode == BurstMode::CompareContour ||
            (app.burst_mode == BurstMode::Compare && &s == &sides[1]);
 }
-// Lines 2 and 3 share the wide seed search. Each needs its own camera,
+// Adjacent Lines versions share the wide seed search. Each needs its own camera,
 // consensus, cut decisions and display flags, including while frozen.
 MotionHistory &line_motion(const Side &s) {
-    return compare23() && &s == &sides[0] ? R.comparison : R.motion;
+    return compare_versions() && &s == &sides[0] ? R.comparison : R.motion;
 }
-bool third(const Side &s) { return app.lines3 || (compare23() && &s == &sides[1]); }
-bool second(const Side &s) { return app.lines2 || (compare23() && &s == &sides[0]); }
+bool fourth(const Side &s) { return app.lines4 || (app.burst_mode == BurstMode::Compare34 && &s == &sides[1]); }
+bool third(const Side &s) {
+    return app.lines3 || (app.burst_mode == BurstMode::Compare23 && &s == &sides[1]) ||
+           (app.burst_mode == BurstMode::Compare34 && &s == &sides[0]);
+}
+bool second(const Side &s) { return app.lines2 || (app.burst_mode == BurstMode::Compare23 && &s == &sides[0]); }
 bool has_line_fit(const Side &s) {
     return use_lines(s) && s.history.age && app.consensus && app.camera_fit &&
            !(app.share_camera && (app.pair_flags & motion_pair::camera)) &&
@@ -844,14 +855,15 @@ bool has_line_fit(const Side &s) {
 void show_burst(Side &s) {
     set_knob(app.vivid ? 2.f : app.edge_gain);
     const bool lines = has_line_fit(s);
-    const char *pass = lines ? "LineHistoryContour" : use_resolve2(s) ? "R2HistoryContour" :
+    const char *pass = lines && fourth(s) ? "Line4HistoryContour" :
+                       lines ? "LineHistoryContour" : use_resolve2(s) ? "R2HistoryContour" :
                        use_contour(s) ? "ZsrHistoryContour" :
                        use_resolve(s) ? "ZsrHistoryFinish" : "HistoryFinish";
     B present;
     if (lines) present.T(4,line_motion(s).trust);
     run(pass,present.T(10,s.history.high).U(0,s.out),app.ow,app.oh);
     s.history.vivid = app.vivid;
-    s.detail = third(s) ? "Lines 3 / recurrent" : second(s) ? "Lines 2 / 4 frames" : lines ? "Lines / 4 frames" : use_pivot2(s) ? "Pivot 2 / 4 frames" : use_pivot(s) ? "Pivot / 4 frames" : use_resolve2(s) ? "Resolve 2 / 4 frames" :
+    s.detail = fourth(s) ? "Lines 4 / recurrent" : third(s) ? "Lines 3 / recurrent" : second(s) ? "Lines 2 / 4 frames" : lines ? "Lines / 4 frames" : use_pivot2(s) ? "Pivot 2 / 4 frames" : use_pivot(s) ? "Pivot / 4 frames" : use_resolve2(s) ? "Resolve 2 / 4 frames" :
                use_resolve(s) ? "Resolve / 4 frames" : "4 frames";
     if (app.camera_fit && app.consensus) s.detail += " + camera fit";
     if (use_contour(s)) s.detail += " + contour";
@@ -881,8 +893,8 @@ void run_history(Side &s) {
         const bool matched = use_resolve2(s);
         const bool pivot = use_pivot(s);
         const bool pivot2 = use_pivot2(s);
-        const bool fitBoth = compare23() || app.burst_mode == BurstMode::ComparePivot || app.burst_mode == BurstMode::ComparePivot2;
-        const bool splitLines = compare23() || app.burst_mode == BurstMode::CompareLines;
+        const bool fitBoth = compare_versions() || app.burst_mode == BurstMode::ComparePivot || app.burst_mode == BurstMode::ComparePivot2;
+        const bool splitLines = compare_versions() || app.burst_mode == BurstMode::CompareLines;
         const bool separate = app.burst_mode == BurstMode::CompareResolve2 || fitBoth || splitLines;
         // In the Lines split keep the original Pivot 2 motion for the left
         // image. Neither side may consume the other's earlier motion fields.
@@ -942,8 +954,8 @@ void run_history(Side &s) {
                     if (app.bridge_search && (app.pair_flags & motion_pair::camera)) view.level = 2;
                     set(view);
                     B inputs;
-                    if (third(s)) inputs.T(6,edges[i]).T(7,edges[i^1]);
-                    run(third(s) ? "Line3HistoryCamera" : second(s) ? "Line2HistoryCamera" :
+                    if (third(s) || fourth(s)) inputs.T(6,edges[i]).T(7,edges[i^1]);
+                    run(third(s) || fourth(s) ? "Line3HistoryCamera" : second(s) ? "Line2HistoryCamera" :
                         pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
                         inputs.T(11,R.localFlow).U(4,camera),8,8);
                 }
@@ -955,7 +967,8 @@ void run_history(Side &s) {
                     field.T(6,edges[i]).T(7,edges[i^1]).T(1,R.pyr[i][0]).T(2,R.pyr[i^1][0]);
                 }
                 Consts c{}; c.flags = provided ? 2 : app.camera_fit; set(c);
-                run(third(s) ? "Line3HistoryConsensus" : second(s) ? "Line2HistoryConsensus" :
+                run(fourth(s) ? "Line4HistoryConsensus" :
+                    third(s) ? "Line3HistoryConsensus" : second(s) ? "Line2HistoryConsensus" :
                     layerFit ? "LineHistoryConsensus" : pivot2 ? "P2HistoryConsensus" : pivot ? "PvtHistoryConsensus" :
                     matched ? "R2HistoryConsensus" : "HistoryConsensus",
                     field.T(11,R.localFlow).U(4,m.refined).U(1,m.ambiguity),m.refined.w,m.refined.h);
@@ -987,7 +1000,8 @@ void run_history(Side &s) {
             if (!R.candidate) R.candidate = Tex(app.ow,app.oh,s.out.f);
             const bool lines = has_line_fit(s);
             if (lines) input.T(3,R.localFlow).T(15,camera);
-            run(lines && third(s) ? "Line3HistoryResolve" : lines && second(s) ? "Line2HistoryResolve" :
+            run(lines && fourth(s) ? "Line4HistoryResolve" :
+                lines && third(s) ? "Line3HistoryResolve" : lines && second(s) ? "Line2HistoryResolve" :
                 lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" :
                 use_resolve(s) ? "ZsrHistoryResolve" : "HistoryResolve",
                 B(input).U(0,R.candidate),app.ow,app.oh);
@@ -1313,7 +1327,7 @@ void compare_resolve(bool compact = false, BurstMode comparison = BurstMode::Com
     app.reconstruction = Burst;
     app.burst_mode = compact && !same_core ? BurstMode::Resolve : comparison;
     app.motion = 1;
-    app.vivid = !compare23();
+    app.vivid = !compare_versions();
     app.split_x = app.ow*.5f;
     R.refined_at = -10;
     for (auto &s : sides) { drop_temporal(s); s.timer=Timer(); s.ms=-1; }
@@ -1412,7 +1426,7 @@ void overlay() {
         std::string t =
             "ZeroSR    Upscaler Arena      /      F1 closes this guide\n\n"
             "Pairs     E   Lines 2  vs  Lines 3              S   Pivot 2  vs  Lines\n"
-            "          H   Pivot    vs  Pivot 2\n"
+            "          H   Pivot    vs  Pivot 2              P   Lines 3  vs  Lines 4\n"
             "          G   Resolve 2  vs  Pivot              W   Contour  vs  Resolve 2\n"
             "          Y   Resolve  vs  Contour              D   Detail on / off\n"
             "          R   720p / 540p input                 M   Temporal history on / off\n"
@@ -1618,9 +1632,9 @@ LRESULT proc_body(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 'N': next_network(side); break;
         case 'Z': if (!rep) compare_zerosr(shift); break;
         case 'X': if (!rep) compare_resolve(shift); break;
-        case 'E': case 'Y': case 'W': case 'G': case 'H': case 'S':
+        case 'P': case 'E': case 'Y': case 'W': case 'G': case 'H': case 'S':
             if (!rep) compare_resolve(direct_side() && !shift && fs::exists(here/direct_file()),
-                                     wp=='E' ? BurstMode::Compare23 : wp=='S' ? BurstMode::CompareLines :
+                                     wp=='P' ? BurstMode::Compare34 : wp=='E' ? BurstMode::Compare23 : wp=='S' ? BurstMode::CompareLines :
                                      wp=='H' ? BurstMode::ComparePivot2 : wp=='G' ? BurstMode::ComparePivot :
                                      wp=='W' ? BurstMode::CompareResolve2 : BurstMode::CompareContour);
             break;
@@ -2145,6 +2159,7 @@ int finish(int code) {                    // the libraries let go of first, then
 }
 #include "profiles.h"
 #include "core_lab.h"
+#include "sweep.h"
 #include "benchmark.h"
 #include "check.h"
 
@@ -2156,12 +2171,13 @@ int wmain(int argc, wchar_t **argv) {
     const std::wstring mode = argc > 1 ? argv[1] : L"";
     if (mode==L"--help") {
         std::puts("ZeroSR Upscaler Arena\n"
-                  "  live.exe                                  Lines 2 vs Lines 3, F1 for controls\n"
+                  "  live.exe                                  E: Lines 2 vs 3, P: Lines 3 vs 4, F1 for controls\n"
                   "  live.exe --check                          exercise pairs and controls in a hidden window\n"
                   "  live.exe --benchmark                      540p and 720p fast turn, no output files\n"
                   "  live.exe --window-shots DIR [--size 540|720] [--scene N | --video FILE] [--at SEC]\n"
                   "  live.exe --shots DIR [--size 540|720] [--scene N | --video FILE] [--frames N]\n"
                   "  live.exe --sr-lab DIR 540 lines3 ZeroSR20.z20      render input.rgba to a new file\n"
+                  "  live.exe --sr-sweep DIR banks 720 4               render 38 inputs for the field scorer\n"
                   "  live.exe --sr-bench DIR 720 pivot2+ ZeroSR15.z15   time input.rgba without saving");
         return 0;
     }
@@ -2174,6 +2190,7 @@ int wmain(int argc, wchar_t **argv) {
         if (mode == L"--benchmark" && argc == 2) return finish(benchmark());
         if (mode == L"--sr-lab" || mode == L"--sr-camera" || mode == L"--sr-field" || mode == L"--sr-trust") return finish(core_lab(argc, argv));
         if (mode == L"--sr-bench") return finish(core_lab(argc, argv, true));
+        if (mode == L"--sr-sweep") return finish(sr_sweep(argc, argv));
         if (mode == L"--sr-synthetic") return finish(sr_synthetic(argc, argv));
         if (mode == L"--shots" && argc > 2) return finish(shots(argv[2], argc - 3, argv + 3));
         if (mode == L"--window-shots" && argc > 2) return finish(window_shots(argv[2], argc - 3, argv + 3));

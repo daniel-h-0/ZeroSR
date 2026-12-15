@@ -13,7 +13,7 @@ struct Engine : Spatial {
     Buf upload{}, hints{};
     bool temporal = false, checked = false, detail = false, contour = false, matched = false;
     bool pivot = false, pivot2 = false, lines = false, wide = false;
-    bool lines2 = false, lines3 = false, bridge = false, hasCameraHint = false;
+    bool lines2 = false, lines3 = false, lines4 = false, bridge = false, hasCameraHint = false;
     unsigned age = 0;
     string resolveKey;
 
@@ -22,8 +22,9 @@ struct Engine : Spatial {
         const string name = mode.substr(0, mode.size() - unsigned(detail));
         lines2 = name == "lines2" || name == "lines2-bridge";
         lines3 = name == "lines3" || name == "lines3-bridge";
-        wide = name == "lines-wide" || name == "lines2" || name == "lines3";
-        bridge = name == "lines-bridge" || name == "lines2-bridge" || name == "lines3-bridge";
+        lines4 = name == "lines4" || name == "lines4-bridge";
+        wide = name == "lines-wide" || name == "lines2" || name == "lines3" || name == "lines4";
+        bridge = name == "lines-bridge" || name == "lines2-bridge" || name == "lines3-bridge" || name == "lines4-bridge";
         lines = wide || bridge || name == "lines" || name == "lines-checked";
         pivot2 = lines || name == "pivot2" || name == "pivot2-checked";
         pivot = pivot2 || name == "pivot" || name == "pivot-checked";
@@ -35,12 +36,13 @@ struct Engine : Spatial {
         temporal = contour || checked || name == "resolve";
         require(!checked || H == mp::height, "checked motion requires a 720p source");
         require(temporal || mode == "spatial", "unknown mode");
-        resolveKey = lines3 ? "Line3HistoryResolve" : lines2 ? "Line2HistoryResolve" :
+        resolveKey = lines4 ? "Line4HistoryResolve" :
+                     lines3 ? "Line3HistoryResolve" : lines2 ? "Line2HistoryResolve" :
                      lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" : "HistoryResolve";
         if (controller == Controller::Packed) {
-            require(lines3, "--packed-controller needs lines3 or lines3-bridge");
+            require(lines3 || lines4, "--packed-controller needs lines3 or lines4, independent or bridge");
             require(halfEnabled, "--packed-controller needs shaderFloat16");
-            resolveKey = "Line3PackedHistoryResolve16";
+            resolveKey = lines4 ? "Line4PackedHistoryResolve16" : "Line3PackedHistoryResolve16";
         } else if (controller == Controller::Half) {
             require(matched, "--half-controller needs resolve2, pivot, pivot2 or lines");
             require(halfEnabled, "--half-controller needs shaderFloat16");
@@ -135,12 +137,13 @@ struct Engine : Spatial {
                  {{3, seed}, {6, grad[i]}, {7, grad[i ^ 1]}, {10, checked ? grid : y}, {36, local}},
                  Constants(0, checked ? 2 : 0, pivot2));
         Constants cameraHint(bridge && hasCameraHint ? 2 : 0);
-        if (lines3)
+        if (lines3 || lines4)
             dispatch("Line3HistoryCamera", 8, 8, {{6, grad[i]}, {7, grad[i ^ 1]}, {11, local}, {36, camera}}, cameraHint);
         else
             dispatch(lines2 ? "Line2HistoryCamera" : pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
                      8, 8, {{11, local}, {36, camera}}, cameraHint);
-        dispatch(lines3 ? "Line3HistoryConsensus" : lines2 ? "Line2HistoryConsensus" :
+        dispatch(lines4 ? "Line4HistoryConsensus" :
+                 lines3 ? "Line3HistoryConsensus" : lines2 ? "Line2HistoryConsensus" :
                  lines ? "LineHistoryConsensus" : pivot2 ? "P2HistoryConsensus" : pivot ? "PvtHistoryConsensus" :
                  matched ? "R2HistoryConsensus" : "HistoryConsensus",
                  W / 4, H / 4,
@@ -211,7 +214,8 @@ struct Engine : Spatial {
         if (profile) mark();
         if (age || detail) {
             // With no valid predecessor the only available image is spatial.
-            dispatch(lines && age ? "LineHistoryContour" : matched ? "R2HistoryContour" :
+            dispatch(lines4 && age ? "Line4HistoryContour" :
+                     lines && age ? "LineHistoryContour" : matched ? "R2HistoryContour" :
                      contour ? "HistoryContour" : "HistoryFinish", X, Y,
                      {{4, trust[t % 3]}, {10, high[i]}, {32, out}},
                      Constants(0, 0, 0, detail ? 2.f : 1.f));

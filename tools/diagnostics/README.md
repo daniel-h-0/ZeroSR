@@ -1,0 +1,122 @@
+# Reconstruction diagnostics
+
+[ZeroSR](../../README.md) · [Windows arena](../arena/README.md) · [Game comparisons](../../docs/progress/README.md)
+
+Run these tests with Python 3.11 or newer, NumPy and the [Windows tools](../README.md). The scorer has access to the reference geometry and the renderer receives only the input images. The shared motion test also supplies a record calculated from the two real frames.
+
+From the repository root, build the arena or set `$live` to the extracted executable. The commands below use fresh output directories. A pair of 12-frame 1080p predictions uses about 190 MiB before inputs.
+
+```powershell
+.\tools\arena\build.cmd
+$live = (Resolve-Path .\build\arena\live.exe).Path
+$tests = (Resolve-Path .\tools\diagnostics).Path
+python "$tests/test_charts.py" -v
+```
+
+## Color boundaries
+
+On the red and green test, the two sides differ by less than 0.1 luma level even though their RGB values differ substantially. [edge_chart.py](edge_chart.py) integrates the exact fraction of each output pixel on either side of a straight projected edge. A large error means at least one channel differs from this target by more than 48 levels.
+
+```powershell
+$clip = Join-Path $env:TEMP ("edge-" + [guid]::NewGuid())
+python "$tests/edge_chart.py" render bank 720 2 $clip
+& $live --sr-lab $clip 720 lines3 ZeroSR15.z15
+& $live --sr-lab $clip 720 lines4 ZeroSR15.z15
+python "$tests/edge_chart.py" score bank 720 2 $clip "$clip/lines3/ZeroSR15.rgba" "$clip/lines4/ZeroSR15.rgba"
+```
+
+The table compares **Lines 2 → Lines 3** over 12 configurations (three camera paths, two input sizes, one or two samples per axis). Position measures error along the edge normal in chart pixels. Jitter measures the RMS change in that error between frames. Both depend on the colors as well as the location of the boundary.
+
+| Boundary | RGB error /255 | Large | Position | Jitter |
+|---|---:|---:|---:|---:|
+| Gray | 4.295 → 4.800 | 0.99% → 0.92% | .183 → .179 | .237 → .229 |
+| Equal brightness | 3.661 → 4.016 | 3.23% → 3.78% | .235 → .283 | .304 → .405 |
+| Blue and yellow | 6.447 → 6.025 | 6.39% → 4.93% | .223 → .215 | .285 → .280 |
+| Pastel | 1.590 → 1.469 | 0.008% → 0.010% | .218 → .219 | .267 → .271 |
+
+In a separate test, adding only the Lines 4 display correction to Lines 3 reduced the large-error rate on equal-brightness steps from 3.78% to 1.49%. The commands above compare full profiles, which also differ in motion and history.
+
+## Thin lines and gaps
+
+[line_chart.py](line_chart.py) projects continuous wires, pairs of wires, broken lines and dashes. It varies width, contrast and spacing. Each replay contains 12 frames. Frames 4–11 contribute to the scores.
+
+```powershell
+$clip = Join-Path $env:TEMP ("wires-" + [guid]::NewGuid())
+python "$tests/line_chart.py" render pan 540 1 $clip
+& $live --sr-lab $clip 540 lines3 ZeroSR20.z20
+& $live --sr-lab $clip 540 lines4 ZeroSR20.z20
+python "$tests/line_chart.py" score pan 540 1 $clip "$clip/lines3/ZeroSR20.rgba" "$clip/lines4/ZeroSR20.rgba"
+```
+
+Both chart scripts accept `pan`, `bank` or `quick`. For 720p substitute `720`, `ZeroSR15.z15` and `ZeroSR15.rgba`. The number after the height sets input samples per axis. The line reference uses 4 × 4 samples per output pixel by default. Use `--reference 8` when scoring to check sensitivity. The scorer regenerates and verifies the source bytes, so use the same NumPy build as the renderer.
+
+The scorer normalizes luma by the known paper and ink colors. Paper is zero and ink is one, even on a light stroke. Reference contrast determines which sections qualify. The three percentages have different denominators.
+
+* **Weak** counts continuous sections whose peak is below half the target, restricted to reference peaks above 0.36.
+* **Filled** counts intentional breaks with peak excess above 0.33. Keep only sections whose reference peak is below 0.05.
+* **Joined** counts excessive ink between two lines. Look within one chart unit of the midpoint. The reference valley must be below 0.16 and the peak above 0.52. Count a join when the valley rises by more than 0.33.
+* **Wire MAE** averages absolute normalized error on continuous-line sections. **Flicker** is the RMS frame-to-frame change in observed ink area divided by reference area on the same tracked sections. Subtract a 0.02 floor per site and clamp at zero before summing ink. Report all eligible pairs, including misses.
+
+The JSON also gives per-width and polarity groups. Centroid error uses scanline steps. A section retaining less than a tenth of the target mass has no reliable centroid, so read `center_count` and `motion_count` alongside `samples` and `valid`. Missing strokes remain in weak, area and flicker counts. Empty centroid populations give `null`.
+
+Each row gives equal weight to the three paths and both input sizes. These runs used independent motion and Detail off.
+
+| Source | Method | Weak | Filled | Joined | Wire MAE | Flicker |
+|---|---|---:|---:|---:|---:|---:|
+| Point | FSRCNNX 16 | 19.89% | 4.80% | 6.31% | .1178 | 1.055 |
+| Point | Spatial | 20.18% | 4.68% | 6.42% | .0884 | .917 |
+| Point | Lines 2 | 11.78% | 1.64% | 4.63% | .0470 | .520 |
+| Point | Lines 3 | 11.30% | 1.03% | 4.37% | .0470 | .424 |
+| 2 × 2 | FSRCNNX 16 | 3.42% | 2.82% | 8.60% | .0632 | .378 |
+| 2 × 2 | Spatial | 4.49% | 2.90% | 13.09% | .0541 | .269 |
+| 2 × 2 | Lines 2 | 1.15% | .92% | 7.70% | .0374 | .151 |
+| 2 × 2 | Lines 3 | 1.65% | .47% | 8.24% | .0399 | .131 |
+
+Lines 3 fills fewer intentional breaks at both sampling rates. Lines 2 preserves more gaps between parallel wires on multisampled input. Across all 12 configurations the weak share was 6.47% for Lines 3 and 6.44% for Lines 4. On the 720p multisampled `quick` path, changing only the reference from 4 × 4 to 8 × 8 moved the Lines 3 weak share from 0.57% to 0.35%. Small changes in threshold counts need a separate check against real geometry.
+
+## Camera and foreground motion
+
+The [sweep renderer](../arena/sweep.hlsl) creates 38 frames. [layers.py](layers.py) uses the known camera and surface transforms to score the backward vector at each 4 × 4 tile center on frames 4–37. It excludes borders, overlays and the rim of the disc. The recorded vectors come from the estimator before reconstruction.
+
+```powershell
+$clip = Join-Path $env:TEMP ("sweep-" + [guid]::NewGuid())
+& $live --sr-sweep $clip banks 720 4
+& $live --sr-field $clip 720 lines2 ZeroSR15.z15
+& $live --sr-field $clip 720 lines3 ZeroSR15.z15
+python "$tests/layers.py" banks 720 "$clip/lines2/ZeroSR15.field.f32" "$clip/lines3/ZeroSR15.field.f32"
+```
+
+For the sweep command, 1 or 4 denotes total samples per input pixel. Use the same scene name for rendering and scoring. Available scenes are `wings`, `gantry`, `spokes`, `skein`, `wicket`, `banks`, `signs` and `orchard`.
+
+| Scene, 720p | Region | Samples | Lines 2 misses ≥2 px | Lines 3 misses ≥2 px |
+|---|---|---:|---:|---:|
+| Wings, one sample | Rigid | 1,873,614 | 11,446 | 11,416 |
+| Banks, one sample | Wall or mesh | 1,551,340 | 36,279 | 25,980 |
+| Banks, one sample | Disc | 31,442 | 17,881 | 20,851 |
+| Banks, four samples | Wall or mesh | 1,551,340 | 19,781 | 5,116 |
+| Banks, four samples | Disc | 31,442 | 17,364 | 24,395 |
+
+In Banks the mesh and wall can both contribute to a pixel. The scorer uses the smaller of their errors, which can count a match on a hidden surface as correct. The disc has a single target. With four samples Lines 3 reduces the wall or mesh misses by 14,665 but adds 7,031 misses on the disc. The repeating diagonal stripes cause errors that an average over all tiles can obscure.
+
+## Shared motion
+
+The [Neuron+ producer](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack) emits one 7,392-byte motion record per real pair. ZeroSR keeps its own local refinement. The camera and local vectors in the record supply starting estimates.
+
+Across 24 controlled camera rolls, mode 61 flagged 43 of 144 transitions as cuts. Mode 62 supplied a camera estimate on all 144. Lines 3 with shared motion went from 33.793 to 34.282 dB. Independent Lines 3 scored 34.272 dB.
+
+| ZeroSR15, 720p | RGB dB, frames 5–7 | Visible 4×4 sites | Over 2 pixels |
+|---|---:|---:|---:|
+| Independent Lines 2 | 34.114 | 6,680,124 | 14,175 |
+| Lines 2 with mode 62 | 34.265 | 6,680,124 | 2,669 |
+| Independent Lines 3 | 34.272 | 6,680,124 | 2,438 |
+| Lines 3 with mode 62 | 34.282 | 6,680,124 | 89 |
+
+PSNR averages the final three frames of each seven-frame run. The vector counts cover all six transitions, including sites where the renderer later reduced history weight. Against independent Lines 3, the shared result ranged from −0.070 to +0.192 dB per route.
+
+To reproduce the comparisons, build `build/neuron-motion` under WSL using the [adapter commands](../../vulkan/README.md#optional-zerofg-motion). Run PowerShell in the ZeroSR root. The default runs one route. Add `--all` to process all 24 rolls or `--lines4` to score the new profile alongside them.
+
+```powershell
+python "$tests/stack_check.py" $live ./build/neuron-motion --wsl --rolling --method lines --bridge --lines2 --lines3 --fields --modes 61 62
+```
+
+Two mode 62 producer revisions yielded identical records for 1,466 pairs (68 controlled rotations × 6 and 46 game replays × 23). The check covers the motion records only. A separate attempt to skip the second camera fit cost 2.392 and 3.181 dB on two diagonal routes, so the retry remains enabled.

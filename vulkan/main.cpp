@@ -13,8 +13,9 @@ static constexpr const char *usage =
     "       lines-bridge checks 720p motion pairs on two grids, with optional +\n"
     "       lines2 and lines2-bridge add the experimental camera and reconstruction, also with +\n"
     "       lines3 and lines3-bridge add the recurrent filter and parallax estimate, also with +\n"
+    "       lines4 and lines4-bridge add stroke recovery and color coverage, also with +\n"
     "--half-controller uses shaderFloat16 for the resolve2, pivot, pivot2 or lines networks\n"
-    "--packed-controller uses shaderFloat16 for the lines3 network and selected measurements\n"
+    "--packed-controller uses shaderFloat16 for the lines3 or lines4 network and selected measurements\n"
     "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
     "         replay (correction stream), copy, copy-serial, dma, dma-serial (Android HTP context)";
 static void replay(int argc, char **argv) {

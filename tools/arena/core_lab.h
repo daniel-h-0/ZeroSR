@@ -120,8 +120,9 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
     // The later replays retain Lines' history and motion-record format.
     app.lines2 = key==L"lines2" || key==L"lines2-bridge";
     app.lines3 = key==L"lines3" || key==L"lines3-bridge";
-    if (app.lines2 || app.lines3)
-        key = key==L"lines2" || key==L"lines3" ? L"lines-wide" : L"lines-bridge";
+    app.lines4 = key==L"lines4" || key==L"lines4-bridge";
+    if (app.lines2 || app.lines3 || app.lines4)
+        key = key==L"lines2" || key==L"lines3" || key==L"lines4" ? L"lines-wide" : L"lines-bridge";
     app.wide_search = key==L"lines-wide";
     if (app.wide_search) key = L"lines";
     const bool resolve_pairs = key.rfind(L"resolve-",0) == 0;

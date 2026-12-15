@@ -24,7 +24,7 @@ cl /std:c++17 /EHsc /O2 /MD /I. /I"%VULKAN_SDK%\Include" vulkan\main.cpp /Fo:bui
 python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 ```
 
-`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 63 validated modules and rebuild them with the executable.
+`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 68 validated modules and rebuild them with the executable.
 
 The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks, build and run `direct15/check_model.cpp`, `vulkan/check_coefficients.cpp` and `vulkan/check_dma.cpp` individually with C++17 and `-I.`.
 
@@ -51,15 +51,23 @@ build/zsr --half-controller build/shaders direct15/ZeroSR15.z15 clip720 lines3 c
 
 `lines2` is the comparison point for [Lines 3](../docs/progress/README.md). Use `lines3` for the independent search and `lines3-bridge` with checked pair records at 720p. Keep the same direct model and precision on both sides. Add `+` only to compare the optional display finish. Refresh the entire shader directory after updating.
 
-## Packed Lines 3 controller
+## Lines 4
 
-`--packed-controller` is an optional variant for `lines3` and `lines3-bridge`, including their Detail profiles. It requires `shaderFloat16`. Select either this flag or `--half-controller`. The packed variant also keeps normalized samples, window weights and intermediate color statistics at half precision. It retains all 84 network inputs. Projection, history mixing and output formats stay unchanged.
+Use `lines4` for independent motion and `lines4-bridge` with a 720p pair stream. Both support the `+` display option. The [initial comparisons](../docs/progress/README.md#lines-4-results) include measured changes on desktop replays. Rebuild the shaders and executable together.
+
+```sh
+build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact build/lines4.rgba 1
+```
+
+## Packed controller
+
+`--packed-controller` is an optional variant for Lines 3 and Lines 4, including their bridge and Detail profiles. It requires `shaderFloat16`. Select either this flag or `--half-controller`. The packed variant also keeps normalized samples, window weights and intermediate color statistics at half precision. It retains all 84 network inputs. Projection, history mixing and output formats stay unchanged.
 
 ```sh
 build/zsr --packed-controller build/shaders direct15/ZeroSR15.z15 clip720 lines3 compact - 8
 ```
 
-Offline Turnip compilation with Mesa 26.3.2 targeting Adreno 740 produced the following static counts. The extra loop increases conversion and stall estimates. The six-wave limit is a compiler result. Handheld frame time still needs measurement.
+For Lines 3, offline Turnip compilation with Mesa 26.3.2 targeting Adreno 740 produced the following static counts. The extra loop increases conversion and stall estimates. The six-wave limit is a compiler result. Handheld frame time still needs measurement.
 
 | Controller | Instructions | Conversions | Estimated SY stalls | Registers | Maximum waves per core |
 |---|---:|---:|---:|---:|---:|
@@ -68,10 +76,11 @@ Offline Turnip compilation with Mesa 26.3.2 targeting Adreno 740 produced the fo
 
 The desktop comparison used the compact backend on an RTX 5080, changing only the controller flag. Each replay includes 24 OpenMW frames. The independent runs cover seven 540p and eight 720p inputs. Both bridge groups use the same eight 720p inputs and mode 62 motion. RGB differences include startup. PSNR uses [frames 4–23](../docs/progress/README.md#openmw-results) against reduced 4K.
 
-| Kernel | Instructions | MOV | Conversions | Estimated SY stalls | Registers | Max waves per core |
-|---|---:|---:|---:|---:|---:|---:|
-| Line3HistoryResolve16 | 9,420 | 1,831 | 77 | 345 | 48 | 4 |
-| Line3PackedHistoryResolve16 | 8,993 | 1,956 | 91 | 455 | 32 | 6 |
+| Profile | Runs | Mean absolute change /255 | Peak /255 | Channels changing by >4 | Largest absolute PSNR change, dB |
+|---|---:|---:|---:|---:|---:|
+| lines3 | 15 | 0.00280 | 20 | 1,244 | 0.000613 |
+| lines3-bridge | 8 | 0.00256 | 19 | 504 | 0.000606 |
+| lines3-bridge+ | 8 | 0.00299 | 19 | 498 | 0.000540 |
 
 Of 4,628,275,200 channel comparisons, 292,054 changed by more than one level. The largest change, 20 levels, occurred on Pine at 540p. The [verification suite](verify.py) also checks unsupported profiles, incompatible controller flags and resets.
 

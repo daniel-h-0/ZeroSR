@@ -153,13 +153,18 @@ def check_history_layout(manifest):
                                ("Line2HistoryResolve", "LineHistoryResolve"),
                                ("Line3HistoryConsensus", "LineHistoryConsensus"),
                                ("Line3HistoryResolve", "LineHistoryResolve"),
-                               ("Line3PackedHistoryResolve16", "Line3HistoryResolve16")):
+                               ("Line3PackedHistoryResolve16", "Line3HistoryResolve16"),
+                               ("Line4HistoryConsensus", "LineHistoryConsensus"),
+                               ("Line4HistoryResolve", "LineHistoryResolve"),
+                               ("Line4PackedHistoryResolve16", "Line4HistoryResolve16"),
+                               ("Line4HistoryContour", "LineHistoryContour")):
         if reflected[upgraded] != reflected[original]:
             raise ValueError(f"{upgraded} must keep the {original} bindings")
     base = set(reflected["Line2HistoryCamera"].split()[1:])
     if set(reflected["Line3HistoryCamera"].split()[1:]) != base | {"6", "7", "48"}:
         raise ValueError("Lines 3 camera needs both input gradients at t6 and t7 and a linear sampler")
-    for name in ("R2HistoryResolve", "LineHistoryResolve", "Line2HistoryResolve", "Line3HistoryResolve"):
+    for name in ("R2HistoryResolve", "LineHistoryResolve", "Line2HistoryResolve",
+                 "Line3HistoryResolve", "Line4HistoryResolve"):
         if reflected[name] != reflected[name + "16"]:
             raise ValueError(f"controller precision changed {name} resource bindings")
     if reflected["LineHistoryConsensus"] != reflected["P2HistoryConsensus"]:
@@ -216,7 +221,12 @@ def build(src, out, dxc, validator):
         for p in ("HistoryCamera", "HistoryConsensus", "HistoryResolve"):
             jobs.append((prefix + p, p, 1, 1, 32))
         jobs.append((prefix + "HistoryResolve16", "HistoryResolve", 1, 1, 32))
-    jobs.append(("Line3PackedHistoryResolve16", "HistoryResolve", 1, 1, 32))
+    # Lines 4 uses the same camera fit as Lines 3.
+    for p in ("HistoryConsensus", "HistoryResolve", "HistoryContour"):
+        jobs.append(("Line4" + p, p, 1, 1, 32))
+    jobs.append(("Line4HistoryResolve16", "HistoryResolve", 1, 1, 32))
+    for prefix in ("Line3", "Line4"):
+        jobs.append((prefix + "PackedHistoryResolve16", "HistoryResolve", 1, 1, 32))
     for prefix in ("R2", "Line"):
         for p in ["HistoryConsensus", "HistoryCut", "HistoryResolve", "HistoryContour"]:
             jobs.append((prefix + p, p, 1, 1, 32))
@@ -249,11 +259,13 @@ def build(src, out, dxc, validator):
             "GRAYFMT": '"r32f"' if entry == "HistoryCut" else '"r16f"',
             "FIELDFMT": '"rgba16f"' if entry == "HistoryGradient" else '"rgba32f"',
         }
-        if name.startswith("Line3"):
+        if name.startswith("Line4"):
+            spec.update(ZSR_LINES4=1)
+        if name.startswith(("Line3", "Line4")):
             spec.update(ZSR_LINES3=1)
-        if name == "Line3PackedHistoryResolve16":
+        if name.endswith("PackedHistoryResolve16"):
             spec.update(ZSR_PACKED=1)
-        if name.startswith(("Line2", "Line3")):
+        if name.startswith(("Line2", "Line3", "Line4")):
             spec.update(ZSR_LINES2=1)
             if entry == "HistoryCamera":
                 spec.update(ZSR_TURN_BATCHES=1)

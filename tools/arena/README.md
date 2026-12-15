@@ -10,7 +10,7 @@ This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and 
 |---|---|
 | `live.exe` | Inspect Lines 2 on the left and Lines 3 on the right. Both start on the same 720p input with Detail off. |
 | `Capture.cmd` | Save the fast turn at 540p and 720p to a new folder under `shots`. Each size includes the input, a split, loupe, controls, a clean A/B pair and the plain presentation check. |
-| `Benchmark.cmd` | Compare isolated Pivot 2, Lines, Lines 2 and Lines 3 GPU times with Detail off at both input sizes without writing raw frames. |
+| `Benchmark.cmd` | Compare isolated Pivot 2, Lines, Lines 2, Lines 3 and Lines 4 GPU times with Detail off at both input sizes without writing raw frames. |
 
 ## Comparison controls
 
@@ -21,6 +21,7 @@ Drop a video, image or folder of pictures onto the window. The viewer reads pict
 | Key | Action |
 |---|---|
 | **E** | Lines 2 vs Lines 3, Detail off. The two sides share a motion search and maintain separate camera fits and history. |
+| **P** | Lines 3 vs Lines 4, Detail off. Press **E** to return to the default pair. |
 | **S** | Pivot 2 vs Lines, Detail on (original comparison) |
 | **H**, **G**, **W**, **Y** | Step back through Pivot vs Pivot 2, Resolve 2 vs Pivot, Contour vs Resolve 2, Resolve vs Contour |
 | **R**, **A** | Switch 720p / 540p and toggle four-sample input AA in the test world |
@@ -48,7 +49,7 @@ Open a shell in the extracted folder. Choose fresh output directories.
 .\live.exe --benchmark
 ```
 
-`--check` drives the six built-in comparison pairs at both sizes in a hidden window. It compares the two E outputs against independent runs on the seventh frame and checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
+`--check` drives the seven built-in comparison pairs at both sizes in a hidden window. It compares both the E and P outputs against independent runs on the seventh frame and checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
 
 The benchmark renders a 32-frame turn at a fixed simulation step with HUD and moving objects. Each method owns its motion search. After one warm-up pass the order alternates across four measured passes. It drops the first four frames of each pass and reports up to 112 valid GPU measurements per method and size. The intervals include motion and upscaling. Scene rendering, CPU waits and presentation are excluded. These desktop D3D11 times do not estimate handheld performance.
 
@@ -63,6 +64,10 @@ Use the same input layout as the Vulkan runner. Each directory needs `input.rgba
 ```
 
 `--sr-bench` requires at least six frames and saves no stream. `--sr-lab` writes to a profile subfolder such as `clip540\lines3\ZeroSR20.rgba` and refuses to replace an existing result. Budget 8,294,400 bytes per 1080p frame per method. A trailing plus sign enables Detail for profiles that support it. Matching 720p motion records also work with `lines-checked+`.
+
+## Motion diagnostics
+
+Version 0.3.0 includes `--sr-sweep` for generating 38-frame inputs with known motion. The [diagnostic guide](https://github.com/daniel-h-0/ZeroSR/tree/main/tools/diagnostics) covers the sweep renderer, `--sr-field` exports and the separate scorers. The original v0.2.0 ZIP predates the sweep renderer.
 
 ## Optional comparison files
 

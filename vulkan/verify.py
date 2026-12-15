@@ -190,7 +190,8 @@ def rotation_guard(call, tmp, height, test_half=False):
     texture_cut(call, tmp, height, "lines-wide")
     texture_cut(call, tmp, height, "lines2")
     texture_cut(call, tmp, height, "lines3")
-    for profile in ("lines", "lines2", "lines3"):
+    texture_cut(call, tmp, height, "lines4")
+    for profile in ("lines", "lines2", "lines3", "lines4"):
         cut_recovery(call, tmp, height, profile)
         panel_guard(call, tmp, height, profile)
     yaw_frames(height).tofile(tmp / "input.rgba")
@@ -226,7 +227,7 @@ def rotation_guard(call, tmp, height, test_half=False):
     rapid = yaw_frames(height, step=.22, skyline=True)
     np.concatenate((rapid, rapid[[-1] * 3])).tofile(tmp / "input.rgba")
     cold = call("spatial", "16")
-    for mode in ("lines-wide", "lines2", "lines3"):
+    for mode in ("lines-wide", "lines2", "lines3", "lines4"):
         wide = call(mode, "16")
         if not np.array_equal(wide[0], cold[0]) or np.any(wide[5:] != wide[4]):
             raise AssertionError(mode + " changed startup or drifted during a hold")
@@ -236,7 +237,7 @@ def rotation_guard(call, tmp, height, test_half=False):
             raise AssertionError(mode + " changed across submission strategies")
     stopped.tofile(tmp / "input.rgba")
     if test_half:
-        for mode in ("pivot2+", "lines+", "lines-wide+", "lines2+", "lines3+"):
+        for mode in ("pivot2+", "lines+", "lines-wide+", "lines2+", "lines3+", "lines4+"):
             full = call(mode, "compact")
             half = call(mode, "compact", half=True, height=height)
             if not np.array_equal(half, call(mode, "wall-compact", half=True)):
@@ -247,7 +248,7 @@ def rotation_guard(call, tmp, height, test_half=False):
             print(height, mode, "half controller mean", diff.mean(), "peak", diff.max())
             if diff.mean() > 0.5:
                 raise AssertionError(mode + " excessive controller deviation on the test turn")
-            if mode == "lines3+":
+            if mode in ("lines3+", "lines4+"):
                 packed = call(mode, "compact", packed=True)
                 if not np.array_equal(packed, call(mode, "wall-compact", packed=True)):
                     raise AssertionError("packed controller changed across submission strategies")
@@ -385,6 +386,13 @@ def exercise(exe, shaders, src, tmp, precisions):
     recurrent = call("lines3-bridge", "16")
     recurrent_detail = call("lines3-bridge+", "16")
     compact_pair("lines3-bridge+")
+    strokes = call("lines4-bridge", "16")
+    strokes_detail = call("lines4-bridge+", "16")
+    compact_pair("lines4-bridge+")
+    if not np.array_equal(strokes[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        strokes_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Lines 4 bridge used history on a reset")
     if not np.array_equal(recurrent[[0, 3]], base[[0, 3]]) or not np.array_equal(
         recurrent_detail[[0, 3]], detail[[0, 3]]
     ):
@@ -423,18 +431,20 @@ def exercise(exe, shaders, src, tmp, precisions):
         raise AssertionError("first or reset frame has history")
     if np.array_equal(checked, base) or np.array_equal(detail, checked) or np.array_equal(ordinary, base):
         raise AssertionError("unexpected no-op")
-    half_cases = {}
+    half_cases, packed_cases = {}, {}
     if "compact" in precisions:
         for mode in ("resolve2-checked", "pivot-checked+", "pivot2-checked", "lines-checked+", "lines-bridge+",
-                     "lines2-bridge+", "lines3-bridge+"):
+                     "lines2-bridge+", "lines3-bridge+", "lines4-bridge+"):
             out = call(mode, "16", half=True)
             expected = detail if mode.endswith("+") else base
             if not np.array_equal(out[[0, 3]], expected[[0, 3]]):
                 raise AssertionError(mode + " half controller used history on reset")
             half_cases[mode] = out[3:].copy()
-        packed = call("lines3-bridge", "16", packed=True)
-        if not np.array_equal(packed[[0, 3]], base[[0, 3]]):
-            raise AssertionError("packed controller used history on reset")
+        for mode in ("lines3-bridge", "lines4-bridge"):
+            packed = call(mode, "16", packed=True)
+            if not np.array_equal(packed[[0, 3]], base[[0, 3]]):
+                raise AssertionError(mode + " packed controller used history on reset")
+            packed_cases[mode] = packed[3:].copy()
     samples[3:].tofile(path)
     pairs.write_bytes(records(samples[3:], []))
     cases = [("resolve-checked", checked), ("resolve-checked+", detail),
@@ -445,7 +455,8 @@ def exercise(exe, shaders, src, tmp, precisions):
              ("lines-checked", lines), ("lines-checked+", lines_detail),
              ("lines-bridge", bridged), ("lines-bridge+", bridge_detail),
              ("lines2-bridge", turn), ("lines2-bridge+", turn_detail),
-             ("lines3-bridge", recurrent), ("lines3-bridge+", recurrent_detail)]
+             ("lines3-bridge", recurrent), ("lines3-bridge+", recurrent_detail),
+             ("lines4-bridge", strokes), ("lines4-bridge+", strokes_detail)]
     for mode, want in cases:
         got = call(mode, "16")
         if not np.array_equal(got, want[3:]):
@@ -456,8 +467,9 @@ def exercise(exe, shaders, src, tmp, precisions):
     for mode, want in half_cases.items():
         if not np.array_equal(call(mode, "wall-16", half=True), want):
             raise AssertionError(mode + " half controller leaked history across a reset")
-    if "compact" in precisions and not np.array_equal(call("lines3-bridge", "wall-16", packed=True), packed[3:]):
-        raise AssertionError("packed controller leaked history across a reset")
+    for mode, want in packed_cases.items():
+        if not np.array_equal(call(mode, "wall-16", packed=True), want):
+            raise AssertionError(mode + " packed controller leaked history across a reset")
     print("All spatial, motion stream and reset checks passed.")
     bridge(call, src, tmp, samples[3:], checked[3:], test_half="compact" in precisions)
 
@@ -476,7 +488,8 @@ def exercise(exe, shaders, src, tmp, precisions):
         matched = call("resolve2-checked" + suffix, "16")
         if np.any(matched[3:] != matched[2]):
             raise AssertionError("Resolve 2 drifted on exact repeats")
-        for mode in ("pivot-checked", "pivot2-checked", "lines-checked", "lines-bridge", "lines2-bridge", "lines3-bridge"):
+        for mode in ("pivot-checked", "pivot2-checked", "lines-checked", "lines-bridge",
+                     "lines2-bridge", "lines3-bridge", "lines4-bridge"):
             pivot = call(mode + suffix, "16")
             if np.any(pivot[3:] != pivot[2]):
                 raise AssertionError(mode + " drifted on exact repeats")
@@ -507,6 +520,7 @@ def exercise(exe, shaders, src, tmp, precisions):
     call("lines-bridge", "16", "requires a 720p source")
     call("lines2-bridge", "16", "requires a 720p source")
     call("lines3-bridge", "16", "requires a 720p source")
+    call("lines4-bridge", "16", "requires a 720p source")
     base = call("spatial", "16")
     neutral = call("resolve", "16")
     if not np.array_equal(neutral[0], base[0]) or np.array_equal(neutral, base):

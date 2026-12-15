@@ -55,7 +55,7 @@ void same_as_full_render(int mode) {
             a[index+3]=b[index+3]=255;
         }
         if (scenario==4) {
-            // Modes 60 and 61 can use the plan for a fixed graphic. Test
+            // Modes 60 through 62 can use the plan for a fixed graphic. Test
             // the very same case on the plan-free endpoint path.
             fixture::diagonal(a,.067f,.21f*W);
             fixture::diagonal(b,-.067f,.21f*W);
@@ -81,10 +81,48 @@ void same_as_full_render(int mode) {
         }
     }
 }
+// An isolated roll has no translation at the center. Verify the *exported*
+// inverse at the edges in both directions, independent of producer internals.
+void roll_sequence() {
+    auto state=std::make_unique<State>();
+    auto levels=std::make_unique<Eighth[]>(2);
+    std::vector<uint8_t> a(bytes),b(bytes);
+    constexpr double angle=.12;
+    for (int frame=0;frame<2;++frame) {
+        double c=std::cos(frame*angle),s=std::sin(frame*angle);
+        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+            double u=x+.5-W*.5,v=y+.5-H*.5;
+            double p=c*u+s*v,q=c*v-s*u;
+            auto d=&(frame ? b : a)[4*(y*W+x)];
+            double intensity=124+29*std::sin(.021*p+.013*q)+23*std::cos(.033*p-.047*q)
+                                +23*std::sin(.086*p-.061*q)+17*std::cos(.109*q+.076*p)
+                                +19*(std::sin(.043*p+.05*q)>0 ? 1 : -1);
+            d[0]=d[1]=d[2]=uint8_t(intensity+.5);
+            d[3]=255;
+        }
+    }
+    for (int direction : {1,-1}) {
+        Job job{state.get(),a.data(),b.data(),nullptr,0,62,2,false};
+        Work work{job,levels.get(),3};
+        estimate(work);
+        auto v=describe(work,1,mp::checksum(a.data()),mp::checksum(b.data()));
+        assert(v.flags & mp::camera);
+        double c=std::cos(angle),s=direction*std::sin(angle);
+        for (int y=1;y<ny-1;++y) for (int x=1;x<nx-1;++x) {
+            double u=x*32+16-W*.5,q=y*32+16-H*.5;
+            double dx=(c-1)*u+s*q,dy=(c-1)*q-s*u;
+            if (std::abs(u+dx)>=W*.5 || std::abs(q+dy)>=H*.5) continue;
+            const auto& m=v.grid[y][x];
+            assert(std::hypot(m.camera_x/16.-dx,m.camera_y/16.-dy)<.75);
+        }
+        a.swap(b);
+    }
+}
+
 // Reuse one endpoint state as the scroll speed and direction change.
 // Every vector maps the newest frame back to the previous one, in
 // sixteenths of an input pixel. No output phase is provided.
-void scroll_sequence() {
+void scroll_sequence(int mode) {
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);
     std::vector<uint8_t> a(bytes),b(bytes);
@@ -102,7 +140,7 @@ void scroll_sequence() {
     for (int delta : {23,8,0,-8,-23}) {
         offset+=delta;
         fill(b,offset);
-        Job job{state.get(),a.data(),b.data(),nullptr,0,61,2,false};
+        Job job{state.get(),a.data(),b.data(),nullptr,0,mode,2,false};
         Work work{job,levels.get(),3};
         estimate(work);
         auto current=mp::checksum(b.data());
@@ -120,8 +158,9 @@ void scroll_sequence() {
 } // namespace
 
 int main() {
-    for (int mode : {56,57,58,59,60,61}) same_as_full_render(mode);
-    scroll_sequence();
+    for (int mode : {56,57,58,59,60,61,62}) same_as_full_render(mode);
+    for (int mode : {61,62}) scroll_sequence(mode);
+    roll_sequence();
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);

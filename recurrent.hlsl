@@ -146,13 +146,42 @@ float3 recoverChroma(float3 rgb,PhasePatch q,HistorySample s,float gate,float me
     return rgb+float3(delta.x,-dot(delta,float2(.2126,.0722))/.7152,delta.y);
 }
 
+#ifdef ZSR_LINES4
+// Variance *within* each 2x2 can reveal a wire missed by the current
+// grid. A change in mean brightness between flat frames cannot. Require
+// a sample near the current surface and a reliable turn as well.
+float frameSupport(float4 patch) {
+    float4 centered=patch-dot(patch,.25);
+    float4 d=abs(patch);
+    float nearest=min(min(d.x,d.y),min(d.z,d.w));
+    return dot(centered,centered)*(1.-smoothstep(.015,.06,nearest));
+}
+
+float phaseSupport(PhasePatch q,float4 camera,float energy,float measured,float trust,float gate) {
+    float current=smoothstep(.64/65025.,9./65025.,energy);
+    if (q.l.w<=0 || trust<=.99 || gate<=.001) return current;
+    float turn=smoothstep(.64,.92,camera.z);
+    float strict=turn*smoothstep(.16,.40,camera.y)*smoothstep(.90,1.15,measured);
+    float older=frameSupport(q.rb)+frameSupport(q.ri)+frameSupport(q.rk);
+    float target=smoothstep(.64/65025.,9./65025.,energy+.042*older);
+    float veto=smoothstep(.004,.060,q.stationary);
+    float weak=1.-smoothstep(.008,.055,sqrt(energy));
+    float protect=turn*smoothstep(.06,.18,q.stationary)*weak;
+    return lerp(current*(1.-protect),1.,(1.-veto)*strict*target);
+}
+#endif
+
 // Run a single network once the chain is complete. On a repeat, cut or
 // missing link, preserve the caller's hold or use a bounded history blend.
 float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,float diversity,
                       float2 auxiliary,float gate,float fine,float pin) {
     // Reject a periodic subpixel pattern on nearly flat input.
     float energy=max(0.,q.scale*q.scale-.0009);
+#ifdef ZSR_LINES4
+    gate*=phaseSupport(q,indexRef[int2(3,0)],energy,measured,trust,gate)*(1.-pin);
+#else
     gate*=smoothstep(.64/65025.,9./65025.,energy)*(1.-pin);
+#endif
     float3 spatial=s.base;
     [branch] if (pin>.001 && q.h.w<.1)
         spatial=lerp(spatial,area_tex.SampleLevel(lin,s.uv,0).rgb,.4*pin);
@@ -183,5 +212,21 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
     }
     if (q.l.w>0 && trust>.99 && q.photo0.x>.03 && s.motion>.15)
         rgb=recoverChroma(rgb,q,s,gate,measured);
+#ifdef ZSR_LINES4
+    // Stabilize registered history where one camera does not explain
+    // the scene. Return part of the current Laplacian to limit softening.
+    float soft=(1.-smoothstep(1.035,1.19,measured))*(1.-smoothstep(.22,.60,camera.z))
+              *(1.-smoothstep(.28,.55,camera.y));
+    if (trust>.99 && s.prior.a>0 && q.l.w>0 && soft>0.) {
+        float3 error=s.prior.rgb-rgb;
+        float limit=max(abs(error.r),max(abs(error.g),abs(error.b)));
+        float safe=smoothstep(.25,.85,s.motion)*(1.-pin)*(1.-smoothstep(.18,.65,s.b.z));
+        float strength=lerp(.28,.20,saturate(3.*q.h.w));
+        float align=1.-smoothstep(.052,.26,s.a.w);
+        float fade=1.-smoothstep(.056,.14,limit);
+        float detail=clamp(dot(s.detail,K709),-.04,.04);
+        rgb+=(error+.5*detail)*(strength*lerp(safe,gate,.5)*align*fade*soft);
+    }
+#endif
     return float4(rgb,alpha);
 }

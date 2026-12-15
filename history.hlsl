@@ -662,6 +662,9 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
         // indicates a newly exposed surface or a brightness change.
         float2 errors=0;
         float high=0, bias=0;
+#ifdef ZSR_LINES4
+        float peak=0;
+#endif
 #ifdef ZSR_LINES3
         float3 normal=0;
         float2 residual=0;
@@ -672,6 +675,9 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
 #ifdef ZSR_LINES3
             // Compare the warped footprint with the current one. Use the
             // gradients from the same two reads to fit the residual shift.
+#ifdef ZSR_LINES4
+            peak=max(peak,now.w);
+#endif
             float2 site=(p-uv)*n;
             float2 offset=camera+site.x*di+site.y*dj;
             float3 prev=search_tex.SampleLevel(lin,p+offset/size,0).xyz;
@@ -764,6 +770,23 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
         adopt=lerp(adopt,1.,snap*smoothstep(.28,.67,adopt));
 #endif
 #endif
+#endif
+#ifdef ZSR_LINES4
+        // A fraction of a large displacement can sample a third surface.
+        // Prefer an endpoint in a well constrained turn. When the fit is
+        // weak, guard both the local registration and screen-locked strokes.
+        if (rotation>=turnThreshold) {
+            float4 context=aux[int2(3,0)];
+            float parallax=smoothstep(.052,.089,context.x);
+            float locked=rotation*(1.-risk)*smoothstep(.28,.51,context.y);
+            float df=length(v-camera);
+            float separate=smoothstep(.9,5.,df);
+            float distinct=smoothstep(.65,1.7,df);
+            float registered=smoothstep(.007,.035,errors.x-errors.y);
+            float protect=max(keep,smoothstep(.06,.27,peak));
+            float thresh=lerp(.32,.06,locked*(1.-parallax));
+            adopt=lerp(adopt,step(thresh,adopt),separate)*(1.-max(protect,registered)*distinct*(1.-locked));
+        }
 #endif
         v=lerp(v,camera,adopt);
         ambiguity*=1-w;
@@ -1245,7 +1268,19 @@ Texture2D<float> phaseTrust : register(t12);
 Texture2D<float> phaseTrustOlder : register(t13);
 Texture2D<float2> ambiguous : register(t14);
 
+#ifdef ZSR_LINES4
+// Evaluate the screen-space score at each historical tap footprint.
+// Checking only the destination misses moving copies of a fixed HUD.
+float stationarySite(float2 uv) {
+    float4 w=screenEdges.GatherAlpha(lin,uv);
+    return max(max(w.x,w.y),max(w.z,w.w));
+}
+#endif
+
 struct PhasePatch {
+#ifdef ZSR_LINES4
+    float stationary;
+#endif
     float4 a,b,c,d,e,f,g,h,i,j,k,l;
     // Unclipped deltas are needed by the joint contrast normalization.
     float4 ra,rb,ri,rk;
@@ -1266,6 +1301,9 @@ PhasePatch phasePatch(int2 p, float2 n, HistorySample s) {
     float2 old = uv+v/size, currPos, prevPos;
     float2 flip = 1-2*step(0.5,frac(uv*size-0.5));
     float y = dot(s.base,K709);
+#ifdef ZSR_LINES4
+    q.stationary=stationarySite(old);
+#endif
     q.photo0=0; q.photo1=0;
     float4 a = phaseTaps(area_tex,uv,size,flip,currPos,s.base,q.photo0,q.photo1)-y;
     float4 b = phaseTaps(aux,old,size,flip,prevPos,s.base,q.photo0,q.photo1)-y;
@@ -1293,6 +1331,9 @@ PhasePatch phasePatch(int2 p, float2 n, HistorySample s) {
         float4 field = phaseFlow.SampleLevel(lin,old,0);
         float2 pos = old+field.xy/size;
         if (all(pos>=0.5/size) && all(pos<=1-0.5/size)) {
+#ifdef ZSR_LINES4
+            q.stationary=max(q.stationary,stationarySite(pos));
+#endif
             q.ri = phaseTaps(phaseOlder,pos,size,flip,rel,s.base,q.photo0,q.photo1)-y;
             q.i = clamp(q.ri/scale,-3,3);
             q.j = float4(rel,saturate(14*field.z),1);
@@ -1300,6 +1341,9 @@ PhasePatch phasePatch(int2 p, float2 n, HistorySample s) {
                 field = phaseFlowOlder.SampleLevel(lin,pos,0);
                 pos += field.xy/size;
                 if (all(pos>=0.5/size) && all(pos<=1-0.5/size)) {
+#ifdef ZSR_LINES4
+                    q.stationary=max(q.stationary,stationarySite(pos));
+#endif
                     q.rk = phaseTaps(phaseOldest,pos,size,flip,rel,s.base,q.photo0,q.photo1)-y;
                     q.k = clamp(q.rk/scale,-3,3);
                     q.l = float4(rel,saturate(14*field.z),1);
@@ -1729,6 +1773,40 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
 }
 #endif
 
+#ifdef ZSR_LINES4
+// A color boundary can have almost no luma contrast. Use the strongest
+// axial color change to define a chromatic coordinate. Estimate pixel
+// coverage from the integral across the patch. A single step has a strong
+// first moment, unlike dots, alternating stripes and fine texture.
+float3 colorCoverage(int2 p, int2 n, float3 base, float3 axis, float edge2) {
+    float3 hue=axis-dot(axis,K709);
+    float power=dot(hue,hue);
+    [branch] if (edge2>.0025 && power>.65*.65*edge2) {
+        float3 chromatic=hue*rsqrt(power);
+        float3 dir=chromatic-dot(chromatic,1.)*K709;
+        float low=0,high=0,volume=0;
+        float2 first=0;
+        [loop] for (int j=0;j<25;++j) {
+            int2 offset=int2(j%5-2,j/5-2);
+            float3 neighbor=showA[clamp(p+offset,0,n-1)].rgb;
+            float value=dot(neighbor-base,dir);
+            volume+=value;
+            first+=value*offset;
+            low=min(low,value);
+            high=max(high,value);
+        }
+        float span=max(.001,high-low);
+        float mid=.5*(low+high);
+        float delta=clamp(mid+.91*(.2*volume-5.*mid),low,high);
+        float support=length(first)/(15.*span);
+        float mask=smoothstep(.56,.80,support)*smoothstep(.65,1.01,sqrt(power/edge2))
+                   *smoothstep(.05,.16,sqrt(edge2))*smoothstep(.09,.215,span);
+        base+=.93*mask*delta*chromatic;
+    }
+    return base;
+}
+#endif
+
 // Apply contrast recovery only for presentation. Recycling this pass in the
 // history texture would amplify ringing on each successive frame.
 void presentHistory(uint3 id, bool contour) {
@@ -1747,10 +1825,20 @@ void presentHistory(uint3 id, bool contour) {
     if (contour) base.a = (control & 15)/15.;
 #endif
     float y = dot(base.rgb,K709);
+#ifdef ZSR_LINES4
+    float3 axis=0;
+    float edge2=0;
+#endif
     float accum = 0, farSum = 0, lo = y, hi = y;
     [unroll] for (int k=0;k<4;++k) {
         int2 d = int2(k<2, k>=2)*(1-2*(k&1));
-        float tap = dot(showA[clamp(p+d,0,n-1)].rgb,K709);
+        float3 value = showA[clamp(p+d,0,n-1)].rgb;
+        float tap = dot(value,K709);
+#ifdef ZSR_LINES4
+        float3 diff=value-base.rgb;
+        float energy=dot(diff,diff);
+        if (energy>edge2) { axis=diff; edge2=energy; }
+#endif
         if (knob>1) farSum += dot(showA[clamp(p+2*d,0,n-1)].rgb,K709);
         accum += tap;
         lo = min(lo,tap);
@@ -1783,6 +1871,10 @@ void presentHistory(uint3 id, bool contour) {
     if (contour && control>=240) delta *= base.a;
 #endif
     if (contour && control<240) delta = contourDelta(p,n,y,hi-lo,delta,float(control>>4));
+#endif
+#ifdef ZSR_LINES4
+    if (contour && control<240)
+        base.rgb=colorCoverage(p,n,base.rgb,axis,edge2);
 #endif
     out_color[p] = float4(base.rgb+delta,1);
 }
