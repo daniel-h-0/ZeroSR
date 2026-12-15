@@ -1,6 +1,6 @@
 // Offline adapter only. Link no frame generator code into the live viewer.
 // Build on the host with g++ -std=c++17 -O3 neuron_motion.cpp -o neuron_motion
-// Usage: neuron_motion [48|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66] < input.rgba > motion.bin
+// Usage: neuron_motion [48|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68] < input.rgba > motion.bin
 #include "neuron_pair.h"
 #include <cstdio>
 #include <memory>
@@ -17,7 +17,7 @@ int main(int argc,char** argv) {
     int mode=52;
     if (argc==2) {
         mode=0;
-        for (int v : {48,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66}) if (std::to_string(v)==argv[1]) mode=v;
+        for (int v : {48,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68}) if (std::to_string(v)==argv[1]) mode=v;
         if (!mode || mode>zr::latest_mode) return 1;
     }
 #ifdef _WIN32

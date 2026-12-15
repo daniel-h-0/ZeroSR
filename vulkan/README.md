@@ -190,7 +190,7 @@ In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan 
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For modes 67 and 68, build both tools with headers that define `latest_mode` at least as high as the requested mode. [Lines 4 replays](../tools/diagnostics/HISTORY.md#modes-66-to-68) use the standalone producer and the unchanged Arena 0.9.0 build. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
 c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair

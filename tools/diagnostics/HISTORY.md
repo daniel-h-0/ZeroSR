@@ -4,6 +4,45 @@
 
 The upscaler can start its search with a motion field from Neuron+. The producer sees two real frames and sends one 7,392-byte record at 720p. The record maps **current pixels to previous pixels**. The renderer still refines the search, decides which samples to trust and handles resets. Intermediate frames never enter the history.
 
+## Modes 66 to 68
+
+[Scores and hashes](motion-68.json) · [Motion adapter](../../neuron_motion.cpp) · [Camera fixtures](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack)
+
+A more accurate camera estimate can have little effect on the upscaled image. In grid case 24, the camera rolls 32.66° between frames 3 and 4. Mode 66 asked ZeroSR to reset. Modes 67 and 68 supplied a camera field. All four Lines 4 runs, including independent motion, produced identical RGB bytes over seven frames. In Neuron+ itself the error of the generated midpoint fell from 47.43 to 6.16 levels per RGB channel. ZeroSR consumes the motion record and real inputs only.
+
+| Desktop D3D11, RGB PSNR in dB | Independent | Mode 66 | Mode 67 | Mode 68 |
+|---|---:|---:|---:|---:|
+| Rolling 22 | 34.60027 | 34.67489 | 34.67489 | 34.67489 |
+| Grid 24 | 32.86661 | 32.86661 | 32.86661 | 32.86661 |
+| Random 32 | 35.22669 | 35.25187 | 35.25179 | 35.25179 |
+
+In random case 32, mode 67 lost 0.00008 dB against mode 66. The largest channel change was five levels. On rolling 22 all six motion records matched between modes. A comparison against independent motion alone would attribute an existing benefit to the new estimator.
+
+These three controlled cases use the [Arena 0.9.0 executable](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.9.0), ZeroSR15 and Lines 4 with Detail off. The table averages per-frame PSNR over frames 4–6, including the full 1920 × 1080 image. Each process starts at frame 0. Grid and random have one moving pair between two stationary views. They were selected to examine a recovered cut and a small regression in Neuron+. The separate rolling sequence has motion throughout. This test measures image quality on desktop. It provides no live transfer time or device result.
+
+### Replay commands for modes 67 and 68
+
+Build [the adapter](../../vulkan/README.md#optional-zerofg-motion) with the Neuron+ headers for modes 67 and 68. The producer rejects modes above the header's `latest_mode`. Its default is still 52. `--modes` now also accepts 66. The record layout is unchanged. From the ZeroSR root in PowerShell, point `$live` to the extracted `live.exe` and `$producer` to the absolute Linux path of the new executable.
+
+```powershell
+python tools/diagnostics/stack_check.py $live $producer --wsl --rolling --case 22 --method lines --lines4 --both-bridges --modes 66 67 --regions
+python tools/diagnostics/stack_check.py $live $producer --wsl --rolling --case 22 --method lines --lines4 --both-bridges --modes 67 68 --regions
+```
+
+For the isolated rolls, use [rolls.py](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/stack/rolls.py) with the NumPy build listed in the JSON. In Linux, add its directory and `tools/diagnostics` to `PYTHONPATH`. Run this once for each case in a separate empty directory. Change `"grid", 24` to `"random", 32` for the second case.
+
+```python
+from pathlib import Path
+import rolls
+import stack_check as sc
+
+_, path, wires = rolls.sample(sc, "grid", 24)
+Path("input.rgba").write_bytes(sc.render(path, wires).tobytes())
+Path("reference.gray").write_bytes(sc.render(path, wires, reference=True).tobytes())
+```
+
+Use `sc.export_motion([producer], raw, mode)` on the bytes of `input.rgba` with the Linux executable. On Windows use `sc.replay(live, raw, stream, "lines4-bridge")` for each stream and `sc.replay(live, raw, None, "lines4")` for independent motion. Compare RGB to the single-channel reference expanded across all three channels. Keep the same input and reference files on both systems. Small differences in fixture generation can change the hashes. All six moving records reproduced the corresponding Clang profiler hashes after changing only the frame index from 4 to 1 for the isolated pair comparison.
+
 ## Mode 65 turns and OpenMW
 
 [OpenMW crops](../../docs/progress/gale/README.md) · [Occlusion test](OCCLUSION.md) · [Per-frame scores and hashes](motion-65.json) · [Neuron+ turn survey](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/stack/README.md#mode-65-rotation-results)
