@@ -1731,7 +1731,11 @@ float contourCubic(float a, float b, float c, float d, float t) {
     return lerp(b,c,t)-.55*t*(1-t)*lerp(a+c-2*b,b+d-2*c,t);
 }
 
-float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float control) {
+#ifdef ZSR_LINES4
+#include "stroke_weights.hlsl"
+#endif
+
+float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float control, float certainty) {
     // Preserve high-contrast lettering even when the rest of the scene
     // looks prefiltered. Fade the extra Detail boost on soft edges.
     float gain = lerp(.15,.82,saturate(control*.25));
@@ -1784,6 +1788,15 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
     float regular = lerp(delta,clamp(delta+correction,-.32*contrast,.32*contrast),active);
 #ifdef ZSR_LINES
     regular += .43*(lineGap(v,y)*repair);
+#ifdef ZSR_LINES4
+    // The existing gate excludes stationary regions and unreliable motion.
+    // Reuse the tangent and all 25 taps. This path never writes history.
+    [branch] if (repair>.001) {
+        float offset=restoreStroke(v,vert,neg,control,certainty);
+        float opacity=repair*smoothstep(.017,.05,contrast);
+        regular=lerp(regular,(knob>1?delta:0.)+offset,opacity);
+    }
+#endif
 #endif
     return regular;
 }
@@ -1886,7 +1899,7 @@ void presentHistory(uint3 id, bool contour) {
 #ifdef ZSR_LINES
     if (contour && control>=240) delta *= base.a;
 #endif
-    if (contour && control<240) delta = contourDelta(p,n,y,hi-lo,delta,float(control>>4));
+    if (contour && control<240) delta = contourDelta(p,n,y,hi-lo,delta,float(control>>4),base.a);
 #endif
 #ifdef ZSR_LINES4
     if (contour && control<240)

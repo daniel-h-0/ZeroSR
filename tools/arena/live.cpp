@@ -131,7 +131,7 @@ ComPtr<ID3D11PixelShader> show_ps;
 bool fsr1 = false, gsr = false, smaa = false;
 std::string source_key() {
     std::string all;
-    for (const char *f : {"live.hlsl", "lab.hlsl", "crossing.hlsl", "history.hlsl", "turn.hlsl", "recurrent_camera.hlsl", "recurrent.hlsl", "recurrent_weights.hlsl", "history_weights.hlsl", "phase_weights.hlsl", "resolve_weights.hlsl", "matched_weights.hlsl", "lines.hlsl", "line_weights.hlsl", "area_weights.hlsl", "art_area_weights.hlsl"}) {
+    for (const char *f : {"live.hlsl", "lab.hlsl", "crossing.hlsl", "history.hlsl", "turn.hlsl", "recurrent_camera.hlsl", "recurrent.hlsl", "recurrent_weights.hlsl", "stroke_weights.hlsl", "history_weights.hlsl", "phase_weights.hlsl", "resolve_weights.hlsl", "matched_weights.hlsl", "lines.hlsl", "line_weights.hlsl", "area_weights.hlsl", "art_area_weights.hlsl"}) {
         std::string s = slurp(here / f);
         if (s.empty()) throw Fail(std::string(f) + " is missing. Extract the entire tools archive before running live.exe.");
         all += s;

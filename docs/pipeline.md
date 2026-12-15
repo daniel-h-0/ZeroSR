@@ -69,14 +69,14 @@ The [engine](../vulkan/engine.h#L7-L48) tracks up to three previous frames. On f
 
 ## Learned reconstruction controls
 
-[HistoryResolve](../history.hlsl#L1491-L1624) combines the current spatial RGB, a bounded difference from older RGB and a brightness correction. Local contrast, agreement, motion and sample positions help determine how much each contributes.
+[HistoryResolve](../history.hlsl#L1543-L1715) combines the current spatial RGB, a bounded difference from older RGB and a brightness correction. Local contrast, agreement, motion and sample positions help determine how much each contributes.
 
 - **Resolve 2, Pivot and Pivot 2** use a [56 → 32 → 16 → 3 network](../matched_weights.hlsl). Its outputs control old color, a luma adjustment and a blend in approximate linear light. Pivot and Pivot 2 change the motion estimate used to obtain these inputs.
 - **Lines** can bring in an [88 → 32 → 16 → 4 network](../line_weights.hlsl). It also sees prior color and camera cues, statistics of the real samples and [a thin stroke fit](../lines.hlsl#L75-L159). A fourth output lets old brightness influence the result without bringing along as much old color. The shader checks whether there is support along the stroke and [limits the adjustment](../lines.hlsl#L160-L187).
 - **Choosing between them.** At a turn score of at least 0.66 the [selection code](../history.hlsl#L1406-L1447) checks local support. In a transition region it evaluates both controllers and blends their answers. The Lines network alone costs 3,392 MACs per evaluated site. Its feature calculations and sampling are additional work.
 - **Screen-fixed color.** During trusted turns a [separate test](../history.hlsl#L1502-L1523) looks for quiet, saturated marks pinned to the screen. It can mix the spatial answer with bilinear RGB from this frame. The maximum mix is 82% at 540p and 52% at 720p. This heuristic can miss neutral text or mistake a scene feature for interface art.
 
-[Presentation](../history.hlsl#L1729-L1782) reads the saved reconstruction. Contour uses a 5 × 5 neighborhood to judge edge direction. The neutral finish still does work. Adding `+` changes how much contrast the display pass restores. [The engine writes its output separately](../vulkan/engine.h#L199-L214), so that extra contrast never becomes evidence for the next frame.
+[Presentation](../history.hlsl#L1841-L1921) reads the saved reconstruction. Contour uses a 5 × 5 neighborhood to judge edge direction. Lines 4 reuses these samples in a [bounded luma adjustment](../history.hlsl#L1735-L1808). The filter checks whether neighboring pixels support the stroke. It runs even with Detail off. Adding `+` changes how much contrast the display pass restores. [The engine writes its output separately](../vulkan/engine.h#L199-L214), so that extra contrast never becomes evidence for the next frame.
 
 The experimental [Hexagon path](../vulkan/README.md#android-and-hexagon) targets the spatial correction. Vulkan handles motion, history and display. A model that needs reprojected history before its first layer would change this scheduling opportunity. Measure the time waiting for motion and transferring data along with the network itself.
 

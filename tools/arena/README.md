@@ -21,7 +21,7 @@ Drop a video, image or folder of pictures onto the window. The viewer reads pict
 | Key | Action |
 |---|---|
 | **E** | Lines 2 vs Lines 3, Detail off. The two sides share a motion search and maintain separate camera fits and history. |
-| **P** | Lines 3 vs Lines 4, Detail off. Press **E** to return to the default pair. |
+| **P** | Lines 3 vs Lines 4, Detail off. Version 0.4.0 adds a learned filter for narrow strokes to the displayed Lines 4 image. It leaves the next frame’s history unchanged. Press **E** to return to the default pair. |
 | **S** | Pivot 2 vs Lines, Detail on (original comparison) |
 | **H**, **G**, **W**, **Y** | Step back through Pivot vs Pivot 2, Resolve 2 vs Pivot, Contour vs Resolve 2, Resolve vs Contour |
 | **R**, **A** | Switch 720p / 540p and toggle four-sample input AA in the test world |
@@ -67,7 +67,7 @@ Use the same input layout as the Vulkan runner. Each directory needs `input.rgba
 
 ## Motion diagnostics
 
-Version 0.3.0 includes `--sr-sweep` for generating 38-frame inputs with known motion. The [diagnostic guide](https://github.com/daniel-h-0/ZeroSR/tree/main/tools/diagnostics) covers the sweep renderer, `--sr-field` exports and the separate scorers. The original v0.2.0 ZIP predates the sweep renderer.
+Version 0.4.0 includes `--sr-sweep` for generating 38-frame inputs with known motion. The [diagnostic guide](https://github.com/daniel-h-0/ZeroSR/tree/main/tools/diagnostics) covers the sweep renderer, `--sr-field` exports and the separate scorers. The original v0.2.0 ZIP predates the sweep renderer.
 
 ## Optional comparison files
 
