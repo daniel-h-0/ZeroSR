@@ -8,9 +8,9 @@ This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and 
 
 | Open | What happens |
 |---|---|
-| `live.exe` | Inspect Pivot 2 on the left and Lines on the right. Both start on the same 720p input with Detail enabled. |
+| `live.exe` | Inspect Lines 2 on the left and Lines 3 on the right. Both start on the same 720p input with Detail off. |
 | `Capture.cmd` | Save the fast turn at 540p and 720p to a new folder under `shots`. Each size includes the input, a split, loupe, controls, a clean A/B pair and the plain presentation check. |
-| `Benchmark.cmd` | Compare isolated Pivot 2 and Lines GPU times at both input sizes without writing raw frames. |
+| `Benchmark.cmd` | Compare isolated Pivot 2, Lines, Lines 2 and Lines 3 GPU times with Detail off at both input sizes without writing raw frames. |
 
 ## First comparison
 
@@ -20,7 +20,8 @@ Drop a video, image or folder of pictures onto the window. The viewer reads pict
 
 | Key | Action |
 |---|---|
-| **S** | Return to Pivot 2 vs Lines |
+| **E** | Lines 2 vs Lines 3, Detail off. The two sides share a motion search and maintain separate camera fits and history. |
+| **S** | Pivot 2 vs Lines, Detail on (original comparison) |
 | **H**, **G**, **W**, **Y** | Step back through Pivot vs Pivot 2, Resolve 2 vs Pivot, Contour vs Resolve 2, Resolve vs Contour |
 | **R**, **A** | Switch 720p / 540p and toggle four-sample input AA in the test world |
 | **D**, **B**, **M** | Toggle Detail, camera fitting or temporal processing |
@@ -47,7 +48,7 @@ Open a shell in the extracted folder. Choose fresh output directories.
 .\live.exe --benchmark
 ```
 
-`--check` drives the five built-in comparison pairs at both sizes in a hidden window. It checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
+`--check` drives the five built-in comparison pairs at both sizes in a hidden window. It compares the two E outputs against independent runs on the seventh frame and checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
 
 The benchmark renders a 32-frame turn at a fixed simulation step with HUD and moving objects. Each method owns its motion search. After one warm-up pass the order alternates across four measured passes. It drops the first four frames of each pass and reports up to 112 valid GPU measurements per method and size. The intervals include motion and upscaling. Scene rendering, CPU waits and presentation are excluded. These desktop D3D11 times do not estimate handheld performance.
 
@@ -56,12 +57,12 @@ The benchmark renders a 32-frame turn at a fixed simulation step with HUD and mo
 Use the same input layout as the Vulkan runner. Each directory needs `input.rgba` containing consecutive raw, tightly packed, top-down RGBA8 frames. Use 960 × 540 with ZeroSR20 or 1280 × 720 with ZeroSR15. The model argument is a bare filename.
 
 ```powershell
-.\live.exe --sr-bench .\clip720 720 lines+ ZeroSR15.z15
-.\live.exe --sr-lab .\clip540 540 pivot2+ ZeroSR20.z20
-.\live.exe --sr-lab .\clip540 540 lines+ ZeroSR20.z20
+.\live.exe --sr-bench .\clip720 720 lines3 ZeroSR15.z15
+.\live.exe --sr-lab .\clip540 540 lines2 ZeroSR20.z20
+.\live.exe --sr-lab .\clip540 540 lines3 ZeroSR20.z20
 ```
 
-`--sr-bench` requires at least six frames and saves no stream. `--sr-lab` writes to a profile subfolder such as `clip540\lines+\ZeroSR20.rgba` and refuses to replace an existing result. Budget 8,294,400 bytes per 1080p frame per method. Omit the plus sign to turn off Detail. Matching 720p motion records also work with `lines-checked+`.
+`--sr-bench` requires at least six frames and saves no stream. `--sr-lab` writes to a profile subfolder such as `clip540\lines3\ZeroSR20.rgba` and refuses to replace an existing result. Budget 8,294,400 bytes per 1080p frame per method. A trailing plus sign enables Detail for profiles that support it. Matching 720p motion records also work with `lines-checked+`.
 
 ## Optional comparison files
 

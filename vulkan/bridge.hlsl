@@ -22,6 +22,6 @@ void Direct8(uint3 id:SV_DispatchThreadID) {
     uint cell=(id.y/side)*(w/side)+(id.x/side);
     uint at=level+cell*side*side+(id.y%side)*side+id.x%side;
     uint code=(corrections[at>>2]>>((at&3)*8))&255;
-    float3 rgb=catrom((id.xy+.5)/float2(w,h));
+    float3 rgb=directRGB(id.xy,side);
     out_color[id.xy]=float4(saturate(rgb+(float(code)-128)*knob),1);
 }

@@ -15,6 +15,44 @@ int check_arena() {
     };
     for (int size : {720,540}) {
         if (app.ih!=size) throw Fail("R did not select the requested size");
+        // Feed identical pixels to the split view and each standalone profile.
+        // Check both sides after motion and color history have filled.
+        key('E');
+        pick_scene(2);
+        std::vector<Img> inputs;
+        for (int i=0; i<7; ++i) {
+            frame(false);
+            inputs.push_back(read(R.color));
+        }
+        const Img split[] = {read(sides[0].out), read(sides[1].out)};
+        for (int method=0; method<2; ++method) {
+            app.frame += 4;
+            app.burst_mode = BurstMode::Lines;
+            app.lines2 = method==0;
+            app.lines3 = method==1;
+            app.wide_search = true;
+            drop_temporal(sides[0]);
+            for (const auto &pixels : inputs) {
+                ++app.frame;
+                upload(R.color,pixels.data());
+                run_way(sides[0]);
+                if (!sides[0].err.empty()) throw Fail(sides[0].err);
+            }
+            if (split[method]!=read(sides[0].out))
+                throw Fail(method ? "Lines 3 split differs from replay" : "Lines 2 split differs from replay");
+        }
+        app.lines2 = app.lines3 = app.wide_search = false;
+        key('E');
+        settle();
+        if (!app.split || app.vivid || !second(sides[0]) || !third(sides[1]) ||
+            !has_line_fit(sides[0]) || !has_line_fit(sides[1]) ||
+            &line_motion(sides[0]) == &line_motion(sides[1]))
+            throw Fail("Lines 2/3 lost independent motion or selected the wrong profile");
+        key('F'); frame(false);
+        const auto saved = app.frame;
+        key('D'); frame(false);
+        if (!app.frozen || !app.vivid || app.frame!=saved) throw Fail("Lines detail changed time");
+        key('F');
         for (auto &pair : {std::pair<char,BurstMode>{'Y',BurstMode::CompareContour},
                             {'W',BurstMode::CompareResolve2}, {'G',BurstMode::ComparePivot},
                             {'H',BurstMode::ComparePivot2}, {'S',BurstMode::CompareLines}}) {
@@ -33,7 +71,7 @@ int check_arena() {
         proc_body(hwnd, WM_KEYUP, 'Q', 0);
         key(VK_TAB); settle();
         if (app.blink || !app.split) throw Fail("split view did not return");
-        std::printf("%dp: all five pairs, history, frozen detail and blink passed\n",size);
+        std::printf("%dp: all six pairs, history, frozen detail and blink passed\n",size);
         key('R');
     }
     settle();

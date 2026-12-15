@@ -8,28 +8,34 @@ struct Engine : Spatial {
     using Spatial::Spatial;
     static constexpr auto field = VK_FORMAT_R32G32B32A32_SFLOAT;
     Im color[4]{}, high[2]{}, grad[2]{}, pyr[2][6]{}, a[6]{}, med[6]{};
-    Im refined[3]{}, trust[3]{}, ambiguity{}, local{}, camera{}, grid{}, out{};
+    Im refined[3]{}, trust[3]{}, ambiguity{}, local{}, camera{}, grid{}, bridgeGrid{}, out{};
     Buf upload{}, hints{};
     bool temporal = false, checked = false, detail = false, contour = false, matched = false;
-    bool pivot = false, pivot2 = false, lines = false;
+    bool pivot = false, pivot2 = false, lines = false, wide = false;
+    bool lines2 = false, lines3 = false, bridge = false, hasCameraHint = false;
     unsigned age = 0;
     string resolveKey;
 
     void configure(const string &mode, bool halfController) {
         detail = !mode.empty() && mode.back() == '+';
         const string name = mode.substr(0, mode.size() - unsigned(detail));
-        lines = name == "lines" || name == "lines-checked";
+        lines2 = name == "lines2" || name == "lines2-bridge";
+        lines3 = name == "lines3" || name == "lines3-bridge";
+        wide = name == "lines-wide" || name == "lines2" || name == "lines3";
+        bridge = name == "lines-bridge" || name == "lines2-bridge" || name == "lines3-bridge";
+        lines = wide || bridge || name == "lines" || name == "lines-checked";
         pivot2 = lines || name == "pivot2" || name == "pivot2-checked";
         pivot = pivot2 || name == "pivot" || name == "pivot-checked";
         matched = pivot || name == "resolve2" || name == "resolve2-checked";
         contour = matched || name == "contour" || name == "contour-checked";
         checked = name == "resolve-checked" || name == "contour-checked" ||
                   name == "resolve2-checked" || name == "pivot-checked" || name == "pivot2-checked" ||
-                  name == "lines-checked";
+                  name == "lines-checked" || bridge;
         temporal = contour || checked || name == "resolve";
         require(!checked || H == mp::height, "checked motion requires a 720p source");
         require(temporal || mode == "spatial", "unknown mode");
-        resolveKey = lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" : "HistoryResolve";
+        resolveKey = lines3 ? "Line3HistoryResolve" : lines2 ? "Line2HistoryResolve" :
+                     lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" : "HistoryResolve";
         if (halfController) {
             require(matched, "--half-controller needs resolve2, pivot, pivot2 or lines");
             require(halfEnabled, "--half-controller needs shaderFloat16");
@@ -54,9 +60,10 @@ struct Engine : Spatial {
         camera = image(4, 1, field);
         if (checked) {
             grid = image(mp::columns, mp::rows, field);
+            if (bridge) bridgeGrid = image(W / 16, H / 16, VK_FORMAT_R32G32_SFLOAT);
             hints = buffer(mp::rows * mp::columns * 16, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         } else {
-            for (int l = 1; l < 6; ++l) {
+            for (int l = wide ? 2 : 1; l < 6; ++l) {
                 a[l] = image(W >> l, H >> l, VK_FORMAT_R16G16_SFLOAT);
                 med[l] = image(W >> l, H >> l, VK_FORMAT_R16G16_SFLOAT);
             }
@@ -64,6 +71,7 @@ struct Engine : Spatial {
     }
 
     void prepareHints(const mp::Record &r) {
+        hasCameraHint = (r.flags & mp::camera) != 0;
         float arr[mp::rows][mp::columns][4];
         for (int y = 0; y < mp::rows; ++y)
             for (int x = 0; x < mp::columns; ++x) {
@@ -83,10 +91,24 @@ struct Engine : Spatial {
         for (unsigned l = 1; l < 6; ++l) dispatch("Shrink", W >> l, H >> l, {{1, now[l - 1]}, {35, now[l]}});
         if (age)
             for (int l = 5; l > 0; --l) {
-                dispatch("Flow", W >> l, H >> l,
-                         {{1, now[l]}, {2, prev[l]}, {3, l < 5 ? med[l + 1] : prev[l]}, {33, a[l]}},
-                         Constants(l < 5));
-                dispatch("Median", W >> l, H >> l, {{3, a[l]}, {33, med[l]}});
+                if (wide && l == 4) {
+                    // One group per complete 8x8 region of the 1/16 image.
+                    // a[5] is free, med[5] still holds its ordinary proposals.
+                    dispatch("WideSeeds", (W >> 7) * 8, (H >> 7) * 8, {{1, now[l]}, {2, prev[l]}, {33, a[5]}});
+                    dispatch("WideFlow", W >> l, H >> l,
+                             {{1, now[l]}, {2, prev[l]}, {3, med[5]}, {6, a[5]}, {33, a[l]}}, Constants(1));
+                } else if (wide && l == 1) {
+                    // The last pass reads med[2] before reusing its allocation
+                    // for the median of the new half-scale vectors.
+                    dispatch("Flow", W >> 2, H >> 2,
+                             {{1, now[1]}, {2, prev[1]}, {3, med[2]}, {33, a[2]}}, Constants(2));
+                } else {
+                    dispatch("Flow", W >> l, H >> l,
+                             {{1, now[l]}, {2, prev[l]}, {3, l < 5 ? med[l + 1] : prev[l]}, {33, a[l]}},
+                             Constants(l < 5));
+                }
+                const int dst = wide && l == 1 ? 2 : l;
+                dispatch("Median", W >> dst, H >> dst, {{3, a[dst]}, {33, med[dst]}});
             }
     }
     void estimate(unsigned t, unsigned i) {
@@ -95,14 +117,26 @@ struct Engine : Spatial {
         Im y = pyr[i][0], last = pyr[i ^ 1][0];
         // Use a valid sampled image for optional, unvisited branches.
         if (age == 1) dispatch("HistoryGradient", W, H, {{1, last}, {5, last}, {36, grad[i ^ 1]}});
-        dispatch("HistoryGradient", W, H, {{1, y}, {5, grad[i ^ 1]}, {36, grad[i]}}, Constants(1));
-        dispatch(
-            "HistoryRefine", W / 4, H / 4,
-            {{3, checked ? y : med[1]}, {6, grad[i]}, {7, grad[i ^ 1]}, {10, checked ? grid : y}, {36, local}},
-            Constants(0, checked ? 2 : 0, pivot2));
-        dispatch(pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
-                 8, 8, {{11, local}, {36, camera}});
-        dispatch(lines ? "LineHistoryConsensus" : pivot2 ? "P2HistoryConsensus" : pivot ? "PvtHistoryConsensus" :
+        if (lines && age >= 2)
+            dispatch("LineHistoryGradient", W, H,
+                     {{1, y}, {4, trust[(t + 2) % 3]}, {5, grad[i ^ 1]}, {36, grad[i]}}, Constants(1));
+        else
+            dispatch("HistoryGradient", W, H, {{1, y}, {5, grad[i ^ 1]}, {36, grad[i]}}, Constants(1));
+        if (bridge)
+            dispatch("LineHistoryBridge", W / 16, H / 16,
+                     {{6, grad[i]}, {7, grad[i ^ 1]}, {10, grid}, {33, bridgeGrid}});
+        Im seed = bridge ? bridgeGrid : checked ? y : med[wide ? 2 : 1];
+        dispatch(bridge ? "LineHistoryRefine" : "HistoryRefine", W / 4, H / 4,
+                 {{3, seed}, {6, grad[i]}, {7, grad[i ^ 1]}, {10, checked ? grid : y}, {36, local}},
+                 Constants(0, checked ? 2 : 0, pivot2));
+        Constants cameraHint(bridge && hasCameraHint ? 2 : 0);
+        if (lines3)
+            dispatch("Line3HistoryCamera", 8, 8, {{6, grad[i]}, {7, grad[i ^ 1]}, {11, local}, {36, camera}}, cameraHint);
+        else
+            dispatch(lines2 ? "Line2HistoryCamera" : pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
+                     8, 8, {{11, local}, {36, camera}}, cameraHint);
+        dispatch(lines3 ? "Line3HistoryConsensus" : lines2 ? "Line2HistoryConsensus" :
+                 lines ? "LineHistoryConsensus" : pivot2 ? "P2HistoryConsensus" : pivot ? "PvtHistoryConsensus" :
                  matched ? "R2HistoryConsensus" : "HistoryConsensus",
                  W / 4, H / 4,
                  {{1, y},
@@ -120,7 +154,7 @@ struct Engine : Spatial {
         dispatch(lines ? "LineHistoryCut" : matched ? "R2HistoryCut" : "HistoryCut", 8, 8,
                  {{0, current}, {4, age >= 2 ? trust[(t + 2) % 3] : y}, {5, prev},
                   {11, refined[j]}, {15, camera}, {35, trust[j]}},
-                 Constants(0, 0, age));
+                 Constants(wide, 0, age));
     }
     void combine(unsigned t, unsigned i) {
         unsigned j = t % 3;

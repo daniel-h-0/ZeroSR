@@ -6,17 +6,23 @@ int benchmark() {
     app.headless = true;
     app.frame_ms = 1000.0/60;
     std::puts("Fast turn with HUD and moving sign. GPU milliseconds, including motion.\n"
-              "Excludes scene rendering, CPU waits and presentation. Detail enabled.");
+              "Excludes scene rendering, CPU waits and presentation. Detail disabled on all four methods.");
     std::printf("%-8s %-10s %8s %10s %10s\n", "Input", "Method", "Samples", "Median", "P95");
     for (int height : {540, 720}) {
         app.ih = height;
         app.iw = height*16/9;
         rebuild();
+        app.lines2 = app.lines3 = app.wide_search = false;
         open_arena();
         app.split = false;
-        std::vector<double> times[2];
-        for (int pass=0; pass<5; ++pass) for (int turn=0; turn<2; ++turn) {
-            const int method = turn ^ (pass & 1);
+        std::vector<double> times[4];
+        const char *names[] = {"Pivot 2", "Lines", "Lines 2", "Lines 3"};
+        app.vivid = false;
+        for (int pass=0; pass<5; ++pass) for (int turn=0; turn<4; ++turn) {
+            const int method = pass & 1 ? 3-turn : turn;
+            app.wide_search = method>=2;
+            app.lines2 = method==2;
+            app.lines3 = method==3;
             app.burst_mode = method ? BurstMode::Lines : BurstMode::Pivot2;
             pick_scene(2);
             app.cam_t = app.obj_t = 0;
@@ -39,11 +45,11 @@ int benchmark() {
                 }
             }
         }
-        for (int method=0; method<2; ++method) {
+        for (int method=0; method<4; ++method) {
             auto &t = times[method];
             if (t.empty()) throw Fail("GPU timestamps unavailable");
             std::sort(t.begin(),t.end());
-            std::printf("%-8d %-10s %8zu %10.3f %10.3f\n", height, method ? "Lines" : "Pivot 2",
+            std::printf("%-8d %-10s %8zu %10.3f %10.3f\n", height, names[method],
                         t.size(), t[t.size()/2], t[(t.size()*95-1)/100]);
         }
     }

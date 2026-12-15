@@ -246,15 +246,66 @@ float cost(int2 p, float2 f, float2 n) {
     for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) s += abs(cur[clamp(p + int2(x, y), 0, int2(n) - 1)] - prv.SampleLevel(lin, (p + int2(x, y) + 0.5 + f) / n, 0));
     return s;
 }
-[numthreads(8, 8, 1)] void Flow(uint3 id : SV_DispatchThreadID) {
+// Wide rotations can move a feature out of the coarsest search window.
+// Match just one 5x5 patch per ~8x8 region of the 1/16 image. Lanes in
+// each group divide a 49x49 search, then agree on a single proposal.
+groupshared float3 wideMatch[64];
+[numthreads(8, 8, 1)]
+void WideSeeds(uint3 group : SV_GroupID, uint lane : SV_GroupIndex) {
+    uint2 size; cur.GetDimensions(size.x, size.y);
+    int2 grid = int2(size / 8);
+    int2 p = int2((float2(group.xy) + 0.5) * float2(size) / grid);
+    int2 last = int2(size) - 1;
+    float3 best = float3(0, 0, 1e6);
+    [loop] for (int i = int(lane); i < 49 * 49; i += 64) {
+        int2 delta = int2(i % 49, i / 49) - 24;
+        int2 dest = p + delta;
+        if (any(dest < 0) || any(dest > last)) continue;
+        float err = 0;
+        [unroll] for (int y = -2; y <= 2; ++y) [unroll] for (int x = -2; x <= 2; ++x) {
+            int2 tap = int2(x, y);
+            err += abs(cur[clamp(p + tap, 0, last)] - prv[clamp(dest + tap, 0, last)]);
+        }
+        err += .0005 * length(float2(delta));
+        if (err < best.z) best = float3(delta, err);
+    }
+    wideMatch[lane] = best;
+    [unroll] for (int gap = 32; gap > 0; gap /= 2) {
+        GroupMemoryBarrierWithGroupSync();
+        [branch] if (lane < gap) {
+            float3 other = wideMatch[lane + gap];
+            if (other.z < wideMatch[lane].z) wideMatch[lane] = other;
+        }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    if (!lane) out_motion[group.xy] = wideMatch[0].xy;
+}
+
+// Only WideFlow consumes these proposals. Re-score on the local patch
+// with a margin against displacing an already good short match.
+Texture2D<float2> wideSeeds : register(t6);
+void flowAt(uint2 dst, int2 p, bool wide) {
     float2 n; cur.GetDimensions(n.x, n.y);
-    int2 p = id.xy;
     float2 best = 0, uv = (p + 0.5) / n, e = 2 / n;
     float c = cost(p, 0, n);
     if (level > 0) for (int i = 0; i < 9; ++i) {
         float2 f = 2 * coarse.SampleLevel(lin, uv + e * 1.5 * float2(i % 3 - 1, i / 3 - 1), 0);
         float k = cost(p, f, n) + 0.002 * length(f - best);
         if (k < c) { c = k; best = f; }
+    }
+    [branch] if (wide && c > .12) {
+        int2 grid = int2(n) / 8;
+        float2 at = uv * grid - .5;
+        int2 nearest = int2(floor(at + .5));
+        float score = c;
+        [loop] for (int i = 0; i < 8; ++i) {
+            int2 cell = i < 4 ? int2(floor(at)) + int2(i % 2, i / 2)
+                              : nearest + int2((i & 1) ? 2 : -2, (i & 2) ? 2 : -2);
+            float2 v = wideSeeds[clamp(cell, 0, grid - 1)];
+            float candidate = cost(p, v, n) + .0005 * length(v) + .07;
+            if (candidate < score) { best = v; score = candidate; }
+        }
+        if (score < c) c = cost(p, best, n);
     }
     [loop] for (int it = 0; it < 4; ++it) {
         float3 a = 0; float2 b = 0;
@@ -272,7 +323,15 @@ float cost(int2 p, float2 f, float2 n) {
         if (k >= c) break;
         c = k; best += s;
     }
-    out_motion[id.xy] = best;
+    out_motion[dst] = best;
+}
+[numthreads(8, 8, 1)] void Flow(uint3 id : SV_DispatchThreadID) {
+    // Level 2 keeps half-image units, with one sample per 2x2 cell.
+    // The history fit consumes exactly one vector per 4x4 source cell.
+    flowAt(id.xy, int2(id.xy) * (level == 2 ? 2 : 1), false);
+}
+[numthreads(8, 8, 1)] void WideFlow(uint3 id : SV_DispatchThreadID) {
+    flowAt(id.xy, int2(id.xy), true);
 }
 [numthreads(8, 8, 1)] void Median(uint3 id : SV_DispatchThreadID) {
     float2 n; coarse.GetDimensions(n.x, n.y);

@@ -68,7 +68,7 @@ def source(src):
     )
     # Discard excess lanes on odd levels and on the 180- and 135-row refinement grids.
     # This runner does not require robust image access.
-    for name in ("Gray", "Shrink", "Flow", "Median", "HistoryGradient", "HistoryRefine"):
+    for name in ("Gray", "Shrink", "Flow", "WideFlow", "Median", "HistoryGradient", "HistoryRefine"):
         p = text.index("{", text.index("void " + name + "(")) + 1
         dest = (
             "out_gray"
@@ -86,7 +86,7 @@ def source(src):
 
 
 def half_controller(src, text):
-    """Only narrow vector math in the three generated MLPs, including ReLU."""
+    """Only narrow vector math in generated MLPs, including the activations."""
     text = replace_once(text, '#include "lines.hlsl"', (src / "lines.hlsl").read_text(encoding="utf-8"))
     for name in ("phase", "matched", "line"):
         header = name + "_weights.hlsl"
@@ -96,7 +96,15 @@ def half_controller(src, text):
         if "half4 " not in block or "max(half(0), " not in block or re.search(r"\bfloat\w*\b", block):
             raise ValueError(f"unexpected controller types or activation in {header}")
         text = replace_once(text, f'#include "{header}"', block)
-    return text
+    # Keep the moments, sample locations, temporal correction and OLS in FP32.
+    text = replace_once(text, '#include "recurrent.hlsl"', (src / "recurrent.hlsl").read_text(encoding="utf-8"))
+    block = (src / "recurrent_weights.hlsl").read_text(encoding="utf-8")
+    block = re.sub(r"\bfloat4\b", "half4", block)
+    block = block.replace("0.2 * ", "half(0.2) * ").replace("+ 0.5)", "+ half(0.5))")
+    if (block.count("void project") != 21 or "saturate(half(0.2) * " not in block
+            or "half4 finishProjection(" not in block or re.search(r"\bfloat\w*\b", block)):
+        raise ValueError("unexpected recurrent controller layout")
+    return replace_once(text, '#include "recurrent_weights.hlsl"', block)
 
 
 def bindings(path, *, require_half=None):
@@ -139,11 +147,29 @@ def bindings(path, *, require_half=None):
 
 def check_history_layout(manifest):
     reflected = dict(m.split(" ", 1) for m in manifest)
-    for name in ("R2HistoryResolve", "LineHistoryResolve"):
+    for upgraded, original in (("Line2HistoryCamera", "P2HistoryCamera"),
+                               ("Line2HistoryConsensus", "LineHistoryConsensus"),
+                               ("Line2HistoryResolve", "LineHistoryResolve"),
+                               ("Line3HistoryConsensus", "LineHistoryConsensus"),
+                               ("Line3HistoryResolve", "LineHistoryResolve")):
+        if reflected[upgraded] != reflected[original]:
+            raise ValueError(f"{upgraded} must keep the {original} bindings")
+    base = set(reflected["Line2HistoryCamera"].split()[1:])
+    if set(reflected["Line3HistoryCamera"].split()[1:]) != base | {"6", "7", "48"}:
+        raise ValueError("Lines 3 camera needs both input gradients at t6 and t7 and a linear sampler")
+    for name in ("R2HistoryResolve", "LineHistoryResolve", "Line2HistoryResolve", "Line3HistoryResolve"):
         if reflected[name] != reflected[name + "16"]:
             raise ValueError(f"controller precision changed {name} resource bindings")
     if reflected["LineHistoryConsensus"] != reflected["P2HistoryConsensus"]:
         raise ValueError("Lines must reuse the Pivot 2 consensus inputs and outputs")
+    if reflected["LineHistoryRefine"] != reflected["HistoryRefine"]:
+        raise ValueError("Lines bridge must keep the same final refinement bindings")
+    if set(reflected["LineHistoryBridge"].split()[1:]) != {"6", "7", "10", "33", "48"}:
+        raise ValueError("Lines bridge requires both gradients, endpoint hints, sampler and motion output")
+    base = set(reflected["HistoryGradient"].split()[1:])
+    cut = set(reflected["LineHistoryGradient"].split()[1:])
+    if "4" in base or cut != base | {"4"}:
+        raise ValueError("Lines gradient requires the previous pair's trust at t4")
     # Compared with Resolve 2, Lines also reads the original local search
     # and the projected camera. They must remain separate from final flow.
     matched = set(reflected["R2HistoryResolve"].split()[1:])
@@ -166,6 +192,8 @@ def build(src, out, dxc, validator):
         "Gray",
         "Shrink",
         "Flow",
+        "WideSeeds",
+        "WideFlow",
         "Median",
         "HistoryGradient",
         "HistoryRefine",
@@ -180,6 +208,12 @@ def build(src, out, dxc, validator):
         "NnLast",
     ]:
         jobs.append((p, p, 1, 1, 32))
+    for p in ["HistoryGradient", "HistoryBridge", "HistoryRefine"]:
+        jobs.append(("Line" + p, p, 1, 1, 32))
+    for prefix in ("Line2", "Line3"):
+        for p in ("HistoryCamera", "HistoryConsensus", "HistoryResolve"):
+            jobs.append((prefix + p, p, 1, 1, 32))
+        jobs.append((prefix + "HistoryResolve16", "HistoryResolve", 1, 1, 32))
     for prefix in ("R2", "Line"):
         for p in ["HistoryConsensus", "HistoryCut", "HistoryResolve", "HistoryContour"]:
             jobs.append((prefix + p, p, 1, 1, 32))
@@ -208,10 +242,16 @@ def build(src, out, dxc, validator):
             "INS": a,
             "OUTS": b,
             "NETFMT": f'"rgba{prec}f"',
-            "MOTIONFMT": '"rg32f"' if entry == "HistoryConsensus" else '"rg16f"',
+            "MOTIONFMT": '"rg32f"' if entry in ("HistoryConsensus", "HistoryBridge") else '"rg16f"',
             "GRAYFMT": '"r32f"' if entry == "HistoryCut" else '"r16f"',
             "FIELDFMT": '"rgba16f"' if entry == "HistoryGradient" else '"rgba32f"',
         }
+        if name.startswith("Line3"):
+            spec.update(ZSR_LINES3=1)
+        if name.startswith(("Line2", "Line3")):
+            spec.update(ZSR_LINES2=1)
+            if entry == "HistoryCamera":
+                spec.update(ZSR_TURN_BATCHES=1)
         if name.startswith("Line"):
             spec.update(ZSR_LINES=1)
         if name.startswith(("R2", "Pvt", "P2", "Line")):

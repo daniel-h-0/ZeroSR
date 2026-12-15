@@ -141,8 +141,7 @@ struct Resources : Api {
         ZVK(CreateImageView(device, &v, nullptr, &o.view));
         return &o;
     }
-    void init(const fs::path &path, const char *driver, bool interop = false) {
-        start(driver, interop);
+    void loadSpecs(const fs::path &path) {
         base = path;
         std::ifstream in(base / "shaders.txt");
         require(bool(in), "missing shaders.txt");
@@ -160,6 +159,11 @@ struct Resources : Api {
             }
             require(ss.eof() && !spec.second.empty() && spec.second.size() <= 32, "bad descriptor list");
         }
+    }
+
+    void init(const fs::path &path, const char *driver, bool interop = false) {
+        start(driver, interop);
+        loadSpecs(path);
         for (int i = 0; i < 2; ++i) {
             VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
             si.magFilter = si.minFilter = i ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
@@ -230,6 +234,7 @@ struct Resources : Api {
         mi.pCode = code.data();
         ZVK(CreateShaderModule(device, &mi, nullptr, &m));
         VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+        if (statistics) ci.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
         ci.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         ci.stage.module = m;

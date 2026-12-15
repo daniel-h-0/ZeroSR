@@ -165,12 +165,44 @@ float nn_y(int2 o, float2 outsize) {      // the network's brightness at output 
                        dot(src[p+uint2(0,1)].rgb,K709),dot(src[p+1].rgb,K709));
     nout[uint3(id.xy,0)]=round(luma*255)/255;
 }
+// Three bilinear samples on each axis. These coordinates are binary
+// fractions, so rounding the sampler's interpolation weights doesn't
+// move energy between output phases. The effective kernels at 1/6, 1/2
+// and 1/4 are (-25,405,57,-5)/432, (-1,9,9,-1)/16 and (-9,111,29,-3)/128.
+// Reverse them for 5/6 and 3/4. Clamp addressing applies to every tap.
+void cellAxis(uint id, uint side, out float3 weights, out float3 pos) {
+    if (side==4) {
+        weights=float3(-3.,38.,-3.)/32.;
+        pos=(float(id)+.5)*.5+float3(-1.,0.,1.);
+        return;
+    }
+    uint phase=id%3;
+    float3 w=float3(-5.,60.,-1.)/54.;
+    weights=phase==1?float3(-1.,12.,-1.)/10.:phase==0?w.zyx:w;
+    pos=float((id/3)*2+phase)+float3(-1.125,(1.-float(phase))*.375,1.125);
+}
+float3 directRGB(uint2 id,uint side) {
+    float3 x,y,s,t;
+    cellAxis(id.x,side,x,s);
+    cellAxis(id.y,side,y,t);
+    uint w,h; src.GetDimensions(w,h);
+    s/=float(w);
+    t/=float(h);
+    float3 c=0;
+    [unroll] for(int i=0;i<3;++i) {
+        float3 row=0;
+        [unroll] for(int j=0;j<3;++j)
+            row+=x[j]*src.SampleLevel(lin,float2(s[j],t[i]),0).rgb;
+        c+=row*y[i];
+    }
+    return c;
+}
 void directOutput(uint3 id, uint side) {
     float2 b;out_color.GetDimensions(b.x,b.y);
     if(any(id.xy>=b))return;
     uint c=id.y%side*side+id.x%side;
     float4 q=nin.Load(int4(id.xy/side,c>>2,0));
-    float3 rgb = catrom((id.xy+.5)/b);
+    float3 rgb = directRGB(id.xy,side);
     out_color[id.xy]=float4(saturate(rgb+q[c&3]),1);
 }
 [numthreads(8,8,1)] void DirectY(uint3 id : SV_DispatchThreadID) { directOutput(id,3); }
@@ -299,6 +331,9 @@ cbuffer Show : register(b2) {
 Texture2D<float4> showA : register(t10);
 Texture2D<float4> showB : register(t11);
 #include "history.hlsl"
+#ifdef ZSR_TRACKS
+#include "matched_tracks.hlsl"
+#endif
 #ifdef ZSR_FIT
 #include "matched_lab.hlsl"
 #endif

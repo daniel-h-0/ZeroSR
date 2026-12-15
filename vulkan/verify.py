@@ -95,7 +95,7 @@ def yaw_frames(height, ambiguous=False, *, focal_ratio=.91, step=.0085, skyline=
     return result
 
 
-def panel_guard(call, tmp, height):
+def panel_guard(call, tmp, height, mode):
     # The panel stays on the screen as the camera turns, then holds.
     # Alternating saturated bars give every interior 3x3 patch a strong
     # edge and no neutral ink. The panel should use the current frame.
@@ -106,12 +106,12 @@ def panel_guard(call, tmp, height):
     frames = np.concatenate((yaw, yaw[[-1] * 2], yaw[:1]))
     frames[-1, ..., :3] = (221, 19, 241)
     frames.tofile(tmp / "input.rgba")
-    result = call("lines+", "16")
+    result = call(mode+"+", "16")
     if np.any(result[5:7] != result[4]):
-        raise AssertionError("Lines changed a held panel")
+        raise AssertionError(mode+" changed a held panel")
     spatial = call("spatial", "16")
     if np.any(result[-1] != spatial[-1]):
-        raise AssertionError("Lines leaked the panel across a cut")
+        raise AssertionError(mode+" leaked the panel across a cut")
     # Predict the full-strength mix in the interior independently. Every
     # row is identical so interpolation depends only on horizontal phase.
     row = (y + 12) * 1080 // height
@@ -124,12 +124,75 @@ def panel_guard(call, tmp, height):
     base = spatial[4, row, xs, :3]
     error = np.abs(result[4, row, xs, :3] - ((1 - mix) * base + mix * box))
     if error.max() > 2:
-        raise AssertionError(("unexpected screen panel", height, error.mean(), error.max()))
-    print(height, "Lines panel, hold and cut passed.")
+        raise AssertionError(("unexpected screen panel", mode, height, error.mean(), error.max()))
+    print(height, mode, "panel, hold and cut passed.")
+
+
+def texture_cut(call, tmp, height, mode="lines"):
+    # Independent low-contrast textures with the same palette. A color-only
+    # check retains full trust both ways. Use blocks to stay below the
+    # checkerboard veto. Verify actual RGB against a cold prediction.
+    width = height * 16 // 9
+    blocks = np.random.default_rng(236184).integers(
+        -18, 19, (2, height // 3, (width + 2) // 3, 3), dtype=np.int16
+    )
+    rgba = np.full((2, height, width, 4), 255, np.uint8)
+    rgba[..., :3] = np.repeat(np.repeat(128 + blocks, 3, 1), 3, 2)[:, :, :width]
+    rgba[[0, 1, 0]].tofile(tmp / "input.rgba")
+    if not np.array_equal(call(mode, "16"), call("spatial", "16")):
+        raise AssertionError("Lines carried texture across a low-contrast edit")
+    # A fixed, translucent panel can dominate brightness correlation even
+    # though the two backgrounds are independent. Reuse their exact pixels.
+    panel = rgba[:, height//4:height//2, width//8:7*width//8, :3]
+    y, x = np.ogrid[:panel.shape[1], :panel.shape[2]]
+    grid = np.where(((x//8) ^ (y//8)) % 2, 232, 24).astype(np.uint16)
+    panel[:] = (panel.astype(np.uint16) + 3*grid[None, ..., None] + 2)//4
+    rgba[[0, 1, 0]].tofile(tmp / "input.rgba")
+    if not np.array_equal(call(mode, "16"), call("spatial", "16")):
+        raise AssertionError("Lines carried texture across a translucent panel cut")
+
+    # Keep the same panel during a real pan. History must still contribute.
+    moving = yaw_frames(height, step=.018, skyline=True)
+    panel = moving[:, height//4:height//2, width//8:7*width//8, :3]
+    panel[:] = (panel.astype(np.uint16) + 3*grid[None, ..., None] + 2)//4
+    moving.tofile(tmp / "input.rgba")
+    delta = call(mode, "16")[2:] != call("spatial", "16")[2:]
+    if not np.all(np.count_nonzero(delta[..., :3], axis=(1, 2, 3)) > 1000):
+        raise AssertionError("Lines lost temporal reconstruction behind a translucent panel")
+    print(height, mode, "same-palette and translucent panel checks passed.")
+
+
+def cut_recovery(call, tmp, height, mode):
+    # Hold a high-contrast grid long enough to build stationary-edge
+    # evidence. Even with a perfect first frame the running estimate can
+    # silently affect subsequent frames of the new shot.
+    turn = yaw_frames(height, step=.018, skyline=True)
+    y, x = np.ogrid[:height, :turn.shape[2]]
+    grid = np.full_like(turn[0], 255)
+    grid[..., :3] = np.where(((x // 4) ^ (y // 6)) % 2, 49, 240)[..., None]
+    turn.tofile(tmp / "input.rgba")
+    cold = call(mode, "16")
+    if np.array_equal(cold[1:], call("spatial", "16")[1:]):
+        raise AssertionError(mode+" never resumed temporal reconstruction")
+    with (tmp / "input.rgba").open("wb") as stream:
+        for _ in range(7):
+            grid.tofile(stream)
+        turn.tofile(stream)
+    following = call(mode, "16")[-len(turn):]
+    for frame, (a, b) in enumerate(zip(following, cold)):
+        if not np.array_equal(a, b):
+            raise AssertionError(("stationary edges leaked after a cut", mode, height, frame))
+    print(height, mode, "post-cut recovery passed.")
 
 
 def rotation_guard(call, tmp, height, test_half=False):
-    panel_guard(call, tmp, height)
+    texture_cut(call, tmp, height)
+    texture_cut(call, tmp, height, "lines-wide")
+    texture_cut(call, tmp, height, "lines2")
+    texture_cut(call, tmp, height, "lines3")
+    for profile in ("lines", "lines2", "lines3"):
+        cut_recovery(call, tmp, height, profile)
+        panel_guard(call, tmp, height, profile)
     yaw_frames(height).tofile(tmp / "input.rgba")
     baseline = call("resolve2+", "16")
     changes = {}
@@ -158,8 +221,22 @@ def rotation_guard(call, tmp, height, test_half=False):
             raise AssertionError("Lines presentation drifted after motion stopped")
         if not np.array_equal(line, call("lines" + suffix, "wall-16")):
             raise AssertionError("Lines changed across submission strategies")
+    # The 540p case has a partial row on two pyramid levels. Confirm
+    # that sparse search contributes and that repeats preserve the result.
+    rapid = yaw_frames(height, step=.22, skyline=True)
+    np.concatenate((rapid, rapid[[-1] * 3])).tofile(tmp / "input.rgba")
+    cold = call("spatial", "16")
+    for mode in ("lines-wide", "lines2", "lines3"):
+        wide = call(mode, "16")
+        if not np.array_equal(wide[0], cold[0]) or np.any(wide[5:] != wide[4]):
+            raise AssertionError(mode + " changed startup or drifted during a hold")
+        if np.count_nonzero(wide[2:5] != cold[2:5]) < 1000:
+            raise AssertionError(mode + " lost reconstruction on the rapid turn")
+        if not np.array_equal(wide, call(mode, "wall-16")):
+            raise AssertionError(mode + " changed across submission strategies")
+    stopped.tofile(tmp / "input.rgba")
     if test_half:
-        for mode in ("pivot2+", "lines+"):
+        for mode in ("pivot2+", "lines+", "lines-wide+", "lines2+", "lines3+"):
             full = call(mode, "compact")
             half = call(mode, "compact", half=True, height=height)
             if not np.array_equal(half, call(mode, "wall-compact", half=True)):
@@ -258,11 +335,17 @@ def exercise(exe, shaders, src, tmp, precisions):
     blob = records(samples, [3])
     pairs.write_bytes(blob[:-1])
     call("resolve-checked", "16", "one motion record")
+    call("lines-bridge", "16", "one motion record")
+    call("lines2-bridge", "16", "one motion record")
+    call("lines3-bridge", "16", "one motion record")
     pairs.write_bytes(bytes([blob[0] ^ 1]) + blob[1:])
     call("resolve-checked", "16", "does not match")
     pairs.write_bytes(blob)
     samples[[1, 0, 2, 3, 4, 5, 6]].tofile(path)
     call("resolve-checked", "16", "does not match")
+    call("lines-bridge+", "16", "does not match")
+    call("lines2-bridge+", "16", "does not match")
+    call("lines3-bridge+", "16", "does not match")
     samples.tofile(path)
     base = call("spatial", "16")
     ordinary = call("resolve", "16")
@@ -279,6 +362,27 @@ def exercise(exe, shaders, src, tmp, precisions):
     lines = call("lines-checked", "16")
     lines_detail = call("lines-checked+", "16")
     compact_pair("lines-checked+")
+    bridged = call("lines-bridge", "16")
+    bridge_detail = call("lines-bridge+", "16")
+    compact_pair("lines-bridge+")
+    turn = call("lines2-bridge", "16")
+    turn_detail = call("lines2-bridge+", "16")
+    compact_pair("lines2-bridge+")
+    recurrent = call("lines3-bridge", "16")
+    recurrent_detail = call("lines3-bridge+", "16")
+    compact_pair("lines3-bridge+")
+    if not np.array_equal(recurrent[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        recurrent_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Lines 3 bridge used history on a reset")
+    if not np.array_equal(turn[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        turn_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Lines 2 bridge used history on a reset")
+    if not np.array_equal(bridged[[0, 3]], base[[0, 3]]) or not np.array_equal(
+        bridge_detail[[0, 3]], detail[[0, 3]]
+    ):
+        raise AssertionError("Lines bridge used history on a reset")
     if not np.array_equal(lines[[0, 3]], base[[0, 3]]) or not np.array_equal(
         lines_detail[[0, 3]], detail[[0, 3]]
     ):
@@ -307,7 +411,8 @@ def exercise(exe, shaders, src, tmp, precisions):
         raise AssertionError("unexpected no-op")
     half_cases = {}
     if "compact" in precisions:
-        for mode in ("resolve2-checked", "pivot-checked+", "pivot2-checked", "lines-checked+"):
+        for mode in ("resolve2-checked", "pivot-checked+", "pivot2-checked", "lines-checked+", "lines-bridge+",
+                     "lines2-bridge+", "lines3-bridge+"):
             out = call(mode, "16", half=True)
             expected = detail if mode.endswith("+") else base
             if not np.array_equal(out[[0, 3]], expected[[0, 3]]):
@@ -320,7 +425,10 @@ def exercise(exe, shaders, src, tmp, precisions):
              ("resolve2-checked", second), ("resolve2-checked+", second_detail),
              ("pivot-checked", pivot), ("pivot-checked+", pivot_detail),
              ("pivot2-checked", pivot2), ("pivot2-checked+", pivot2_detail),
-             ("lines-checked", lines), ("lines-checked+", lines_detail)]
+             ("lines-checked", lines), ("lines-checked+", lines_detail),
+             ("lines-bridge", bridged), ("lines-bridge+", bridge_detail),
+             ("lines2-bridge", turn), ("lines2-bridge+", turn_detail),
+             ("lines3-bridge", recurrent), ("lines3-bridge+", recurrent_detail)]
     for mode, want in cases:
         got = call(mode, "16")
         if not np.array_equal(got, want[3:]):
@@ -349,7 +457,7 @@ def exercise(exe, shaders, src, tmp, precisions):
         matched = call("resolve2-checked" + suffix, "16")
         if np.any(matched[3:] != matched[2]):
             raise AssertionError("Resolve 2 drifted on exact repeats")
-        for mode in ("pivot-checked", "pivot2-checked", "lines-checked"):
+        for mode in ("pivot-checked", "pivot2-checked", "lines-checked", "lines-bridge", "lines2-bridge", "lines3-bridge"):
             pivot = call(mode + suffix, "16")
             if np.any(pivot[3:] != pivot[2]):
                 raise AssertionError(mode + " drifted on exact repeats")
@@ -377,6 +485,9 @@ def exercise(exe, shaders, src, tmp, precisions):
     compact_pair("pivot2+")
     compact_pair("lines+")
     call("lines-checked+", "16", "requires a 720p source")
+    call("lines-bridge", "16", "requires a 720p source")
+    call("lines2-bridge", "16", "requires a 720p source")
+    call("lines3-bridge", "16", "requires a 720p source")
     base = call("spatial", "16")
     neutral = call("resolve", "16")
     if not np.array_equal(neutral[0], base[0]) or np.array_equal(neutral, base):

@@ -1,4 +1,4 @@
-// ZeroSR Upscaler Arena. Start with Pivot 2 and Lines on the same direct model.
+// ZeroSR Upscaler Arena. Start with Lines 2 and Lines 3 on the same direct model.
 // F1 lists controls. Use --help for windowless comparisons and benchmarks.
 #define NOMINMAX
 #define UNICODE
@@ -115,11 +115,13 @@ ComPtr<ID3D11Buffer> make_cb(const void *p, size_t n) {
 #include "video.h"
 
 // Shaders: all compiled at the start (in parallel), kept in cache\ under a hash of every source file, so a key never stalls.
-const char *CS_ENTRIES[] = {"Render", "Gray", "Shrink", "Flow", "Median", "Cubic",
+const char *CS_ENTRIES[] = {"Render", "Gray", "Shrink", "Flow", "WideSeeds", "WideFlow", "Median", "Cubic",
                             "HistoryGradient", "HistoryRefine", "HistoryCamera", "HistoryConsensus", "HistoryCut", "HistoryResolve", "HistorySamples", "HistoryProject", "HistoryCorrect", "HistoryFinish", "InverseArea", "ArtInverseArea",
                             "Crossing", "ZsrHistoryCut", "ZsrHistoryResolve", "ZsrHistoryFinish", "ZsrHistoryContour",
                             "R2HistoryConsensus", "R2HistoryCut", "R2HistoryResolve", "R2HistoryContour",
-                            "LineHistoryConsensus", "LineHistoryCut", "LineHistoryResolve", "LineHistoryContour",
+                            "LineHistoryGradient", "LineHistoryBridge", "LineHistoryRefine", "LineHistoryConsensus", "LineHistoryCut", "LineHistoryResolve", "LineHistoryContour",
+                            "Line2HistoryCamera", "Line2HistoryConsensus", "Line2HistoryResolve",
+                            "Line3HistoryCamera", "Line3HistoryConsensus", "Line3HistoryResolve",
                             "PvtHistoryCamera", "PvtHistoryConsensus", "P2HistoryCamera", "P2HistoryConsensus",
                             "Bilin", "Mitch", "Resample", "NnLuma", "NnConv1", "NnConv16", "NnAdd", "NnConvOut", "NnLast", "FoldY", "DirectY", "DirectY20", "CnnConv", "CnnConvG", "CnnConv3", "CnnAdd", "VideoArea"};
 std::map<std::string, ComPtr<ID3D11ComputeShader>> css;
@@ -128,7 +130,7 @@ ComPtr<ID3D11PixelShader> show_ps;
 bool fsr1 = false, gsr = false, smaa = false;
 std::string source_key() {
     std::string all;
-    for (const char *f : {"live.hlsl", "lab.hlsl", "crossing.hlsl", "history.hlsl", "history_weights.hlsl", "phase_weights.hlsl", "resolve_weights.hlsl", "matched_weights.hlsl", "lines.hlsl", "line_weights.hlsl", "area_weights.hlsl", "art_area_weights.hlsl"}) {
+    for (const char *f : {"live.hlsl", "lab.hlsl", "crossing.hlsl", "history.hlsl", "turn.hlsl", "recurrent_camera.hlsl", "recurrent.hlsl", "recurrent_weights.hlsl", "history_weights.hlsl", "phase_weights.hlsl", "resolve_weights.hlsl", "matched_weights.hlsl", "lines.hlsl", "line_weights.hlsl", "area_weights.hlsl", "art_area_weights.hlsl"}) {
         std::string s = slurp(here / f);
         if (s.empty()) throw Fail(std::string(f) + " is missing. Extract the entire tools archive before running live.exe.");
         all += s;
@@ -160,12 +162,20 @@ ComPtr<ID3DBlob> compile_blob(const std::string &key, const std::string &entry, 
                                        {"ZSR_PIVOT","1"}, {"ZSR_PIVOT2","1"}, {nullptr,nullptr}};
     const D3D_SHADER_MACRO lines[] = {{"ZSR_RESOLVE","1"}, {"ZSR_SUPPORT","1"}, {"ZSR_MATCH","1"},
                                       {"ZSR_PIVOT","1"}, {"ZSR_PIVOT2","1"}, {"ZSR_LINES","1"}, {nullptr,nullptr}};
+    const D3D_SHADER_MACRO lines2[] = {{"ZSR_RESOLVE","1"}, {"ZSR_SUPPORT","1"}, {"ZSR_MATCH","1"},
+                                       {"ZSR_PIVOT","1"}, {"ZSR_PIVOT2","1"}, {"ZSR_LINES","1"},
+                                       {"ZSR_LINES2","1"}, {nullptr,nullptr}};
+    const D3D_SHADER_MACRO lines3[] = {{"ZSR_RESOLVE","1"}, {"ZSR_SUPPORT","1"}, {"ZSR_MATCH","1"},
+                                       {"ZSR_PIVOT","1"}, {"ZSR_PIVOT2","1"}, {"ZSR_LINES","1"},
+                                       {"ZSR_LINES2","1"}, {"ZSR_LINES3","1"}, {nullptr,nullptr}};
+    const bool line3 = entry.rfind("Line3History",0) == 0;
+    const bool line2 = entry.rfind("Line2History",0) == 0;
     const bool line = entry.rfind("LineHistory",0) == 0;
     const bool p2 = entry.rfind("P2History",0) == 0;
     const bool r2 = entry.rfind("R2History",0) == 0;
     const bool pvt = entry.rfind("PvtHistory",0) == 0;
-    const char *function = art ? "InverseArea" : entry.c_str() + (line ? 4 : resolve || pvt ? 3 : r2 || p2 ? 2 : 0);
-    const auto *defs = line ? lines : p2 ? pivot2 : pvt ? pivot : r2 ? matched : art || resolve ? fit : nullptr;
+    const char *function = art ? "InverseArea" : entry.c_str() + (line2 || line3 ? 5 : line ? 4 : resolve || pvt ? 3 : r2 || p2 ? 2 : 0);
+    const auto *defs = line3 ? lines3 : line2 ? lines2 : line ? lines : p2 ? pivot2 : pvt ? pivot : r2 ? matched : art || resolve ? fit : nullptr;
     std::vector<D3D_SHADER_MACRO> macros;
     if (defs) while (defs->Name) macros.push_back(*defs++);
     if (fsr1) macros.push_back({"ZSR_FSR1","1"});
@@ -199,7 +209,8 @@ void compile_all(bool window) {
     }
 }
 struct B {                                // what a pass reads (t), writes (u) and its constant buffers above b0 (c)
-    std::array<ID3D11ShaderResourceView *, 18> t{}; std::array<ID3D11UnorderedAccessView *, 8> u{}; std::array<ID3D11Buffer *, 6> c{};
+    static constexpr UINT inputs = 19;
+    std::array<ID3D11ShaderResourceView *, inputs> t{}; std::array<ID3D11UnorderedAccessView *, 8> u{}; std::array<ID3D11Buffer *, 6> c{};
     B &T(int i, const Tex &x) { t[i] = x.s.Get(); return *this; }
     B &T(int i, ID3D11ShaderResourceView *x) { t[i] = x; return *this; }
     B &U(int i, const Tex &x) { u[i] = x.u.Get(); return *this; }
@@ -211,10 +222,10 @@ void run(const char *name, const B &b, int w, int h, int d = 1) {
     ID3D11SamplerState *s[2] = {smp_lin.Get(), smp_pnt.Get()}; ctx->CSSetSamplers(0, 2, s);
     ID3D11Buffer *c[6] = {cb0.Get(), b.c[1], b.c[2], b.c[3], b.c[4], b.c[5]}; ctx->CSSetConstantBuffers(0, 6, c);
     ctx->CSSetUnorderedAccessViews(0, 8, b.u.data(), nullptr);
-    ctx->CSSetShaderResources(0, 18, b.t.data());
+    ctx->CSSetShaderResources(0, B::inputs, b.t.data());
     ctx->Dispatch(UINT((w + 7) / 8), UINT((h + 7) / 8), UINT(d));
-    ID3D11UnorderedAccessView *nu[8]{}; ID3D11ShaderResourceView *ns[18]{};
-    ctx->CSSetUnorderedAccessViews(0, 8, nu, nullptr); ctx->CSSetShaderResources(0, 18, ns);
+    ID3D11UnorderedAccessView *nu[8]{}; ID3D11ShaderResourceView *ns[B::inputs]{};
+    ctx->CSSetUnorderedAccessViews(0, 8, nu, nullptr); ctx->CSSetShaderResources(0, B::inputs, ns);
 }
 
 // ---------------------------------------------------------------- the test world (lab.hlsl's constants and lab.cpp's camera paths)
@@ -456,7 +467,7 @@ struct Side {
 Side sides[2];
 
 enum Profile { Rendered, Filtered, Projection, Burst, LinearArea, ResampledArea, DisplayArea, Automatic };
-enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines };
+enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23 };
 struct App {
     int iw = 1280, ih = 720, ow = 1920, oh = 1080;
     bool capture_steps = false;
@@ -470,6 +481,7 @@ struct App {
     bool phase_train = false, consensus = true, vivid = false, camera_fit = true;
     // Optional endpoint hints for --sr-lab. Interactive runs never set these.
     bool share_search = false, share_camera = false, check_seeds = false;
+    bool wide_search = false, bridge_search = false, lines2 = false, lines3 = false;
     unsigned pair_flags = 0;
     float edge_gain = 1;
     bool split = false, blink = false, loupe = false, loupe_hold = false, info = true, help = false, frozen = false, dragging = false, looking = false;
@@ -485,7 +497,7 @@ void set_note(const std::string &t) { app.note = t; app.note_until = std::chrono
 // A comparison can use two different consensus rules. Reuse the local fit,
 // but each rule needs its own three current-to-previous fields and trust.
 struct MotionHistory {
-    Tex refined, trust, earlierFlow[2], earlierTrust[2], ambiguity, camera;
+    Tex refined, trust, earlierFlow[2], earlierTrust[2], ambiguity, camera, gradient[2];
     long long prepared = -10;
 
     void advance(bool burst) {
@@ -508,9 +520,10 @@ struct MotionHistory {
 struct Res {
     Tex color, mtrue, depth, flat, mzero, native, truth, mid, edges, weights, dummy_m, dummy_d, area, search;
     Tex pyr[2][6], fla[6], flb[6];
-    Tex gradient[2], samples, candidate, residual, localFlow;
+    Tex samples, candidate, residual, localFlow;
+    unsigned trackFrame = 0;
     MotionHistory motion, comparison;
-    Tex pair_grid;
+    Tex pair_grid, bridge;
     long long refined_at = -10, full_at = -10;
     Tex nin, nc0, na, nb, ns, nans;       // mode 8's tensors (game size)
     std::vector<Tex> pool; std::vector<int> pool_free;   // the networks' tensors
@@ -532,9 +545,9 @@ void rebuild() {                          // every texture whose size depends on
     for (Tex *t : {&R.nc0, &R.na, &R.nb, &R.ns}) *t = Tex(iw, ih, DXGI_FORMAT_R32G32B32A32_FLOAT, 4);
     R.pool.clear(); R.pool_free.clear();
     for (auto &s : sides) { drop_temporal(s); s.out = Tex(ow, oh, DXGI_FORMAT_R8G8B8A8_UNORM); }
-    R.refined_at = -10; R.gradient[0] = R.gradient[1] = Tex();
+    R.refined_at = -10;
     R.motion = R.comparison = MotionHistory();
-    R.candidate = R.residual = R.localFlow = Tex();
+    R.candidate = R.residual = R.localFlow = R.bridge = Tex();
     R.native_at = R.truth_at = -1; R.flow_at = R.flow_ok_at = R.full_at = -10;
     app.split_x = std::min(app.split_x, float(ow));
 }
@@ -660,6 +673,8 @@ bool native_picture() {                  // the result's size drawn directly (or
     }
     R.native_at = app.frame; return true;
 }
+bool compare23() { return app.burst_mode == BurstMode::Compare23; }
+bool wide_search() { return app.wide_search || compare23(); }
 bool flow(bool half = false) {            // the history shader does its own subpixel fit from level 1
     bool fresh = R.flow_at != app.frame;
     if (!fresh && (half || R.full_at == app.frame || R.flow_ok_at != app.frame)) return R.flow_ok_at == app.frame;
@@ -675,9 +690,22 @@ bool flow(bool half = false) {            // the history shader does its own sub
         if (!app.share_search) {
             Consts c = consts();
             for (int l = fresh ? 5 : 0; l >= int(half); --l) {
-                c.level = l < 5; set(c);
-                run("Flow", B().T(1, now[l]).T(2, was[l]).T(3, l < 5 ? R.flb[l + 1].s.Get() : nullptr).U(1, R.fla[l]), now[l].w, now[l].h);
-                run("Median", B().T(3, R.fla[l]).U(1, R.flb[l]), now[l].w, now[l].h);
+                // Wide replay seeds level 4 from the dead level-5 scratch.
+                // At level 1 keep half-scale units, matching only the sites
+                // needed by the 4x4 fit. Median overwrites med[2] after use.
+                const bool wide = wide_search() && l == 4;
+                const bool thin = wide_search() && l == 1;
+                const int dst = thin ? 2 : l;
+                c.level = thin ? 2 : l < 5; set(c);
+                B pass; pass.T(1, now[l]).T(2, was[l]);
+                if (wide) {
+                    run("WideSeeds", B().T(1, now[l]).T(2, was[l]).U(1, R.fla[5]),
+                        (now[l].w / 8) * 8, (now[l].h / 8) * 8);
+                    pass.T(6, R.fla[5]);
+                }
+                if (l < 5) pass.T(3, R.flb[l + 1]);
+                run(wide ? "WideFlow" : "Flow", pass.U(1, R.fla[dst]), now[dst].w, now[dst].h);
+                run("Median", B().T(3, R.fla[dst]).U(1, R.flb[dst]), now[dst].w, now[dst].h);
             }
             if (!half) R.full_at = app.frame;
         }
@@ -774,11 +802,11 @@ void inverse_area(Side &s, const std::string &core) {
 }
 
 bool use_lines(const Side &s) {
-    return app.burst_mode == BurstMode::Lines ||
+    return compare23() || app.burst_mode == BurstMode::Lines ||
            (app.burst_mode == BurstMode::CompareLines && &s == &sides[1]);
 }
 bool use_pivot2(const Side &s) {
-    return app.burst_mode == BurstMode::Lines || app.burst_mode == BurstMode::CompareLines ||
+    return compare23() || app.burst_mode == BurstMode::Lines || app.burst_mode == BurstMode::CompareLines ||
            app.burst_mode == BurstMode::Pivot2 ||
            (app.burst_mode == BurstMode::ComparePivot2 && &s == &sides[1]);
 }
@@ -801,12 +829,17 @@ bool use_resolve(const Side &s) {
     return use_contour(s) || app.burst_mode == BurstMode::Resolve || app.burst_mode == BurstMode::CompareContour ||
            (app.burst_mode == BurstMode::Compare && &s == &sides[1]);
 }
-// Both sides share the Pivot 2 local field and camera fit, including in
-// checked mode. Lines owns R.motion and has its own consensus and history.
+// Lines 2 and 3 share the wide seed search. Each needs its own camera,
+// consensus, cut decisions and display flags, including while frozen.
+MotionHistory &line_motion(const Side &s) {
+    return compare23() && &s == &sides[0] ? R.comparison : R.motion;
+}
+bool third(const Side &s) { return app.lines3 || (compare23() && &s == &sides[1]); }
+bool second(const Side &s) { return app.lines2 || (compare23() && &s == &sides[0]); }
 bool has_line_fit(const Side &s) {
     return use_lines(s) && s.history.age && app.consensus && app.camera_fit &&
            !(app.share_camera && (app.pair_flags & motion_pair::camera)) &&
-           R.motion.prepared == app.frame && R.motion.camera;
+           line_motion(s).prepared == app.frame && line_motion(s).camera;
 }
 void show_burst(Side &s) {
     set_knob(app.vivid ? 2.f : app.edge_gain);
@@ -815,10 +848,10 @@ void show_burst(Side &s) {
                        use_contour(s) ? "ZsrHistoryContour" :
                        use_resolve(s) ? "ZsrHistoryFinish" : "HistoryFinish";
     B present;
-    if (lines) present.T(4,R.motion.trust);
+    if (lines) present.T(4,line_motion(s).trust);
     run(pass,present.T(10,s.history.high).U(0,s.out),app.ow,app.oh);
     s.history.vivid = app.vivid;
-    s.detail = lines ? "Lines / 4 frames" : use_pivot2(s) ? "Pivot 2 / 4 frames" : use_pivot(s) ? "Pivot / 4 frames" : use_resolve2(s) ? "Resolve 2 / 4 frames" :
+    s.detail = third(s) ? "Lines 3 / recurrent" : second(s) ? "Lines 2 / 4 frames" : lines ? "Lines / 4 frames" : use_pivot2(s) ? "Pivot 2 / 4 frames" : use_pivot(s) ? "Pivot / 4 frames" : use_resolve2(s) ? "Resolve 2 / 4 frames" :
                use_resolve(s) ? "Resolve / 4 frames" : "4 frames";
     if (app.camera_fit && app.consensus) s.detail += " + camera fit";
     if (use_contour(s)) s.detail += " + contour";
@@ -848,8 +881,8 @@ void run_history(Side &s) {
         const bool matched = use_resolve2(s);
         const bool pivot = use_pivot(s);
         const bool pivot2 = use_pivot2(s);
-        const bool fitBoth = app.burst_mode == BurstMode::ComparePivot || app.burst_mode == BurstMode::ComparePivot2;
-        const bool splitLines = app.burst_mode == BurstMode::CompareLines;
+        const bool fitBoth = compare23() || app.burst_mode == BurstMode::ComparePivot || app.burst_mode == BurstMode::ComparePivot2;
+        const bool splitLines = compare23() || app.burst_mode == BurstMode::CompareLines;
         const bool separate = app.burst_mode == BurstMode::CompareResolve2 || fitBoth || splitLines;
         // In the Lines split keep the original Pivot 2 motion for the left
         // image. Neither side may consume the other's earlier motion fields.
@@ -862,23 +895,41 @@ void run_history(Side &s) {
         const bool layerFit = use_lines(s) && consensus && app.camera_fit && !provided;
         const bool sharedFit = consensus || separate;
         const bool firstFit = R.refined_at != app.frame;
+        // The desktop Pivot 2 / Lines comparison shares the vector fit.
+        // Only Lines clears stationary-edge evidence at detected cuts,
+        // so these two histories need independent gradient alpha.
+        auto &edges = splitLines ? m.gradient : R.motion.gradient;
         if (firstFit || m.prepared != app.frame) {
             m.advance(burst);
-            if (firstFit) {
-                if (!R.gradient[0]) for (auto &g : R.gradient)
+            if (firstFit || splitLines) {
+                const bool fresh = !edges[0] || (splitLines ? m.prepared : R.refined_at)!=app.frame-1;
+                if (!edges[0]) for (auto &g : edges)
                     g = Tex(app.iw, app.ih, DXGI_FORMAT_R16G16B16A16_FLOAT);
-                auto gradient = [](int k, bool prior) {
+                auto gradient = [&](int k, bool prior) {
                     Consts c{}; c.level = prior; set(c);
-                    run("HistoryGradient", B().T(1,R.pyr[k][0]).T(5,prior ? R.gradient[k^1].s.Get() : nullptr)
-                        .U(4,R.gradient[k]),app.iw,app.ih);
+                    const bool check = prior && layerFit && h.age>=2 && !fresh;
+                    B pass;
+                    if (check) pass.T(4,m.earlierTrust[0]);
+                    run(check ? "LineHistoryGradient" : "HistoryGradient",
+                        pass.T(1,R.pyr[k][0]).T(5,prior ? edges[k^1].s.Get() : nullptr)
+                            .U(4,edges[k]),app.iw,app.ih);
                 };
-                if (R.refined_at != app.frame-1) gradient(i^1,false);
+                if (fresh) gradient(i^1,false);
                 gradient(i,true);
+            }
+            if (firstFit) {
                 if (sharedFit && !R.localFlow) R.localFlow = Tex(m.refined.w,m.refined.h,m.refined.f);
                 Consts fit{}; fit.level = app.skip_refine; fit.flags = app.check_seeds ? 2 : app.share_search;
                 fit.spp = consensus && (pivot2 || app.burst_mode == BurstMode::ComparePivot2);
+                if (app.bridge_search) {
+                    if (!R.bridge) R.bridge = Tex(app.iw/16,app.ih/16,DXGI_FORMAT_R32G32_FLOAT);
+                    run("LineHistoryBridge", B().T(10,R.pair_grid).T(6,edges[i]).T(7,edges[i^1]).U(1,R.bridge),
+                        R.bridge.w,R.bridge.h);
+                }
+                const Tex &seed = app.bridge_search ? R.bridge : R.flb[wide_search() ? 2 : 1];
                 set(fit);
-                run("HistoryRefine", B().T(3,R.flb[1]).T(10,R.pair_grid).T(6,R.gradient[i]).T(7,R.gradient[i^1])
+                run(app.bridge_search ? "LineHistoryRefine" : "HistoryRefine",
+                    B().T(3,seed).T(10,R.pair_grid).T(6,edges[i]).T(7,edges[i^1])
                     .U(4,sharedFit ? R.localFlow : m.refined),m.refined.w,m.refined.h);
                 R.refined_at = app.frame;
             }
@@ -887,18 +938,25 @@ void run_history(Side &s) {
                 // result with its consensus even if the right side ran first.
                 if (app.camera_fit && !provided && (firstFit || fitBoth)) {
                     if (!camera) camera = Tex(4,1,m.refined.f);
-                    run(pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
-                        B().T(11,R.localFlow).U(4,camera),8,8);
+                    Consts view{};
+                    if (app.bridge_search && (app.pair_flags & motion_pair::camera)) view.level = 2;
+                    set(view);
+                    B inputs;
+                    if (third(s)) inputs.T(6,edges[i]).T(7,edges[i^1]);
+                    run(third(s) ? "Line3HistoryCamera" : second(s) ? "Line2HistoryCamera" :
+                        pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
+                        inputs.T(11,R.localFlow).U(4,camera),8,8);
                 }
                 if (!m.ambiguity) m.ambiguity = Tex(m.refined.w,m.refined.h,DXGI_FORMAT_R32G32_FLOAT);
                 B field;
                 if (app.camera_fit) {
                     if (provided) field.T(10,R.pair_grid);
                     else field.T(5,camera);
-                    field.T(6,R.gradient[i]).T(7,R.gradient[i^1]).T(1,R.pyr[i][0]).T(2,R.pyr[i^1][0]);
+                    field.T(6,edges[i]).T(7,edges[i^1]).T(1,R.pyr[i][0]).T(2,R.pyr[i^1][0]);
                 }
                 Consts c{}; c.flags = provided ? 2 : app.camera_fit; set(c);
-                run(layerFit ? "LineHistoryConsensus" : pivot2 ? "P2HistoryConsensus" : pivot ? "PvtHistoryConsensus" :
+                run(third(s) ? "Line3HistoryConsensus" : second(s) ? "Line2HistoryConsensus" :
+                    layerFit ? "LineHistoryConsensus" : pivot2 ? "P2HistoryConsensus" : pivot ? "PvtHistoryConsensus" :
                     matched ? "R2HistoryConsensus" : "HistoryConsensus",
                     field.T(11,R.localFlow).U(4,m.refined).U(1,m.ambiguity),m.refined.w,m.refined.h);
             } else if (sharedFit) {
@@ -906,7 +964,7 @@ void run_history(Side &s) {
             }
             B cut;
             if (layerFit) {
-                Consts display{}; display.spp = h.age; set(display);
+                Consts display{}; display.spp = h.age; display.level = wide_search(); set(display);
                 cut.T(15,camera).T(4,h.age>=2 ? m.earlierTrust[0] : R.pyr[i][0]);
             }
             run(layerFit ? "LineHistoryCut" : matched ? "R2HistoryCut" :
@@ -916,7 +974,7 @@ void run_history(Side &s) {
         }
         if (!phase) std::swap(h.high, s.out);
         B input;
-        input.T(0,h.high).T(4,m.trust).T(5,h.low).T(6,R.color).T(10,R.mid).T(11,m.refined).T(16,R.gradient[i]);
+        input.T(0,h.high).T(4,m.trust).T(5,h.low).T(6,R.color).T(10,R.mid).T(11,m.refined).T(16,edges[i]);
         if (burst) for (int k=0; k<2; ++k) if (h.age>=k+2)
             input.T(1+k,h.earlier[k]).T(7+k,m.earlierFlow[k]).T(12+k,m.earlierTrust[k]);
         Consts mode{};
@@ -928,8 +986,9 @@ void run_history(Side &s) {
         if (phase) {
             if (!R.candidate) R.candidate = Tex(app.ow,app.oh,s.out.f);
             const bool lines = has_line_fit(s);
-            if (lines) input.T(3,R.localFlow).T(15,R.motion.camera);
-            run(lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" :
+            if (lines) input.T(3,R.localFlow).T(15,camera);
+            run(lines && third(s) ? "Line3HistoryResolve" : lines && second(s) ? "Line2HistoryResolve" :
+                lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" :
                 use_resolve(s) ? "ZsrHistoryResolve" : "HistoryResolve",
                 B(input).U(0,R.candidate),app.ow,app.oh);
             std::swap(h.high,R.candidate);
@@ -1254,7 +1313,7 @@ void compare_resolve(bool compact = false, BurstMode comparison = BurstMode::Com
     app.reconstruction = Burst;
     app.burst_mode = compact && !same_core ? BurstMode::Resolve : comparison;
     app.motion = 1;
-    app.vivid = true;
+    app.vivid = !compare23();
     app.split_x = app.ow*.5f;
     R.refined_at = -10;
     for (auto &s : sides) { drop_temporal(s); s.timer=Timer(); s.ms=-1; }
@@ -1352,7 +1411,8 @@ void overlay() {
     if (app.help) {
         std::string t =
             "ZeroSR    Upscaler Arena      /      F1 closes this guide\n\n"
-            "Pairs     S   Pivot 2  vs  Lines                H   Pivot  vs  Pivot 2\n"
+            "Pairs     E   Lines 2  vs  Lines 3              S   Pivot 2  vs  Lines\n"
+            "          H   Pivot    vs  Pivot 2\n"
             "          G   Resolve 2  vs  Pivot              W   Contour  vs  Resolve 2\n"
             "          Y   Resolve  vs  Contour              D   Detail on / off\n"
             "          R   720p / 540p input                 M   Temporal history on / off\n"
@@ -1558,9 +1618,9 @@ LRESULT proc_body(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case 'N': next_network(side); break;
         case 'Z': if (!rep) compare_zerosr(shift); break;
         case 'X': if (!rep) compare_resolve(shift); break;
-        case 'Y': case 'W': case 'G': case 'H': case 'S':
+        case 'E': case 'Y': case 'W': case 'G': case 'H': case 'S':
             if (!rep) compare_resolve(direct_side() && !shift && fs::exists(here/direct_file()),
-                                     wp=='S' ? BurstMode::CompareLines :
+                                     wp=='E' ? BurstMode::Compare23 : wp=='S' ? BurstMode::CompareLines :
                                      wp=='H' ? BurstMode::ComparePivot2 : wp=='G' ? BurstMode::ComparePivot :
                                      wp=='W' ? BurstMode::CompareResolve2 : BurstMode::CompareContour);
             break;
@@ -1858,9 +1918,9 @@ void frame(bool draw);
 void open_arena() {
     if (!direct_side()) throw Fail("use 1080p output for the direct models");
     direct_network(here / direct_file());
-    compare_resolve(true, BurstMode::CompareLines);
-    if (!app.split || !use_pivot2(sides[0]) || use_lines(sides[0]) || !use_lines(sides[1]))
-        throw Fail("could not select Pivot 2 and Lines");
+    compare_resolve(true, BurstMode::Compare23);
+    if (!app.split || !second(sides[0]) || !third(sides[1]))
+        throw Fail("could not select Lines 2 and Lines 3");
 }
 
 int window_shots(const fs::path &dir, int argc, wchar_t **argv) {   // [--scene n] [--at seconds] [--size 540]
@@ -1908,7 +1968,7 @@ int window_shots(const fs::path &dir, int argc, wchar_t **argv) {   // [--scene 
         auto &s = sides[i];
         if (!s.err.empty() || !s.history.age) throw Fail("no live history");
         auto pixels = read(s.out);
-        if (!save_png(dir / (i ? "B_Lines.png" : "A_Pivot2.png"), pixels.data(), app.ow, app.oh, false))
+        if (!save_png(dir / (i ? "B_Lines3.png" : "A_Lines2.png"), pixels.data(), app.ow, app.oh, false))
             throw Fail("failed to save comparison");
     }
     app.split = false; app.info = false;
@@ -2096,12 +2156,12 @@ int wmain(int argc, wchar_t **argv) {
     const std::wstring mode = argc > 1 ? argv[1] : L"";
     if (mode==L"--help") {
         std::puts("ZeroSR Upscaler Arena\n"
-                  "  live.exe                                  Pivot 2 vs Lines, F1 for controls\n"
+                  "  live.exe                                  Lines 2 vs Lines 3, F1 for controls\n"
                   "  live.exe --check                          exercise pairs and controls in a hidden window\n"
                   "  live.exe --benchmark                      540p and 720p fast turn, no output files\n"
                   "  live.exe --window-shots DIR [--size 540|720] [--scene N | --video FILE] [--at SEC]\n"
                   "  live.exe --shots DIR [--size 540|720] [--scene N | --video FILE] [--frames N]\n"
-                  "  live.exe --sr-lab DIR 540 lines+ ZeroSR20.z20      render input.rgba to a new file\n"
+                  "  live.exe --sr-lab DIR 540 lines3 ZeroSR20.z20      render input.rgba to a new file\n"
                   "  live.exe --sr-bench DIR 720 pivot2+ ZeroSR15.z15   time input.rgba without saving");
         return 0;
     }
@@ -2112,7 +2172,7 @@ int wmain(int argc, wchar_t **argv) {
         std::printf("ZeroSR Arena   |   %s   |   %zu optional CNNs\n", gpu_name.c_str(), cnns.size());
         if (mode == L"--check" && argc == 2) return finish(check_arena());
         if (mode == L"--benchmark" && argc == 2) return finish(benchmark());
-        if (mode == L"--sr-lab" || mode == L"--sr-camera" || mode == L"--sr-field") return finish(core_lab(argc, argv));
+        if (mode == L"--sr-lab" || mode == L"--sr-camera" || mode == L"--sr-field" || mode == L"--sr-trust") return finish(core_lab(argc, argv));
         if (mode == L"--sr-bench") return finish(core_lab(argc, argv, true));
         if (mode == L"--sr-synthetic") return finish(sr_synthetic(argc, argv));
         if (mode == L"--shots" && argc > 2) return finish(shots(argv[2], argc - 3, argv + 3));

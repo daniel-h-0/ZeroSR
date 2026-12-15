@@ -69,6 +69,8 @@ struct Api {
     VkPhysicalDeviceMemoryProperties memory{};
     VkDevice device{};
     bool halfEnabled = false;
+    PFN_vkGetPipelineExecutablePropertiesKHR executables{};
+    PFN_vkGetPipelineExecutableStatisticsKHR statistics{};
     VkQueue queue{};
     uint32_t family = UINT32_MAX, bits = 0;
 #ifdef _WIN32
@@ -92,7 +94,7 @@ struct Api {
         if (handle) dlclose(handle);
 #endif
     }
-    void start(const char *driver, bool interop) {
+    void start(const char *driver, bool interop, bool captureStats = false) {
 #ifdef _WIN32
         require(!driver, "custom drivers are only supported by the Android runner");
         handle = LoadLibraryExW(L"vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -227,6 +229,21 @@ struct Api {
                 }
                 break;
             }
+        VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR capture{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR};
+        if (captureStats) {
+            const char *name = VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME;
+            require(std::any_of(extensions.begin(), extensions.end(),
+                                [&](auto &e) { return !std::strcmp(name, e.extensionName); }),
+                    "driver lacks VK_KHR_pipeline_executable_properties");
+            VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+            query.pNext = &capture;
+            GetPhysicalDeviceFeatures2(adapter, &query);
+            require(capture.pipelineExecutableInfo, "driver disabled pipeline executable information");
+            capture.pNext = halfEnabled ? &half : nullptr;
+            di.pNext = &capture;
+            want.push_back(name);
+        }
         di.enabledExtensionCount = uint32_t(want.size());
         di.ppEnabledExtensionNames = want.data();
         ZVK(CreateDevice(adapter, &di, nullptr, &device));
@@ -235,6 +252,13 @@ struct Api {
     require(name, "missing vk" #name);
         DEVICE_FUNCTIONS(LOAD_D)
 #undef LOAD_D
+        if (captureStats) {
+            executables = reinterpret_cast<PFN_vkGetPipelineExecutablePropertiesKHR>(
+                GetDeviceProcAddr(device, "vkGetPipelineExecutablePropertiesKHR"));
+            statistics = reinterpret_cast<PFN_vkGetPipelineExecutableStatisticsKHR>(
+                GetDeviceProcAddr(device, "vkGetPipelineExecutableStatisticsKHR"));
+            require(executables && statistics, "missing executable query functions");
+        }
         GetDeviceQueue(device, family, 0, &queue);
     }
 };

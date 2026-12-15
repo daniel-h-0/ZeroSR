@@ -87,15 +87,27 @@ def patterns(side=3):
     return frames
 
 
+def zero_correction(side):
+    """Two zero layers expose only the runtime's RGB interpolation."""
+    if side not in (3, 4):
+        raise ValueError("bad cell side")
+    magic = "ZSR15v1" if side == 3 else "ZSR20v1"
+    return f"{magic} 2 4\n" + "0 " * (9 * 4 * (4 + side**2) - 1) + "0\n"
+
+
 def test(exe, path, side=3):
     frames = patterns(side)
     frames.tofile(path / "input.rgba")
     model = "ZeroSR15.z15" if side == 3 else "ZeroSR20.z20"
-    weights = read(exe.with_name(model), side)
-    subprocess.run([exe, "--sr-lab", path, str(frames.shape[1]), "spatial", model], check=True)
-    target = path / "spatial" / Path(model).with_suffix(".rgba")
-    yy = np.fromfile(target, dtype="u1").reshape(8, 1080, 1920, 4)
-    verify(frames, yy, weights)
+    trial = path / "cores" / ("filter" + Path(model).suffix)
+    trial.parent.mkdir()
+    trial.write_text(zero_correction(side), encoding="ascii")
+    subprocess.run([exe, "--sr-lab", path, str(frames.shape[1]), "spatial", model, trial.name], check=True)
+    for file in (exe.with_name(model), trial):
+        print(file.name)
+        target = path / "spatial" / file.with_suffix(".rgba").name
+        yy = np.fromfile(target, dtype="u1").reshape(8, 1080, 1920, 4)
+        verify(frames, yy, read(file, side))
 
 
 def verify(xx, yy, weights):

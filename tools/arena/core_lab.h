@@ -104,9 +104,10 @@ static double completed_ms(const Timer &timer) {
 }
 
 int core_lab(int argc, wchar_t **argv, bool bench=false) {
-    if (argc < 6) throw Fail("--sr-lab, --sr-camera, --sr-field or --sr-bench <directory> <540|720> <profile> <model> ...");
+    if (argc < 6) throw Fail("--sr-lab, --sr-camera, --sr-field, --sr-trust or --sr-bench <directory> <540|720> <profile> <model> ...");
     const bool field = std::wstring(argv[1]) == L"--sr-field";
-    const bool diagnostic = field || std::wstring(argv[1]) == L"--sr-camera";
+    const bool trust = std::wstring(argv[1]) == L"--sr-trust";
+    const bool diagnostic = field || trust || std::wstring(argv[1]) == L"--sr-camera";
     const fs::path dir = argv[2];
     const std::wstring size = argv[3], preset = argv[4];
     if (size!=L"540" && size!=L"720") throw Fail("bad input height");
@@ -116,6 +117,13 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
     auto key = preset;
     const bool detail = !key.empty() && key.back()==L'+';
     if (detail) key.pop_back();
+    // The later replays retain Lines' history and motion-record format.
+    app.lines2 = key==L"lines2" || key==L"lines2-bridge";
+    app.lines3 = key==L"lines3" || key==L"lines3-bridge";
+    if (app.lines2 || app.lines3)
+        key = key==L"lines2" || key==L"lines3" ? L"lines-wide" : L"lines-bridge";
+    app.wide_search = key==L"lines-wide";
+    if (app.wide_search) key = L"lines";
     const bool resolve_pairs = key.rfind(L"resolve-",0) == 0;
     const bool contour_pairs = key.rfind(L"contour-",0) == 0;
     const bool matched_pairs = key.rfind(L"resolve2-",0) == 0;
@@ -129,7 +137,8 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
     if (resolve_pairs) key.erase(0,8);
     if (contour_pairs) key.erase(0,8);
     app.share_camera = key==L"guide" || key==L"joint";
-    app.check_seeds = key==L"checked";
+    app.bridge_search = lines_pairs && key==L"bridge";
+    app.check_seeds = key==L"checked" || app.bridge_search;
     app.share_search = key==L"seed" || key==L"joint" || app.check_seeds;
     const bool shared = app.share_camera || app.share_search;
     if (resolve_pairs && !shared) throw Fail("unknown Resolve motion source");
@@ -137,16 +146,18 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
     if (matched_pairs && !app.check_seeds) throw Fail("use resolve2-checked for shared motion");
     if (pivot_pairs && !app.check_seeds) throw Fail("use pivot-checked for shared motion");
     if (pivot2_pairs && !app.check_seeds) throw Fail("use pivot2-checked for shared motion");
-    if (lines_pairs && !app.check_seeds) throw Fail("use lines-checked for shared motion");
+    if (lines_pairs && !app.check_seeds) throw Fail("use lines-checked or lines-bridge for shared motion");
     const bool fit = key==L"lines" || lines_pairs || preset==L"resolve2" || preset==L"pivot" || preset==L"pivot2" ||
                      preset==L"resolve2-checked" || preset==L"pivot-checked" || preset==L"pivot2-checked";
+    if (trust && key!=L"lines" && !lines_pairs)
+        throw Fail("trust readback requires a Lines profile");
     if (diagnostic && (argc!=6 || !fit))
         throw Fail("motion readback requires resolve2, pivot, pivot2 or lines (optionally -checked) and a single model");
     if (!spatial) {
-        std::wstring stream = lines_pairs ? L"lines" : pivot2_pairs ? L"pivot2" : pivot_pairs ? L"pivot" : matched_pairs ? L"resolve2" :
+        std::wstring stream = (lines_pairs || app.wide_search) ? L"lines" : pivot2_pairs ? L"pivot2" : pivot_pairs ? L"pivot" : matched_pairs ? L"resolve2" :
                               contour_pairs ? L"contour" : resolve_pairs ? L"resolve" : L"phase";
         if (detail) stream += L"+";
-        auto mode = replay_profile(shared ? stream : preset);
+        auto mode = replay_profile((shared || app.wide_search) ? stream : preset);
         if (mode!=L"phase" && mode!=L"linear" && mode!=L"resampled" && mode!=L"area" && mode!=L"filtered")
             throw Fail("use an explicit reconstruction profile");
     }
@@ -185,7 +196,7 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
     if (!bench) fs::create_directories(out);
     rebuild();
     for (const auto &[file,i] : models) {
-        const auto dest = out/(file.stem().string()+(field ? ".field.f32" : diagnostic ? ".camera.f32" : ".rgba"));
+        const auto dest = out/(file.stem().string()+(trust ? ".trust.f32" : field ? ".field.f32" : diagnostic ? ".camera.f32" : ".rgba"));
         if (!bench && fs::exists(dest)) throw Fail("output exists, use a fresh clip folder");
         std::ifstream input(dir/"input.rgba",std::ios::binary), supplied;
         PairReplay motion;
@@ -258,7 +269,8 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
                 const double extra = spatial || single_image() ? 0 : R.flow_timer.last;
                 if (t>=4 && s.timer.last>=0 && extra>=0) times.push_back(s.timer.last+extra);
             }
-            // One 4x1 RGBA32F camera record per pair, optionally followed
+            // Trust emits the six Lines decisions alone. The other modes
+            // emit one 4x1 RGBA32F camera record per pair, optionally followed
             // by one RGBA32F vector per 4x4 input cell in row-major order.
             // Never write a stale fit, and never use these reads for timing.
             if (diagnostic) {
@@ -267,6 +279,13 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
                     throw Fail("split motion diagnostics into uninterrupted clips at resets");
                 if (R.refined_at!=app.frame || R.motion.prepared!=app.frame || !R.motion.camera)
                     throw Fail("missing camera fit");
+                if (trust) {
+                    auto votes = read(R.motion.trust);
+                    if (votes.size()!=6*sizeof(float) ||
+                        !output.write(reinterpret_cast<const char*>(votes.data()),votes.size()))
+                        throw Fail("trust write failed");
+                    continue;
+                }
                 auto row = read(R.motion.camera);
                 if (row.size()!=16*sizeof(float) ||
                     !output.write(reinterpret_cast<const char*>(row.data()),row.size()))
@@ -289,7 +308,7 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
             if (!output || !MoveFileW(pending.path.c_str(),dest.c_str()))
                 throw Fail("cannot publish diagnostic");
             pending.path.clear();
-            std::printf("core %s %s pairs %zu\n",file.string().c_str(),field ? "field" : "camera",frames-1);
+            std::printf("core %s %s pairs %zu\n",file.string().c_str(),trust ? "trust" : field ? "field" : "camera",frames-1);
         } else if (bench) {
             if (times.empty()) throw Fail("no valid timestamps");
             std::printf("core %s frames %zu passes %zu samples %zu p50_ms %.5f p95_ms %.5f\n",

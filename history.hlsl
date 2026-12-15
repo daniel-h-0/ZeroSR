@@ -40,6 +40,11 @@ void HistoryGradient(uint3 id : SV_DispatchThreadID) {
     float stability = 0;
     if (level) {
         float4 prior = aux[id.xy];
+#ifdef ZSR_LINES
+        // After a cut the first frame's actual edges are still valid.
+        // Its running stationary-edge score includes the previous shot.
+        if (dep[int2(0,0)]==0) prior.w=0;
+#endif
         float change = abs(g.x-prior.x)+length(g.yz-prior.yz);
         float stable = saturate((length(g.yz)-0.05)*16)*saturate(1.7-19*change);
         stability = lerp(prior.w,stable,0.4);
@@ -49,10 +54,10 @@ void HistoryGradient(uint3 id : SV_DispatchThreadID) {
 
 // Test the initial displacement against smoothed brightness and gradients.
 // Cap the contribution of a single outlier on a newly exposed surface.
-float pairCost(float2 uv, float2 n, float2 v) {
+float pairCost(float2 uv, float2 n, float2 v, float pitch) {
     float error=0;
     [unroll] for (int j=-1;j<=1;++j) [unroll] for (int i=-1;i<=1;++i) {
-        float2 p=uv+float2(i,j)*3/n;
+        float2 p=uv+float2(i,j)*pitch/n;
         float3 a=area_tex.SampleLevel(lin,p,0).xyz;
         float3 b=search_tex.SampleLevel(lin,p+v/n,0).xyz;
         error+=min(.185,abs(a.x-b.x)+.25*(abs(a.y-b.y)+abs(a.z-b.z)));
@@ -63,19 +68,77 @@ float2 chooseMotion(float2 uv, float2 n) {
     float2 center=round(uv*n/32-.5)+.5;
     float4 pair=pairHint(uv,n);
     float2 best=pair.xy;
-    float score=pairCost(uv,n,best);
+    float score=pairCost(uv,n,best,3);
     // Compare the eight surrounding tiles, stationary and camera motion.
     // Interpolation across a boundary can invent a third object's velocity.
     [loop] for (int i=0;i<10;++i) {
         float2 q=center+float2(i%3-1,i/3-1);
         float2 v=i==9 ? pair.zw : i==4 ? 0 : pairHint(32*q/n,n).xy;
-        float error=pairCost(uv,n,v)+.00065*min(6,length(v-pair.xy));
+        float error=pairCost(uv,n,v,3)+.00065*min(6,length(v-pair.xy));
         if (error<score) {best=v;score=error;}
     }
     // Give the nearest tile the same unpenalized test as the smooth seed.
     float2 own=pairHint(32*center/n,n).xy;
-    return pairCost(uv,n,own)<score ? own : best;
+    return pairCost(uv,n,own,3)<score ? own : best;
 }
+
+#ifdef ZSR_LINES
+// Bridge checked 32-pixel endpoint hints to the 4-pixel local fit.
+// A 16-pixel grid amortizes the expensive hint selection and gives
+// each small patch four alternatives without averaging across edges.
+float2 seekBridge(float2 uv, float2 n, float2 seed, float step) {
+    float score=pairCost(uv,n,seed,4);
+    float2 best=seed;
+    static const float2 offsets[4]={float2(-1,0),float2(1,0),float2(0,-1),float2(0,1)};
+    [loop] for (int i=0;i<4;++i) {
+        float2 v=seed+step*offsets[i];
+        float cost=pairCost(uv,n,v,4);
+        if (cost<score) { best=v; score=cost; }
+    }
+    return best;
+}
+[numthreads(8,8,1)]
+void HistoryBridge(uint3 id : SV_DispatchThreadID) {
+    uint2 grid; out_motion.GetDimensions(grid.x,grid.y);
+    if (any(id.xy>=grid)) return;
+    float2 n; area_tex.GetDimensions(n.x,n.y);
+    float2 uv=(id.xy+.5)/grid;
+    float2 v=chooseMotion(uv,n);
+    v=seekBridge(uv,n,v,3.5);
+    v=seekBridge(uv,n,v,1.75);
+    [loop] for (int step=0;step<2;++step) {
+        float3 g=0; float2 r=0;
+        [loop] for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) {
+            float2 p=uv+float2(i,j)*3/n;
+            float3 a=area_tex.SampleLevel(lin,p,0).xyz;
+            float3 b=search_tex.SampleLevel(lin,p+v/n,0).xyz;
+            float2 df=(a.yz+b.yz)*.5;
+            float e=a.x-b.x;
+            float w=rcp(1.+.12*(i*i+j*j)+144.*e*e);
+            g+=w*float3(df.x*df.x,df.x*df.y,df.y*df.y);
+            r+=w*e*df;
+        }
+        g.xz+=.00013+.005*(g.x+g.z);
+        float2 dv=float2(g.z*r.x-g.y*r.y,g.x*r.y-g.y*r.x)/max(1.e-10,g.x*g.z-g.y*g.y);
+        v+=clamp(.94*dv,-1.4,1.4);
+    }
+    out_motion[id.xy]=v;
+}
+
+float2 chooseBridge(float2 uv, float2 n) {
+    float2 grid; coarse.GetDimensions(grid.x,grid.y);
+    float2 origin=floor(uv*grid-.5)+.5;
+    float2 best=0;
+    float score=1e8;
+    [loop] for (int i=0;i<5;++i) {
+        float2 q=(origin+float2(i%2,i/2))/grid;
+        float2 v=i==4 ? pairHint(uv,n).xy : coarse.SampleLevel(pnt,q,0);
+        float cost=pairCost(uv,n,v,4);
+        if (cost<score) { best=v; score=cost; }
+    }
+    return best;
+}
+#endif
 
 // Robust, regularized Lucas-Kanade on overlapping windows. One fit per 4x4 source pixels.
 // Neighbouring cells that disagree remain visible to the reconstruction as low confidence.
@@ -83,9 +146,13 @@ float2 chooseMotion(float2 uv, float2 n) {
 void HistoryRefine(uint3 id : SV_DispatchThreadID) {
     float2 n, grid; area_tex.GetDimensions(n.x, n.y); historyField.GetDimensions(grid.x, grid.y);
     float2 uv = (id.xy + 0.5) / grid;
+#ifdef ZSR_LINES
+    float2 v=chooseBridge(uv,n);
+#else
     float2 v;
     [branch] if (flags==2) v=chooseMotion(uv,n);
     else v = flags ? pairHint(uv,n).xy : 2*coarse.SampleLevel(pnt, uv, 0);
+#endif
     float error = 0, textureEnergy = 0;
     [loop] for (int it=0; it<(level ? 1 : 3); ++it) {
         float3 g = 0; float2 r = 0; error = 0;
@@ -143,9 +210,31 @@ float3 pivotLinear(float2 shift,float2 bend,float roll,float invWidth) {
     return float3(shift.y*bend.y-roll*roll,-.5*dot(shift,bend.yx),shift.x*bend.x-roll*roll)*invWidth;
 }
 
+#ifdef ZSR_LINES3
+groupshared float4 chosenCamera[4];
+#endif
+void recordFit(float4 a,float4 b,float4 c,float4 score) {
+#ifdef ZSR_LINES3
+    // The last stage still needs all four coefficients in this workgroup.
+    chosenCamera[0]=a;
+    chosenCamera[1]=b;
+    chosenCamera[2]=c;
+    chosenCamera[3]=score;
+#else
+    historyField[uint2(0,0)]=a;
+    historyField[uint2(1,0)]=b;
+    historyField[uint2(2,0)]=c;
+    historyField[uint2(3,0)]=score;
+#endif
+}
+
+#ifdef ZSR_LINES2
+#include "turn.hlsl"
+#endif
+
 // All lanes follow the same six reductions. Reuse the 32x32 stratified
 // flow samples and the polynomial fit. Only the camera block changes.
-void fitPivot(uint2 id, uint lane, float3 v[16], float4 a, float4 b, float4 c, float2 agree) {
+void fitPivot(uint2 id, uint lane, float4 v[16], float4 a, float4 b, float4 c, float2 agree) {
     float2 grid; showB.GetDimensions(grid.x,grid.y);
     float aspect=grid.y/grid.x;
     float invWidth=.25/grid.x; // Local flow has one entry per 4x4 source pixels.
@@ -318,6 +407,14 @@ void fitPivot(uint2 id, uint lane, float3 v[16], float4 a, float4 b, float4 c, f
         power*=max(supportFit,sparse);
         float accept=smoothstep(.235,.72,power);
         power=lerp(power,accept,risk);
+        // With a camera hint available, avoid a weak blend of two
+        // incompatible projections. Require independent local evidence
+        // for a steep turn and a better fit than the polynomial.
+        if (level==2) {
+            float gain=smoothstep(.05,.25,confidence.y-agree.y);
+            float strong=smoothstep(.86,2.,tilt)*(1-risk)*smoothstep(.16,.75,power);
+            power=lerp(power,1.,strong*gain);
+        }
 #else
         power*=supportFit;
 #endif
@@ -331,16 +428,17 @@ void fitPivot(uint2 id, uint lane, float3 v[16], float4 a, float4 b, float4 c, f
         if (!(power>0) || !all(isfinite(outA)) || !all(isfinite(outB)) || !all(isfinite(outC))) {
             outA=a; outB=b; outC=c; confidence=agree; power=0;
         }
-        historyField[uint2(0,0)]=lerp(a,outA,power);
-        historyField[uint2(1,0)]=lerp(b,outB,power);
-        historyField[uint2(2,0)]=lerp(c,outC,power);
 #ifdef ZSR_PIVOT2
         // Final channel is the local correction strength for this pair.
         float correction=power>0 ? risk : 0;
 #else
         float correction=confidence.x;
 #endif
-        historyField[uint2(3,0)]=float4(lerp(agree,confidence,power),power,correction);
+        recordFit(lerp(a,outA,power),lerp(b,outB,power),lerp(c,outC,power),
+                  float4(lerp(agree,confidence,power),power,correction));
+#ifdef ZSR_LINES2
+        firstCamera=float4(lerp(agree,confidence,power),power,correction);
+#endif
     }
 }
 #endif
@@ -353,14 +451,14 @@ float3 basis2(float2 p) {
 [numthreads(8,8,1)]
 void HistoryCamera(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
     float4 a=0,b=0,c=0;
-    float3 v[16];
+    float4 v[16];
     [unroll] for (int i=0;i<16;++i) {
         float2 q=cameraSite(id.xy,i)/32;
         float4 tap=showB.SampleLevel(pnt,q,0);
 #ifdef ZSR_PIVOT2
-        v[i]=float3(tap.xy,smoothstep(.000003,.000044,tap.w));
+        v[i]=float4(tap.xy,smoothstep(.000003,.000044,tap.w),tap.z);
 #else
-        v[i]=float3(tap.xy,1);
+        v[i]=float4(tap.xy,1.,0.);
 #endif
     }
     float2 agree=0;
@@ -403,6 +501,14 @@ void HistoryCamera(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
     }
 #ifdef ZSR_PIVOT
     fitPivot(id.xy,lane,v,a,b,c,agree);
+#ifdef ZSR_LINES2
+    // The vote is a workgroup reduction, hence the same on every lane.
+    GroupMemoryBarrierWithGroupSync();
+    if (agree.y<.20) fitTurn(id.xy,lane,v);
+#ifdef ZSR_LINES3
+    measureParallax(id.xy,lane);
+#endif
+#endif
 #else
     if(lane==0) {
         historyField[uint2(0,0)]=a;
@@ -471,7 +577,16 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
     float2 di=0,dj=0;
     float risk=rotation>0 ? aux[int2(3,0)].w : 0;
     float3 correction=0;
-    [branch] if (risk>0) {
+#ifdef ZSR_LINES3
+    // Trust coherent parallax across regions over a single residual.
+    float coherent=smoothstep(.052,.089,aux[int2(3,0)].x);
+    float strength=rotation>=.66 ? lerp(.19,1.28,coherent) : 0;
+    float4 local=0;
+    float expanded=max(risk,strength);
+#else
+    float expanded=risk;
+#endif
+    [branch] if (expanded>0) {
         // Differentiate the fitted displacement, including the perspective
         // divide. Scale the change with the accepted rotation strength.
         float4 a=aux[int2(0,0)],b=aux[int2(1,0)],c2=aux[int2(2,0)];
@@ -498,7 +613,7 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
 #ifdef ZSR_PIVOT2
         // Compare each neighbor to the motion expected at that location.
         // Coherent local disagreement can then correct the central vector.
-        [branch] if (risk>0) {
+        [branch] if (expanded>0) {
             float2 dCell=p-int2(id.xy);
             dc-=dCell.x*di+dCell.y*dj;
             float weight=rcp(1+2.51953*dot(dc,dc)+550*alt.z*alt.z+.065*(x*x+y*y));
@@ -507,6 +622,13 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
             float2 diff=dc-(c.xy-camera);
             weight*=rcp(1+11*dot(diff,diff)/(1.+1350*c.z*c.z));
             correction+=float3(dc,1)*weight;
+#ifdef ZSR_LINES3
+            // Reuse all 49 taps. Downweight blank cells and outliers on
+            // other surfaces. Keep the second moment to check dispersion.
+            float wt=rcp(1+5*dot(dc,dc)+900*alt.z*alt.z+.063*(x*x+y*y));
+            wt*=smoothstep(.000007,.00015,alt.w)*rcp(1.+3.*dot(diff,diff)/(1.+820*c.z*c.z));
+            local+=float4(dc,dot(dc,dc),1)*wt;
+#endif
         }
 #endif
         support += rcp(1 + 1.75*dot(dc,dc));
@@ -518,10 +640,16 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
     float ambiguity=1-smoothstep(.09,.52,agreement/49);
     float energy=0;
 #ifdef ZSR_PIVOT2
-    [branch] if (risk>0) {
+    [branch] if (expanded>0) {
         float credibility=smoothstep(1.5,10.,correction.z);
         float2 deviation=correction.xy/max(.00001,correction.z);
         camera+=(risk*credibility)*deviation;
+#ifdef ZSR_LINES3
+        float3 mean=local.xyz/max(.0001,local.w);
+        float scatter=max(0.,mean.z-dot(mean.xy,mean.xy));
+        float valid=smoothstep(.43,4.1,local.w)*(1.-smoothstep(.19,.39,scatter));
+        camera+=max(0.,strength-risk)*valid*clamp(mean.xy,-.66,.66);
+#endif
         // A well-supported, distinct foreground should keep its own motion.
         float vote=smoothstep(.11,.48,agreement/49);
         float trustNear=1-.55*vote*smoothstep(.115,.47,length(v-camera));
@@ -534,16 +662,38 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
         // indicates a newly exposed surface or a brightness change.
         float2 errors=0;
         float high=0, bias=0;
+#ifdef ZSR_LINES3
+        float3 normal=0;
+        float2 residual=0;
+#endif
         [loop] for(int k=0;k<25;++k) {
             float2 p=(floor(uv*size)+.5+float2(k%5-2,k/5-2))/size;
             float4 now=area_tex.SampleLevel(lin,p,0);
+#ifdef ZSR_LINES3
+            // Compare the warped footprint with the current one. Use the
+            // gradients from the same two reads to fit the residual shift.
+            float2 site=(p-uv)*n;
+            float2 offset=camera+site.x*di+site.y*dj;
+            float3 prev=search_tex.SampleLevel(lin,p+offset/size,0).xyz;
+            float2 e=now.x-float2(prev.x,search_tex.SampleLevel(lin,p+v/size,0).x);
+            float2 grad=lerp(prev.yz,now.yz,.36);
+            float wt=rcp(1.+e.x*e.x/(.047*.047));
+            normal+=wt*pivotOuter(grad);
+            residual+=wt*e.x*grad;
+#else
             float2 e=now.x-float2(search_tex.SampleLevel(lin,p+camera/size,0).x,search_tex.SampleLevel(lin,p+v/size,0).x);
+#endif
             errors+=min(abs(e),.22);
             float h=cur.SampleLevel(pnt,p,0)-prv.SampleLevel(lin,p+camera/size,0);
             high+=min(abs(h),.5);
             bias+=h;
         }
         errors/=25;
+#ifdef ZSR_LINES3
+        float damp=.00042+.10*(normal.x+normal.z);
+        float2 refit=pivotMul(pivotInverse(normal+float3(damp,0,damp)),residual);
+        camera+=(rotation>=.66 ? .66*coherent : 0)*clamp(refit,-.33,.33);
+#endif
         high/=25;
         float aliasing=smoothstep(.009,.043,high-errors.x);
         float agreementWithCamera=1-smoothstep(.002,.019,errors.x-errors.y);
@@ -607,6 +757,12 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
         adopt*=1-keep;
         w*=1-keep;
         v=lerp(v,c.xy,keep);
+#ifdef ZSR_LINES2
+        // A point halfway between unrelated motions often lands on
+        // neither surface. Keep the slow-layer veto above in force.
+        float snap=rotation*(1.-risk)*(1.-keep)*smoothstep(.85,2.2,length(v-camera));
+        adopt=lerp(adopt,1.,snap*smoothstep(.28,.67,adopt));
+#endif
 #endif
 #endif
         v=lerp(v,camera,adopt);
@@ -628,17 +784,29 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
 // Disperse the sites within cells to avoid sampling every fence in one phase.
 groupshared float4 detailVotes[64];
 #ifdef ZSR_MATCH
-// The third field counts changed screen-space samples for a display hold.
-groupshared float3 scrollVotes[64];
 #ifdef ZSR_LINES
+// Count changed screen-space samples in z and votes for a cut in w.
+groupshared float4 scrollVotes[64];
 groupshared float2 rampVotes[64];
+groupshared float4 correlationVotes[64];
+groupshared float4 structureVotes[64];
+groupshared float4 screenMoments[64];
+groupshared float4 overlayVotes[64];
+groupshared float2 movingVotes[64];
+#else
+groupshared float3 scrollVotes[64];
 #endif
 #endif
 float4 detailVotesForLane(float2 size, uint lane) {
 #ifdef ZSR_MATCH
-    float3 scroll = 0;
 #ifdef ZSR_LINES
+    float4 scroll = 0;
     float2 ramp = 0;
+    float4 moments = 0, structure = 0, screen = 0;
+    float4 overlay = 0;
+    float2 moving = 0;
+#else
+    float3 scroll = 0;
 #endif
 #endif
     float4 sum = 0;
@@ -663,17 +831,62 @@ float4 detailVotesForLane(float2 size, uint lane) {
         // Count changing, textured cells. Check three RGB taps, including
         // both axes, so flat sky and single-channel matches do not vote.
         float3 grad = max(abs(current-across),abs(current-down));
-        float3 change = abs(current-aux[p].rgb);
-        float2 flow = showB.SampleLevel(lin,(p+.5)/size,0).xy;
-        int2 off = int2(round(flow));
+        float3 previous = aux[p].rgb;
+        float3 change = abs(current-previous);
+        float4 field = showB.SampleLevel(lin,(p+.5)/size,0);
+        int2 off = int2(round(field.xy));
         int2 old = clamp(p+off,0,int2(size)-2);
         bool useful = any(grad>.025) && any(change>.014);
-        float3 e = abs(current-aux[old].rgb);
-        e = max(e,abs(across-aux[old+int2(1,0)].rgb));
-        e = max(e,abs(down-aux[old+int2(0,1)].rgb));
+        float3 other = aux[old].rgb;
+        float3 residual = abs(current-other);
+        float3 east = aux[old+int2(1,0)].rgb;
+        float3 e = max(residual,abs(across-east));
+        float3 south = aux[old+int2(0,1)].rgb;
+        e = max(e,abs(down-south));
         scroll.xy += float2(useful && any(off!=0) && all(e<.009),useful);
 #ifdef ZSR_LINES
         scroll.z += any(change>.001);
+        // Consensus stores |v|² beside v. The difference after the same
+        // bilinear lookup is the local variance of the four displacements.
+        // A cut can match colors in isolated patches while the neighboring
+        // matches point everywhere. Ignore unchanged UI and give coherent
+        // matches extra weight to protect pans through busy textures.
+        float spread = field.w-dot(field.xy,field.xy);
+        bool support = spread<1. && all(residual<.05);
+        float changed = any(change>.014);
+        scroll.w += changed*float(spread>.5);
+        // Repeated textures can agree by accident after a search. Compare
+        // contrast on the changing part alone. Exact HUD holds cannot vote.
+        float2 z = float2(.5*center,dot(other,K709))-.5;
+        moments += changed*float4(z,z*z);
+        float2 g = float2(r,b)-.5*center;
+        float2 h = float2(dot(east,K709),dot(south,K709))-dot(other,K709);
+        float agreement = 2*dot(g,h)/(.00015+dot(g,g)+dot(h,h));
+        structure += float4(changed,changed*z.x*z.y,changed*float(support),useful ? agreement-.25 : 0.);
+
+        // A translucent overlay can keep the same high-contrast strokes over
+        // unrelated scenes. Count strokes whose color changes at a fixed
+        // screen position while both the strength and direction survive.
+        float last = dot(previous,K709);
+        float2 drift = g-h;
+        bool stable = all(off==0) && dot(g,h)>.04 &&
+                      6*dot(drift,drift) < dot(g,g)+dot(h,h);
+        // A pan can scatter the local estimates at the limits of the
+        // search. Among moving textured patches with a three-tap color
+        // match, look for a majority that also retained their gradients.
+        bool tracked = useful && any(off!=0) && all(e<.05);
+        moving.x += tracked ? (agreement>.42 ? 1. : -1.) : 0.;
+        moving.y += changed*float(support && all(off==0));
+        // Weight the unwarped luma correlation by the change behind the
+        // overlay. Cap the contribution of large outliers. A flash or fade
+        // can change every color while preserving this relationship.
+        float amount = saturate((max(change.x,max(change.y,change.z))-.025)/.175);
+        amount *= amount;
+        float2 pair = float2(z.x,last-.5);
+        screen += amount*float4(pair,pair*pair);
+        overlay += float4(amount,amount*pair.x*pair.y,changed*float(stable),
+                          amount*abs(pair.x-pair.y));
+
         // At an intermediate tone on a sloping edge, opposite neighbors
         // differ more than the second difference. Reuse the same taps.
         float2 weight = smoothstep(.055,.215,.5*(bend+span));
@@ -686,6 +899,11 @@ float4 detailVotesForLane(float2 size, uint lane) {
     scrollVotes[lane] = scroll;
 #ifdef ZSR_LINES
     rampVotes[lane] = ramp;
+    correlationVotes[lane] = moments;
+    structureVotes[lane] = structure;
+    screenMoments[lane] = screen;
+    overlayVotes[lane] = overlay;
+    movingVotes[lane] = moving;
 #endif
 #endif
     return sum;
@@ -737,6 +955,11 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
             scrollVotes[lane] += scrollVotes[lane+k];
 #ifdef ZSR_LINES
             rampVotes[lane] += rampVotes[lane+k];
+            correlationVotes[lane] += correlationVotes[lane+k];
+            structureVotes[lane] += structureVotes[lane+k];
+            screenMoments[lane] += screenMoments[lane+k];
+            overlayVotes[lane] += overlayVotes[lane+k];
+            movingVotes[lane] += movingVotes[lane+k];
 #endif
 #endif
 #endif
@@ -748,6 +971,52 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
         // Matching can find plausible local patches even across a cut. A step in the
         // screen's mean colour also warrants a reset, including exposure flashes.
         float trust = saturate((0.50-v.w)*6) * saturate((0.12-max(v.r,max(v.g,v.b)))*20);
+#ifdef ZSR_LINES
+        const float count = 64.*40.;
+        float4 m = correlationVotes[0], changes = structureVotes[0];
+        float countInv = rcp(max(1.,changes.x));
+        float2 variance = max(0.,m.zw - m.xy*m.xy*countInv);
+        float crossPower = changes.y - m.x*m.y*countInv;
+        // Require substantial variation in both frames. Preserve a flash
+        // when the matched gradients are still pointing the same way.
+        bool unrelated = changes.x > .80*count && all(variance > .0004*changes.x) &&
+                         crossPower < .80*sqrt(variance.x*variance.y) && changes.w < 0;
+        // Require a larger majority for motion alone. In that case, give
+        // coherent matches three votes to avoid interrupting fast pans.
+        float scattered = scrollVotes[0].w, supported = changes.z;
+        float4 screen = screenMoments[0];
+        float4 overlay = overlayVotes[0];
+        float norm = rcp(max(.001,overlay.x));
+        float2 energy = max(0.,screen.zw - screen.xy*screen.xy*norm);
+        float covariance = overlay.y - screen.x*screen.y*norm;
+        // In a continuous turn the UI can obscure part of the field.
+        // Require enough raw change relative to the contrast of the image.
+        float unstable = scattered-supported;
+        float mass = overlay.x/count;
+        bool replaced = mass*mass*overlay.x > min(energy.x,energy.y);
+        bool pan = movingVotes[0].x > .01*count;
+        bool behindOverlay = !pan && changes.x > .75*count && overlay.z > .001*count &&
+                              replaced &&
+                              all(energy > .0004*overlay.x) &&
+                              covariance < .4*sqrt(energy.x*energy.y);
+        // When most of the brightness change has the same sign, require
+        // more scattered motion to avoid dropping a pan during a flash.
+        // A dense overlay hides some of that motion, so allow more bias.
+        float biasLimit = .5 + min(.25,6*overlay.z/count);
+        bool oneWay = abs(screen.x-screen.y) > biasLimit*overlay.w;
+        float margin = oneWay ? .5 : .25;
+        // Wide search can find similar colors in a different part of
+        // the same map. Its final median covers more source pixels. A
+        // stationary match on the menu says little about the room below.
+        float hidden = unstable + (level ? movingVotes[0].y : 0);
+        // Outside a menu, require a net vote *against* the gradients
+        // among color matches, corroborated by the whole textured set.
+        bool falseMatches = level && unstable > .40*count &&
+                            movingVotes[0].x < -.01*count && changes.w < 0;
+        if (scattered-3*supported > .75*count || (unrelated && unstable > .5*count) ||
+            (behindOverlay && hidden > margin*count) || falseMatches)
+            trust=0;
+#endif
         out_gray[uint2(0,0)] = trust;
         out_gray[uint2(1,0)] = 1-smoothstep(0.15,0.55,cameraVotes[0].x/256);
         out_gray[uint2(2,0)] = 1-smoothstep(0.31,0.48,cameraVotes[0].y/256);
@@ -797,10 +1066,19 @@ struct HistorySample {
     float hold, motion;
 };
 
+#if defined(ZSR_TRACKS) || defined(ZSR_LINES3)
+#define ZSR_COLOR 1
+#endif
+
 // The screen-space test needs only two low-resolution frames. A full
 // repeat can keep the reconstructed pixel without flow lookups or inference.
-float4 fixedPatch(int2 p, float2 n, out float2 panel) {
+float4 fixedPatch(int2 p, float2 n, out float4 panel) {
     float neutral = 0;
+#ifdef ZSR_COLOR
+    // Contrast and correlation at the same screen location in both frames.
+    float3 diffMoment=0;
+    float dim=0,oldLow=1,oldHigh=-1;
+#endif
     float2 size; area_tex.GetDimensions(size.x,size.y);
     int2 cell = int2(((p+0.5)/n)*size);
     float3 netChange = 0;
@@ -823,7 +1101,16 @@ float4 fixedPatch(int2 p, float2 n, out float2 panel) {
         neutral = max(neutral,k-chroma);
 #endif
         if (j==-1 && i==-1) first=k;
+#ifdef ZSR_COLOR
+        float diffY=dot(difference,K709);
+        float other=k-diffY;
+        oldLow=min(oldLow,other);oldHigh=max(oldHigh,other);
+        dim=max(dim,min(k,other));
+#endif
         k -= first;
+#ifdef ZSR_COLOR
+        diffMoment+=float3(diffY,diffY*diffY,k*diffY);
+#endif
         lo = min(lo,k);
         hi = max(hi,k);
         sum += k;
@@ -836,14 +1123,32 @@ float4 fixedPatch(int2 p, float2 n, out float2 panel) {
     float span = hi-lo;
     float spread = (hi+lo)*sum-sum2-9*hi*lo;
     float separation = saturate(1-4*spread/max(.001,9*span*span));
-    panel = float2(span,(hi+first)-neutral);
+#ifdef ZSR_COLOR
+    // Recover Var(previous) from current and difference to keep the two
+    // luma signals centered. A shared bright edge can be screen-locked.
+    float otherSpan=oldHigh-oldLow;
+    float xx=max(0.,sum2-sum*sum/9.);
+    float dd=max(0.,diffMoment.y-diffMoment.x*diffMoment.x/9.);
+    float xd=diffMoment.z-sum*diffMoment.x/9.;
+    float yy=max(0.,xx+dd-2.*xd);
+    float xy=max(0.,xx-xd);
+    float corr=xy*xy/max(.000001,xx*yy);
+    float diffRatio=dd/max(.00001,xx+yy);
+    float hiMatch=max(0.,min(span,otherSpan));
+    float attached=smoothstep(0.075,0.2,hiMatch)*smoothstep(0.68,0.89,corr);
+    float scaled=1.-smoothstep(0.1,0.42,diffRatio);
+    float bright=smoothstep(0.25,0.55,dim);
+    panel = float4(span,(hi+first)-neutral,attached*scaled,bright);
+#else
+    panel = float4(span,(hi+first)-neutral,0,0);
+#endif
     netChange = abs(netChange);
     return float4(fixedErr,fixedMax,separation*smoothstep(.025,.14,span),
                   max(netChange.r,max(netChange.g,netChange.b))/9);
 }
 
 float3 fixedError(int2 p, float2 n) {
-    float2 unused;
+    float4 unused;
     return fixedPatch(p,n,unused).xyz;
 }
 
@@ -900,15 +1205,36 @@ HistorySample historySample(int2 p, float2 n, float2 fixedStats) {
 
 // Compare the actual input samples on each side of the output location. Orient the
 // patch so that the nearest current sample is always in the same quadrant.
-float4 phaseTaps(Texture2D<float4> im, float2 uv, float2 size, float2 flip, out float2 offset) {
+float4 phaseTaps(Texture2D<float4> im, float2 uv, float2 size, float2 flip, out float2 offset,
+         float3 origin, inout float4 m0, inout float4 m1) {
     float2 p = uv*size-0.5;
     int2 a = int2(floor(p)) + int2(flip<0);
     int2 b = a + int2(flip);
     offset = (p-a)*flip;
     a = clamp(a,0,int2(size)-1);
     b = clamp(b,0,int2(size)-1);
+#ifndef ZSR_COLOR
     return float4(dot(im[a].rgb,K709),dot(im[int2(b.x,a.y)].rgb,K709),
                   dot(im[int2(a.x,b.y)].rgb,K709),dot(im[b].rgb,K709));
+#else
+    float3 p0=im[a].rgb, p1=im[int2(b.x,a.y)].rgb;
+    float3 p2=im[int2(a.x,b.y)].rgb,p3=im[b].rgb;
+    float4 lum=float4(dot(p0,K709),dot(p1,K709),dot(p2,K709),dot(p3,K709));
+    // Moments of luma and R-Y, B-Y relative to the spatial prediction.
+    // The truncated radial window gives zero weight beyond one texel.
+    float4 red=float4(p0.r,p1.r,p2.r,p3.r)-origin.r;
+    float4 blue=float4(p0.b,p1.b,p2.b,p3.b)-origin.b;
+    float4 r=lum-dot(origin,K709);
+    float4 cr=red-r,cb=blue-r;
+    float4 dx=offset.x-float4(0.,1.,0.,1.);
+    float4 dy=offset.y-float4(0.,0.,1.,1.);
+    float4 w=saturate(1.-(dx*dx+dy*dy));
+    w=lerp(w,w*w,.5);
+    float4 wx=w*r;
+    m0+=float4(dot(w,1.),dot(w,r),dot(w,cr),dot(w,cb));
+    m1+=float4(dot(wx,r),dot(w,cr*cr+cb*cb),dot(wx,cr),dot(wx,cb));
+    return lum;
+#endif
 }
 
 Texture2D<float4> phaseOlder : register(t1);
@@ -923,6 +1249,7 @@ struct PhasePatch {
     float4 a,b,c,d,e,f,g,h,i,j,k,l;
     // Unclipped deltas are needed by the joint contrast normalization.
     float4 ra,rb,ri,rk;
+    float4 photo0,photo1;
     float scale;
 };
 
@@ -934,8 +1261,9 @@ PhasePatch phasePatch(int2 p, float2 n, HistorySample s) {
     float2 old = uv+v/size, currPos, prevPos;
     float2 flip = 1-2*step(0.5,frac(uv*size-0.5));
     float y = dot(s.base,K709);
-    float4 a = phaseTaps(area_tex,uv,size,flip,currPos)-y;
-    float4 b = phaseTaps(aux,old,size,flip,prevPos)-y;
+    q.photo0=0; q.photo1=0;
+    float4 a = phaseTaps(area_tex,uv,size,flip,currPos,s.base,q.photo0,q.photo1)-y;
+    float4 b = phaseTaps(aux,old,size,flip,prevPos,s.base,q.photo0,q.photo1)-y;
     float4 c,d;
     [unroll] for (int k=0; k<4; ++k) {
         int2 off = int2(k<2 ? 1 : 0, k<2 ? 0 : 1) * int2(flip) * (1-2*(k&1));
@@ -960,14 +1288,14 @@ PhasePatch phasePatch(int2 p, float2 n, HistorySample s) {
         float4 field = phaseFlow.SampleLevel(lin,old,0);
         float2 pos = old+field.xy/size;
         if (all(pos>=0.5/size) && all(pos<=1-0.5/size)) {
-            q.ri = phaseTaps(phaseOlder,pos,size,flip,rel)-y;
+            q.ri = phaseTaps(phaseOlder,pos,size,flip,rel,s.base,q.photo0,q.photo1)-y;
             q.i = clamp(q.ri/scale,-3,3);
             q.j = float4(rel,saturate(14*field.z),1);
             if (spp>=3 && phaseTrustOlder[int2(0,0)]>0.99) {
                 field = phaseFlowOlder.SampleLevel(lin,pos,0);
                 pos += field.xy/size;
                 if (all(pos>=0.5/size) && all(pos<=1-0.5/size)) {
-                    q.rk = phaseTaps(phaseOldest,pos,size,flip,rel)-y;
+                    q.rk = phaseTaps(phaseOldest,pos,size,flip,rel,s.base,q.photo0,q.photo1)-y;
                     q.k = clamp(q.rk/scale,-3,3);
                     q.l = float4(rel,saturate(14*field.z),1);
                 }
@@ -977,6 +1305,33 @@ PhasePatch phasePatch(int2 p, float2 n, HistorySample s) {
     q.scale = scale;
     return q;
 }
+
+#ifdef ZSR_COLOR
+float screenPin(float4 panel) {
+    float4 cam=indexRef[int2(0,0)];
+    float speed=length(cam.xy)+length(cam.zw);
+    return panel.z*panel.w*smoothstep(1.,4.,speed);
+}
+
+// Local regression predicts chroma from a new luma residual. Return the
+// coefficients separately from the confidence, so collection and inference
+// can share the calculation without committing to the same gating policy.
+void lineColor(PhasePatch q, HistorySample s, out float4 regression, out float4 support) {
+    float4 av=q.photo0/max(.00001,q.photo0.x);
+    float4 covar=q.photo1/max(.00001,q.photo0.x);
+    float varY=max(0.,covar.x-av.y*av.y),varC=max(0.,covar.y-dot(av.zw,av.zw));
+    float2 together=covar.zw-av.zw*av.y;
+    float2 axis=clamp(together/(varY+.000121),-2.,2.);
+    float corr=saturate(dot(together,together)/((varY+.000014)*(varC+.000021)));
+    float occlusion=max(max(s.a.z,s.b.z),max(q.j.z,q.l.z));
+    float clear=1.-smoothstep(.025,.51,occlusion);
+    float conf=smoothstep(.16,.49,indexRef[int2(3,0)].y);
+    float focus=1.-smoothstep(.05,.16,dep[int2(5,0)]);
+    float mask=q.photo0.x>.03 && s.motion>.15 ? max(conf,focus)*smoothstep(.10,.73,s.motion) : 0.;
+    regression=float4(av.zw-axis*av.y,axis);
+    support=float4(1.2*sqrt(varC+.00013),corr,clear,mask);
+}
+#endif
 
 #ifdef ZSR_RESOLVE
 float3 toYCoCg(float3 rgb) {
@@ -1045,6 +1400,9 @@ float lineSupport(HistorySample s, float rotation, float scale, float measured) 
 }
 #endif
 
+#ifdef ZSR_LINES3
+#include "recurrent.hlsl"
+#else
 float4 motionWeights(PhasePatch q, HistorySample s, float measured, float diversity,
                      float2 auxGate, float4 fixedStats, out float4 guide, out float accept) {
     accept = 0;
@@ -1096,6 +1454,7 @@ float3 resolveMotion(PhasePatch q, HistorySample s, float measured, float divers
     return motionWeights(q,s,measured,diversity,auxGate,0,unused,skip).xyz;
 }
 #endif
+#endif
 
 // An integer translation never changes the sampling lattice. Measure the
 // largest fractional displacement along each axis from the available taps.
@@ -1138,7 +1497,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         return;
     }
 #endif
-    float2 panel;
+    float4 panel;
     float4 fixedStats = fixedPatch(id.xy,n,panel);
     float trust = dep[int2(0,0)];
 #ifdef ZSR_RESOLVE
@@ -1170,6 +1529,14 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     // Neither learned term nor the optional linear mix can contribute.
     // On a partial reset keep exactly the original fractional hold.
     float measured = detailRatio();
+#ifdef ZSR_LINES2
+    // A well constrained turn supplies subpixel diversity even on
+    // smoothed inputs. Keep the existing reset and repeat decisions.
+    if (level==6 && flags && indexRef[int2(3,0)].z>.94 && trust>.99) {
+        float lift=smoothstep(.2,.48,indexRef[int2(3,0)].y)*smoothstep(.55,.74,measured);
+        measured=lerp(measured,max(measured,.90),lift);
+    }
+#endif
     float strokes = smoothstep(.766,.882,measured)*smoothstep(.50,.84,fixedStats.z);
     [branch] if (level==6 && (trust==0 || dep[int2(2,0)]==0 || measured<=floorRatio)) {
         float4 base = float4(showA[id.xy].rgb,1);
@@ -1205,6 +1572,12 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         gate = usable*lerp(gate*(1-auxGate.x),1,content*strength);
         gate = max(gate,usable*s.motion*diversity);
         gate *= 1-(1-content)*.4*(1-diversity);
+#ifdef ZSR_LINES3
+        float pin=screenPin(panel);
+        float4 fresh=recurrentPixel(s,q,measured,trust,diversity,auxGate,gate,fine,pin);
+        float activity=s.motion*strokes*(1.-pin);
+        out_color[id.xy]=resolvePixel(fresh,src[id.xy],s.hold,activity,measured);
+#else
         float alpha = 1-trust*gate*max(fine,auxGate.y);
 #ifdef ZSR_MATCH
         float4 guide;
@@ -1217,10 +1590,12 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         // Keep the reprojected colour term independent of this test.
         w.y *= smoothstep(.3025,12.25,65025*(q.scale*q.scale-.0009));
 #endif
+#endif
 #else
         gate *= dep[int2(2,0)]*(1-auxGate.x);
         float alpha = 1-gate*trust;
 #endif
+#ifndef ZSR_LINES3
         float3 rgb = s.base + gate*(w.x*s.past + w.y*q.scale*trust);
         // In a registered patch with unstable fine detail the old guard can
         // reject every dark wire sample against a bright background. Integrate
@@ -1247,6 +1622,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         out_color[id.xy] = resolvePixel(float4(rgb,alpha),src[id.xy],s.hold,activity,measured);
 #else
         out_color[id.xy] = lerp(float4(rgb,alpha),src[id.xy],s.hold);
+#endif
 #endif
         return;
     }

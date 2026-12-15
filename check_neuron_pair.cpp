@@ -1,5 +1,6 @@
 // Standalone host check for the lab adapter. No renderer or device needed.
 #include "neuron_pair.h"
+#include "bench/resident/adaptive/check_meter.h"
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -36,7 +37,7 @@ void same_as_full_render(int mode) {
     auto plans=std::make_unique<Plans>();
     auto fast=std::make_unique<State>(),full=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(4);
-    for (int scenario=0; scenario<4; ++scenario) {
+    for (int scenario=0; scenario<(mode>=59 ? 5 : 4); ++scenario) {
         for (int y=0; y<H; ++y) for (int x=0; x<W; ++x) {
             // More than two velocities exercise the general refinement path.
             int dx=scenario==1 ? (y/80)%4*5-9 : 0;
@@ -53,6 +54,14 @@ void same_as_full_render(int mode) {
             }
             a[index+3]=b[index+3]=255;
         }
+        if (scenario==4) {
+            // Modes 60 and 61 can use the plan for a fixed graphic. Test
+            // the very same case on the plan-free endpoint path.
+            fixture::diagonal(a,.067f,.21f*W);
+            fixture::diagonal(b,-.067f,.21f*W);
+            fixture::meter(a);
+            fixture::meter(b);
+        }
         // No output storage or rendering plans in the estimate-only path.
         Job first{fast.get(),a.data(),b.data(),nullptr,0,mode,2,false};
         Job second{full.get(),a.data(),b.data(),out.data(),0,mode,2,false};
@@ -65,13 +74,54 @@ void same_as_full_render(int mode) {
         if (!scenario) assert(!v.flags);
         if (scenario==1) assert((v.flags&mp::local) && left.needs_plans());
         if (scenario==2) assert(v.flags==mp::reset);
-        if (scenario==3 && mode==58) assert(v.flags & mp::camera);
+        if (scenario==3 && mode>=58) assert(v.flags & mp::camera);
+        if (scenario==4 && mode>=60) {
+            assert((v.flags & mp::camera) && left.camera.paired);
+            assert(!left.overlay && right.overlay);
+        }
+    }
+}
+// Reuse one endpoint state as the scroll speed and direction change.
+// Every vector maps the newest frame back to the previous one, in
+// sixteenths of an input pixel. No output phase is provided.
+void scroll_sequence() {
+    auto state=std::make_unique<State>();
+    auto levels=std::make_unique<Eighth[]>(2);
+    std::vector<uint8_t> a(bytes),b(bytes);
+    auto fill=[](std::vector<uint8_t>& dst,int offset) {
+        for (int y=0; y<H; ++y) for (int x=0; x<W; ++x) {
+            auto p=&dst[4*(W*y+x)];
+            for (int k=0; k<3; ++k) p[k]=value(x+96-offset,y,137*(k+1));
+            p[3]=255;
+        }
+    };
+    int offset=0;
+    unsigned frame=0;
+    fill(a,offset);
+    auto previous=mp::checksum(a.data());
+    for (int delta : {23,8,0,-8,-23}) {
+        offset+=delta;
+        fill(b,offset);
+        Job job{state.get(),a.data(),b.data(),nullptr,0,61,2,false};
+        Work work{job,levels.get(),3};
+        estimate(work);
+        auto current=mp::checksum(b.data());
+        auto v=describe(work,++frame,previous,current);
+        assert(v.matches(frame,previous,current));
+        assert(v.flags==(delta ? mp::local : 0u));
+        for (const auto& row:v.grid) for (const auto& sample:row) {
+            assert(sample.dx==-16*delta && !sample.dy);
+            assert(!sample.camera_x && !sample.camera_y);
+        }
+        a.swap(b);
+        previous=current;
     }
 }
 } // namespace
 
 int main() {
-    for (int mode : {56,57,58}) same_as_full_render(mode);
+    for (int mode : {56,57,58,59,60,61}) same_as_full_render(mode);
+    scroll_sequence();
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);

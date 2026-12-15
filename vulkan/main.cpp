@@ -1,18 +1,28 @@
 // Headless 540p or 720p to 1080p replay. No window, compositor, game or device service.
 #include "handoff.h"
+#include "stats.h"
 #include <memory>
 
 namespace zsr {
 static constexpr const char *usage =
     "usage: zsr [--input 540|720] [--half-controller] SHADERS MODEL CLIP MODE BACKEND OUTPUT.rgba|- PASSES [ABSOLUTE_DRIVER]\n"
+    "       zsr --shader-stats SHADERS [--driver ABSOLUTE_DRIVER] KERNEL [KERNEL ...]\n"
     "default: 540 for .z20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
     "mode: spatial, resolve, contour, resolve2, pivot, pivot2, lines (append -checked for 720p pair records or + for Detail or both)\n"
+    "       lines-wide uses an independent wide search at either scale, with optional +\n"
+    "       lines-bridge checks 720p motion pairs on two grids, with optional +\n"
+    "       lines2 and lines2-bridge add the experimental camera and reconstruction, also with +\n"
+    "       lines3 and lines3-bridge add the recurrent filter and parallax estimate, also with +\n"
     "--half-controller uses shaderFloat16 for the resolve2, pivot, pivot2 or lines networks\n"
     "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
     "         replay (correction stream), copy, copy-serial, dma, dma-serial (Android HTP context)";
 static void replay(int argc, char **argv) {
     if (argc == 2 && string(argv[1]) == "--help") {
         std::puts(usage);
+        return;
+    }
+    if (argc >= 2 && string(argv[1]) == "--shader-stats") {
+        shaderStats(argc, argv, usage);
         return;
     }
     unsigned height = 0;
