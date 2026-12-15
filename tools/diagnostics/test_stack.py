@@ -408,6 +408,66 @@ class StackedTurn(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nonfinite"):
             z.history_coverage(data.tobytes(), (0, 720), 0)
 
+    def test_regions_follow_output_centers_before_sampling_limits(self):
+        z = self.check
+        # Project into the previous frame analytically on the horizontal axis.
+        turn = (406, 45)
+        depth = z.output_history(turn, 0, 0)
+        self.assertEqual(depth.shape, (1080, 1920))
+        focal, yaw = z.geometry(*turn)
+        x = (np.arange(1920) + .5) * (2 / 3) - 640
+        a = np.arctan(x / focal)
+        want = sum((a + k*yaw <= np.arctan(639.5 / focal)) for k in (1, 2, 3))
+        np.testing.assert_array_equal(depth[540], want)
+        self.assertEqual(set(np.unique(depth[540])), {0, 1, 2, 3})
+        self.assertTrue((depth[:60] <= depth[540]).all())
+
+    def test_regions_conserve_error_and_cap_startup(self):
+        z = self.check
+        depth = np.array([[0, 1], [2, 3]], dtype="u1")
+        error = np.zeros((5, 2, 2, 3), "f")
+        error[:, 0, 1] = [-16, 1, 0]
+        error[:, 1, 0] = [17, -20, 9]
+        error[:, 1, 1] = [-100, 10, 0]
+        rows = z.region_errors(error, depth)
+        self.assertEqual([r["pixels"] for r in rows],
+                         [[4, 0, 0, 0], [1, 3, 0, 0], [1, 1, 2, 0], [1]*4, [1]*4])
+        self.assertEqual(rows[2]["over16"], [0, 0, 2, 0])
+        self.assertEqual(rows[-1]["rgb_sse"], [0, 257, 770, 10100])
+        for row, e in zip(rows, error):
+            self.assertEqual(sum(row["rgb_sse"]), float((e*e).sum()))
+            self.assertEqual(sum(row["over16"]), 2)
+        with self.assertRaisesRegex(ValueError, "grid"):
+            z.region_errors(error[:, :1], depth)
+        with self.assertRaisesRegex(ValueError, "prior views"):
+            z.region_errors(error, depth+1)
+
+    def test_regions_keep_warm_average_and_use_same_masks_on_both_sides_of_reset(self):
+        z = self.check
+        raw = np.zeros((z.COUNT, 1, 2, 4), dtype="u1")
+        labels = np.array([[1, 3]], dtype="u1")
+        frames = raw.copy()
+        frames[:] = np.arange(1, z.COUNT+1)[:, None, None, None]
+        reset = bytearray((z.COUNT-1)*z.RECORD)
+        reset[2*z.RECORD+16] = 4
+
+        def export(cmd, **kwargs):
+            return mock.Mock(stdout=bytes(reset) if cmd[-1] == "62" else bytes(len(reset)))
+
+        with mock.patch.object(z.subprocess, "run", export), mock.patch.object(z, "replay", return_value=frames), \
+                mock.patch.object(z, "render", side_effect=[raw, raw[..., :1]]*2), \
+                mock.patch.object(z, "output_history", return_value=labels) as geometry:
+            args = dict(method="lines", modes=(62, 63), both_bridges=True, lines4=True)
+            plain = z.compare("live", ["producer"], (36, 205), **args)
+            marked = z.compare("live", ["producer"], (36, 205), regions=True, **args)
+        geometry.assert_called_once_with((36, 205), 0, 0)
+        self.assertEqual(plain, {k: v for k, v in marked.items() if not k.endswith("_regions")})
+        rows = marked["lines4_bridge_regions"]
+        self.assertEqual(rows, marked["lines4_bridge_old_regions"])
+        self.assertEqual(rows[3]["pixels"], [0, 1, 0, 1])
+        self.assertEqual(rows[-1]["rgb_sse"], [0, 147, 0, 147])
+        self.assertAlmostEqual(marked["lines4_bridge"], np.mean(20*np.log10(255 / np.arange(5, 8))))
+
     def test_reference_stays_outside_the_replay(self):
         z = self.check
         raw = b"rgb data"

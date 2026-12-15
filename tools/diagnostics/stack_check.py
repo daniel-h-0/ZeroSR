@@ -216,21 +216,14 @@ def advect(field, xy):
     return xy + (1-dy)*low + dy*high
 
 
-def history_coverage(data, turn, degrees, *, roll=0):
-    """How many earlier frames can actually see each point on the dome?
+def inside(xy):
+    """The projected center can be sampled without clamping."""
+    return ((xy >= .5) & (xy <= (1279.5, 719.5))).all(axis=1)
 
-    Compare geometric access before trust, tap selection and any rejection.
-    Use input pixel centers as the bounds on *every* hop, including the first.
-    An out-of-bounds point cannot return even if a later step re-enters.
-    """
-    vectors = field_vectors(data)
+
+def visible_history(start, turn, degrees, roll):
+    """Count consecutive earlier views, returning the three-step projection too."""
     size = np.array((1280, 720))
-    y, x = np.mgrid[2:720:4, 2:1280:4]
-    start = np.column_stack((x.ravel(), y.ravel())).astype(float)
-
-    def visible(xy):
-        return ((xy >= .5) & (xy <= size-.5)).all(axis=1)
-
     # The test has a constant step. All four windows see the same true
     # projection. Rotate the original rays without clipping to the viewport.
     focal, yaw = geometry(*turn)
@@ -241,7 +234,49 @@ def history_coverage(data, turn, degrees, *, roll=0):
         ray = ray @ pose.T
         front = ray[:, 2] > 0
         ideal = ray[:, :2]*focal / np.where(front, ray[:, 2], 1)[:, None] + .5*size
-        actual += (actual == depth) & front & visible(ideal)
+        actual += (actual == depth) & front & inside(ideal)
+    return actual, ideal
+
+
+def output_history(turn, degrees, roll):
+    """Label output pixel centers for scoring, in bounded strips of rows."""
+    result = np.empty((1080, 1920), dtype=np.uint8)
+    for top in range(0, len(result), 60):
+        y, x = np.mgrid[top:top+60, :1920]
+        start = (np.column_stack((x.ravel(), y.ravel())) + .5) * (2 / 3)
+        steps, _ = visible_history(start, turn, degrees, roll)
+        result[top:top+60] = steps.reshape(y.shape)
+    return result
+
+
+def region_errors(error, history):
+    """Score all RGB pixels, including startup. Columns count possible prior views."""
+    if error.shape[1:] != (*history.shape, 3) or history.ndim != 2:
+        raise ValueError("expected RGB errors on the output grid")
+    if history.dtype != np.uint8 or (history > 3).any():
+        raise ValueError("expected zero to three prior views")
+    rows = []
+    for t, frame in enumerate(error):
+        labels = np.minimum(history, min(t, 3)).ravel()
+        squared = np.sum(np.square(frame, dtype=np.float32), axis=-1)
+        large = np.max(np.abs(frame), axis=-1) > 16
+        rows.append(dict(pixels=np.bincount(labels, minlength=4).tolist(),
+                         rgb_sse=np.bincount(labels, weights=squared.ravel(), minlength=4).tolist(),
+                         over16=np.bincount(labels[large.ravel()], minlength=4).tolist()))
+    return rows
+
+
+def history_coverage(data, turn, degrees, *, roll=0):
+    """How many earlier frames can actually see each point on the dome?
+
+    Compare geometric access before trust, tap selection and any rejection.
+    Use input pixel centers as the bounds on *every* hop, including the first.
+    An out-of-bounds point cannot return even if a later step re-enters.
+    """
+    vectors = field_vectors(data)
+    y, x = np.mgrid[2:720:4, 2:1280:4]
+    start = np.column_stack((x.ravel(), y.ravel())).astype(float)
+    actual, ideal = visible_history(start, turn, degrees, roll)
 
     counts = np.zeros((4, 4), dtype=np.int64)
     errors = []
@@ -250,7 +285,7 @@ def history_coverage(data, turn, degrees, *, roll=0):
         predicted = np.zeros_like(actual)
         for depth in range(3):
             xy = advect(vectors[end-1-depth], xy)
-            predicted += (predicted == depth) & visible(xy)
+            predicted += (predicted == depth) & inside(xy)
         counts += np.bincount(4*actual + predicted, minlength=16).reshape(4, 4)
         both = (actual == 3) & (predicted == 3)
         errors.append(np.linalg.norm(xy[both] - ideal[both], axis=1))
@@ -281,7 +316,7 @@ def replay(live, raw, motion, profile, *, field=False):
 
 def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
             degrees=0, roll=0, modes=(57, 58), wide_search=False, bridge=False, lines2=False,
-            lines3=False, fields=False, lines4=False, both_bridges=False, coverage=False):
+            lines3=False, fields=False, lines4=False, both_bridges=False, coverage=False, regions=False):
     bridge = bridge or both_bridges
     if (wide_search or bridge or lines2 or lines3 or lines4) and method != "lines":
         raise ValueError("wide search, bridge and versioned Lines profiles require Lines")
@@ -296,7 +331,8 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
     if len(modes) != 2 or modes[0] == modes[1]:
         raise ValueError("compare two distinct motion modes")
     variants = {f"mode{mode}": export(mode) for mode in modes}
-    start = 0 if roll else 4
+    labels = output_history(turn, degrees, roll) if regions else None
+    start = 0 if roll or regions else 4
     truth = render(turn, cables, reference=True, degrees=degrees, roll=roll)[start:].astype("f")
     result = {"displacement": turn[0], "curvature": turn[1], "degrees": degrees,
               "cables": cables, "method": method, "detail": detail}
@@ -335,8 +371,11 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
         rgb = replay(live, raw, data, profile)
         error = rgb[start:, :, :, :3] - truth
         mse = np.mean(error**2, axis=(1, 2, 3), dtype=np.float64)
+        if regions:
+            result[name + "_regions"] = region_errors(error, labels)
         if roll:
             result["frame_mse"][name] = mse.tolist()
+        if not start:
             mse = mse[4:]
         result[name] = float(np.mean(10*np.log10(255**2/mse)))
         if fields or coverage:
@@ -388,6 +427,8 @@ def main():
                         help="score refined vectors on pairs with a visible preceding surface")
     parser.add_argument("--coverage", action="store_true",
                         help="include --fields and trace three preceding observations through the fields")
+    parser.add_argument("--regions", action="store_true",
+                        help="score RGB by geometrically visible history, including startup")
     args = parser.parse_args()
     if (args.wide_search or args.bridge or args.both_bridges or args.lines2 or
             args.lines3 or args.lines4) and args.method != "lines":
@@ -410,7 +451,7 @@ def main():
                          detail=args.detail, method=args.method, degrees=degrees, roll=roll,
                          modes=modes, wide_search=args.wide_search, bridge=args.bridge,
                          lines2=args.lines2, lines3=args.lines3, lines4=args.lines4, fields=args.fields,
-                         both_bridges=args.both_bridges, coverage=args.coverage)
+                         both_bridges=args.both_bridges, coverage=args.coverage, regions=args.regions)
         print(json.dumps(result), flush=True)
 
 

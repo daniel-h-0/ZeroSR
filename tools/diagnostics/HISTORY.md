@@ -36,9 +36,32 @@ The top three cells in the last column sum to 41,557. The 7,184 valid paths surv
 
 These counts measure geometric access **before** sample rejection. Independent motion produced many more false paths but a better image. An inactive vector can point to the same pixel and pass the bounds check even when the renderer gives history no weight. The counts alone cannot explain the image loss or justify a new rejection rule.
 
+### Error by available history
+
+On the same smooth turn, **529 of 600** large errors occurred on points visible in exactly two preceding views. This band accounts for about 32% of the output pixels. None of the large errors fell in the thin strip visible in all three prior views. Independent motion had no errors above the threshold on these frames.
+
+![Position of RGB errors over 16 in frames 4 through 6, colored by the number of earlier views](history-regions.svg)
+
+Gold dots mark positions where at least one RGB channel differs from the reference by **more than 16** levels out of 255. One position exceeded the threshold twice. The diagram uses the mode 64 replay. The region scores matched mode 63 in all seven frames.
+
+| Earlier views | Pixel samples, frames 4–6 | Independent PSNR, dB | Mode 64 PSNR, dB | Mode 64 errors over 16 |
+|---|---:|---:|---:|---:|
+| 0 | 2,099,538 | 48.57 | 47.85 | 2 |
+| 1 | 1,928,694 | 48.54 | 45.95 | 69 |
+| 2 | 2,005,068 | 48.68 | 41.45 | 529 |
+| 3 | 187,500 | 48.28 | 45.15 | 0 |
+
+In frames 0–3, the mode 64 replay had 112 large errors, all in frame 3. Independent motion had none. Startup and later frames have different amounts of available history.
+
+The scorer projects each 1080p pixel center into earlier 720p views using the known camera rotation. It stops on the first exit from the input pixel centers or the first point behind the camera. The first frame can only have zero earlier views. The next frame has at most one. This geometric test is the same for every search method, including after a reset.
+
+These counts measure **which history could exist**. The [vector test above](#smooth-horizontal-turn) measures which paths the search found. Neither reveals how much history the renderer actually blended. The concentration of errors identifies a region to inspect before changing the blending rules.
+
 ### Rolling turn
 
 Only the last of the six exported records changed between modes 63 and 64 on rolling case 22. The first six frame errors matched. The change on the final frame lowered the three-frame mean by 0.0021 dB. This is a small regression on one selected path. The [separate software Vulkan replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-64-gallery/bench/resident/adaptive/stack/README.md#rotation-tests) reports final-frame scores.
+
+The [region counts](history.json) also isolate the last-frame difference on D3D11. In frames 4–6, mode 63 had 128,116 errors over 16 and mode 64 had 128,138. The final frame accounts for the entire change. The largest increase was in the three-view region, where the count rose by 37.
 
 ### Vulkan replay on the same GPU
 
@@ -59,13 +82,21 @@ Build the adapter with the [matching Neuron+ headers](../../vulkan/README.md#opt
 ```powershell
 $test = './tools/diagnostics/stack_check.py'
 python ./tools/diagnostics/test_stack.py
-python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --smooth --case 2
-python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --rolling --case 22
+python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --regions --smooth --case 2
+python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --regions --rolling --case 22
 ```
 
 * `--case` takes a zero-based index within the chosen set. Omit it for the first route or use `--all` for the full set. Choose horizontal by default or specify `--diagonal`, `--wide` or `--rolling`.
 * `--both-bridges` preserves each producer's own reset flags. Read `lines4` for independent motion, `lines4_bridge_old` for the first estimator and `lines4_bridge` for the second. The `mode63` and `mode64` keys use the separate checked path.
 * `--coverage` includes `--fields`. It follows a 320 × 180 grid by bilinear sampling. Motion diagnostics skip explicit resets and image scoring continues. The camera geometry and withheld samples remain with the scorer.
+
+### Reading the region scores
+
+Add `--regions` with or without `--coverage`. The scorer returns seven rows in `lines4_regions`, `lines4_bridge_old_regions` and `lines4_bridge_regions`, including startup. The [saved results](history.json) group each profile’s rows under `regions`. The four columns represent zero through three earlier views.
+
+* `pixels` sums to 2,073,600 in each frame. A column with no pixels has no defined mean error.
+* `rgb_sse` sums the squared errors over the three channels. For the regional PSNR table, pool each column across frames 4–6. Divide by three times the matching pixel count for MSE, then compute `10 × log10(255² / MSE)`.
+* `over16` counts pixel samples above the channel threshold. For the standard full-frame PSNR, sum all columns **within each frame**, convert each frame's error to dB and average frames 4–6. Keep frames 0–3 separate.
 
 ## Earlier desktop measurements
 
