@@ -4,6 +4,12 @@
 
 This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock and Sintel models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
 
+## Lines 4 in Arena 0.8.0
+
+Press **P** to compare Lines 3 with Lines 4. Use **F** to freeze a frame and hold the right mouse button to inspect a moving edge. Lines 4 now gives less weight to older samples as they leave the sampling area. After a scene cut it waits for two trusted motion estimates before using the wider brightness range.
+
+To compare Lines 4 in 0.7.0 and 0.8.0 directly, open the [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.8.0/ZeroSR-Lines.html). Keep the extracted versions in separate folders. The change is in `recurrent.hlsl`.
+
 ## Lines 4 in Arena 0.7.0
 
 Press **P** for Lines 3 and Lines 4, then **V** to switch camera paths. Lines 4 now checks the camera fit against both input images during fast turns. On a pure roll it adjusts the angle alone. Use the [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html) to compare the same Lines 4 model in two releases. Extract each version separately so the executable loads its own shaders.

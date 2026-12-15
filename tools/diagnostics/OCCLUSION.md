@@ -4,7 +4,20 @@
 
 When a moving object disappears, ZeroSR can have several recent views of the object and none of the surface behind it. This test tracks the exposed background separately from the visible object, its outline and incoming scenery at the screen edge.
 
-## First visible frame
+## Arena 0.8.0
+
+The [eight sharp cases](occlusion-080.csv) compare Arena 0.7.0 with 0.8.0 (research revision `e0590124`) on an RTX 5080 using D3D11, 720p input and stock ZeroSR15. Each run starts with an empty history. The clean replay uses the same camera without the moving objects. Each replay estimates its own motion.
+
+Across all seven frames of each case, 8,092,619 positions fell within the first three frames after exposure. Each cell counts positions with a difference greater than 16 levels in any RGB channel, from 0.7.0 to 0.8.0.
+
+| Motion | Compared with clean replay | Compared with 1080p reference |
+|---|---:|---:|
+| Independent | 78,030 → 76,501 | 259,026 → 259,403 |
+| Neuron+ mode 64 | 91,204 → 89,511 | 279,514 → 279,412 |
+
+Independent motion brought the output closer to the clean replay, yet **377 more positions** exceeded the reference threshold. The clean replay has errors of its own. Total squared RGB error against the reference fell by 0.14% with independent motion and 0.13% with mode 64. In the separate band around moving edges the reductions were 0.79% and 0.97% respectively.
+
+## First visible frame in Arena 0.7.0
 
 On sharp case 1, adding Neuron+ mode 65 increased the number of errors on newly exposed background from 16,518 to 18,095. **1,280 of the 1,577 extra errors occurred on frame 5**, when every test object disappeared at once. Both shared modes made 4,618 errors on that frame against 3,338 with independent motion. Switching from mode 64 to 65 removed only nine errors across all first exposures.
 

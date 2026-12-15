@@ -1,12 +1,22 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.8.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
 
-[Shared motion on foliage](docs/progress/gale/README.md) compares a one-frame error on OpenMW’s Gale route. The [occlusion test](tools/diagnostics/OCCLUSION.md) measures how long errors last when moving objects uncover the background.
+## Short histories in Arena 0.8.0
+
+[**Compare the outputs offline**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.8.0/ZeroSR-Lines.html) · [Results and regressions](docs/progress/history/README.md) · [Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.8.0/ZeroSR-Tools-Windows-x64.zip) · [Run the boundary test](tools/diagnostics/README.md#sampling-boundaries)
+
+On Gale, a leaf briefly turns bright during a camera turn. The same Neuron+ mode 64 motion records produced both images below. At the center of frame 7 the green value changed from 189 to 45. The reference is 42.
+
+Arena 0.7.0 | Arena 0.8.0 | Reduced 4K
+:---:|:---:|:---:
+<img width="260" src="docs/progress/history/leaf-070.png" alt="Gale leaf edge in Arena 0.7.0"> | <img width="260" src="docs/progress/history/leaf-080.png" alt="Gale leaf edge in Arena 0.8.0"> | <img width="260" src="docs/progress/history/leaf-truth.png" alt="Gale frame 7, reduced 4K render">
+
+Select **4× zoom** in the viewer to compare the marked pixel across frames. Lines 4 now weights the four older samples by their distance from the projected location. It checks the two preceding frame pairs before trusting the wider brightness range after a cut. The change improved 64 of 75 desktop replays. The average gains were small. [Thin wires on Lee](docs/progress/history/README.md#fence-and-wires-on-lee) got worse.
 
 ## Fast camera turns in Arena 0.7.0
 
@@ -58,7 +68,7 @@ Lines 3 revises the camera fit and uses a recurrent filter to control how much c
 
 ## Tools
 
-[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
+[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.8.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
 
 Extract the whole ZIP, then open **live.exe** for a live **Lines 2 vs Lines 3** split. Press **F6** for stock vs Sintel, **P** for Lines 3 vs Lines 4, **E** to restore the original split or **S** for Pivot 2 vs Lines. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
 

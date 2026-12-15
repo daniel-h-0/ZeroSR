@@ -180,13 +180,40 @@ float phaseSupport(PhasePatch q,float4 camera,float energy,float measured,float 
     return lerp(current*(1.-protect),1.,(1.-veto)*strict*target);
 }
 
-// A clean camera fit can constrain a new edge with just two or three
-// views. Require a sharp input and no strong screen-locked edges. A
-// change in mean brightness is less convincing with a poor local fit.
+// With fewer than four views, a single bad match can dominate the result.
+// The far column or row of the previous 2x2 patch changes at a texel
+// boundary. Interpolate the signed luma residual at the projected site
+// so the departing taps have zero weight there.
 float shortWindow(HistorySample s, PhasePatch q, float reliable) {
     float sharp=1.-smoothstep(.145,.25,dep[int2(5,0)]);
     float moving=1.-smoothstep(.04,.16,q.stationary);
-    float change=smoothstep(.047,.19,abs(dot(q.ra-q.rb,.25)));
+    float2 pair=lerp(q.rb.xz,q.rb.yw,q.e.z);
+    float prior=lerp(pair.x,pair.y,q.e.w);
+    // The luma of the spatial prediction is already in q.h.x. Remove
+    // the shift before measuring tint to avoid keeping the projection's
+    // three color residuals live across the whole learned path.
+    float lumaShift=dot(s.prior.rgb,K709)-q.h.x;
+    float3 color=abs((s.prior.rgb-lumaShift)-s.base);
+    float tint=10.*max(color.r,max(color.g,color.b));
+    float chroma=smoothstep(.25,.70,tint);
+    float change;
+    // spp counts resident frames, including those from before a shader-
+    // detected cut. Follow both links so the new shot starts cold.
+    bool ready=spp>=3 && phaseTrust[int2(0,0)]>.99 && phaseTrustOlder[int2(0,0)]>.99;
+    [flatten] if (!ready) {
+        // At startup and after a cut there is little independent support.
+        float mismatch=smoothstep(.30,.84,8.*abs(lumaShift))*s.a.z;
+        change=max(smoothstep(.047,.19,abs(prior-dot(q.ra,.25))),
+                   mismatch*smoothstep(.15,.45,tint));
+    } else {
+        // A thin edge may straddle light and dark samples. Allow either
+        // within the current patch unless the local field is also poor.
+        float2 lo=min(q.ra.xy,q.ra.zw), hi=max(q.ra.xy,q.ra.zw);
+        float clipped=clamp(prior,min(lo.x,lo.y),max(hi.x,hi.y));
+        float conflict=max(smoothstep(.09,.28,abs(prior)),chroma);
+        change=max(smoothstep(.047,.19,abs(prior-clipped)),
+                   smoothstep(.48,.94,s.a.w)*conflict);
+    }
     float luma=1.-smoothstep(.07,.27,s.a.w)*change;
     return reliable*sharp*moving*luma;
 }
@@ -224,7 +251,8 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
     // Blend a short reconstruction into the existing guarded fallback.
     rgb=spatial;
     float reliable=smoothstep(.70,.95,camera.z)*(1.-smoothstep(.055,.125,camera.x));
-    float window=q.l.w>0 ? 0. : shortWindow(s,q,reliable);
+    float window=0.;
+    [branch] if (q.l.w==0 && reliable>0.) window=shortWindow(s,q,reliable);
     float carry=q.l.w>0 ? .43 : lerp(.43,.80,reliable);
     bool project=(q.l.w>0 || window>.001) && s.prior.a>0 && trust>.99 && gate*trust>.001 &&
                  (s.b.w>=.15 || s.b.x>=.28) && (s.motion>=.15 || s.b.x>=.27);

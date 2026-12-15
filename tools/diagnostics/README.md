@@ -13,6 +13,19 @@ $tests = (Resolve-Path .\tools\diagnostics).Path
 python "$tests/test_charts.py" -v
 ```
 
+## Sampling boundaries
+
+[boundary.py](boundary.py) measures how much Lines 4 changes when the newest history lookup moves by a fraction of a pixel. Point `$live` at the extracted Arena 0.7.0 or 0.8.0 executable. Each clip folder needs at least two consecutive frames in `input.rgba`, tightly packed RGBA8 at 960 × 540 or 1280 × 720. The optional 720p [bridge](../../vulkan/README.md#optional-zerofg-motion) also needs `motion.bin`.
+
+```powershell
+python tools/diagnostics/boundary.py $live $clip 540 --detail
+python tools/diagnostics/boundary.py $live $gale 720 --bridge --axis x
+```
+
+The probe copies the executable, shaders, model and clip into a temporary directory. For each axis it runs D3D11 twice, moving only the historical lookup by −0.002 and +0.002 input pixels. The first frame has no history and must match exactly. Later frames can carry earlier changes forward. Each position counts once per threshold, using the largest absolute channel difference.
+
+Compare the [Lee results](boundary-lee.json) with the [roof detail](../../docs/progress/history/README.md#sampling-across-a-roof-edge). The probe measures stability. Judging the color also requires an independent reference image.
+
 ## Occlusion
 
 [Background recovery](OCCLUSION.md) measures the first three frames after a moving object uncovers the background. Run `python tools/diagnostics/occlusion_check.py $live --case 1` to get per-frame counts with independent motion. The [Gale replay](../../docs/progress/gale/README.md) shows a separate leaf-edge example from OpenMW.

@@ -145,6 +145,26 @@ Two uncached offline Turnip compiles for Adreno 740 agreed. STP and LDP count sp
 
 Only the three resolve modules changed among 68 validated SPIR-V modules. A desktop Vulkan turn followed by a stop differed from 0.3.0 by at most one RGB level across 540p and 720p inputs and all three controller settings. The separate 12-run D3D11 study measured less than 0.000005 dB change in warm PSNR with independent motion and Detail off.
 
+### Short histories in Arena 0.8.0
+
+The [Lee roof](../docs/progress/history/README.md#sampling-across-a-roof-edge) shows why the [previous position](#sampling-boundary-on-lee) matters. Lines 4 now interpolates the four older samples at the projected point. After a cut, it checks two motion records before using the wider brightness range. The change leaves the network weights, motion format and number of dispatches intact.
+
+[Twenty desktop replays](short-history.csv) compare D3D11 with three Vulkan controllers on the compact spatial path at `e0590124`. The tests cover Lee, Gale, Cinder, Dive and Heel on an RTX 5080. At 720p they include both independent motion and Neuron+ mode 64. Detail is enabled in the rows marked `1`. The scores use the [same warm frames and reduced 4K reference](../docs/progress/history/README.md#fifteen-openmw-routes) as the D3D11 comparison. The channel differences cover all 24 frames.
+
+* For all three controllers, warm RGB PSNR differed from D3D11 by less than 0.00142 dB. Individual pixels could still differ substantially.
+* On Lee at 540p, the largest full precision Vulkan difference from D3D11 fell from 81 levels in 0.7.0 to 30 with Detail on, and from 74 to 25 with Detail off. The largest remaining difference across the 20 replays was 72 on Gale with one sample and mode 64.
+* Packed and half precision differed by at most 0.01448 levels on average per replay. The largest individual difference was 64 on Gale with 4× MSAA.
+
+The Vulkan fast suite passed at both input heights. Separate D3D11 and packed Vulkan tests checked recovery after a scene cut with Detail on and off. At 720p an explicit motion reset between two identical images also cleared history.
+
+Only the three resolve shaders below changed among the 69 validated modules. Two cold compilations with Turnip targeting Adreno 740 gave the same counts. These offline compiler results cannot predict frame time on the handheld.
+
+| Module | Instructions, 0.7.0 → 0.8.0 | Registers | Maximum waves | STP/LDP |
+|---|---:|---:|---:|---:|
+| `Line4HistoryResolve` | 9,597 → 9,681 | 48 | 4 | 0/0 |
+| `Line4HistoryResolve16` | 8,879 → 8,964 | 48 | 4 | 0/0 |
+| `Line4PackedHistoryResolve16` | 8,447 → 8,509 | 32 | 6 | 0/0 |
+
 ### Short histories in Arena 0.6.0
 
 The offline Turnip compiler study for Adreno 740 compared the 0.5.0 shaders with the short-history changes in research revision `6ccd3d32`. Four of 68 modules changed. Two uncached compiles agreed. Register counts, maximum waves and spill instruction counts stayed the same for these four modules.

@@ -2,6 +2,8 @@
 
 [ZeroSR](../../../README.md) · [OpenMW camera paths](../README.md#additional-openmw-camera-paths) · [Scores and hashes](../../../tools/diagnostics/motion-65.json) · [Occlusion test](../../../tools/diagnostics/OCCLUSION.md)
 
+This page compares motion providers in **Arena 0.7.0**. The [0.8.0 comparison](../history/README.md#foliage-on-gale) holds motion fixed and changes the upscaler.
+
 On the Gale route in OpenMW, a gap in the leaves flickers for one frame. Compare the **center of the middle row**. Mode 64 brings bright sky into the foliage. Mode 65 keeps the leaf dark. Both versions lose fine detail along the edges.
 
 ## Frames 6 to 8

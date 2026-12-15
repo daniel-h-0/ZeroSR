@@ -24,9 +24,15 @@ def pack(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New .html file to create")
-    parser.add_argument("--camera", action="store_true", help="pack the 0.6.0 vs 0.7.0 turn comparison")
+    gallery = parser.add_mutually_exclusive_group()
+    gallery.add_argument("--history", action="store_true", help="pack the 0.7.0 vs 0.8.0 short history comparison")
+    gallery.add_argument("--camera", action="store_true", help="pack the 0.6.0 vs 0.7.0 turn comparison")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
-    result = pack(root / "camera" if args.camera else root)
+    if args.history:
+        root = root / "history"
+    elif args.camera:
+        root = root / "camera"
+    result = pack(root)
     with args.output.open("x", encoding="utf-8", newline="\n") as output:
         output.write(result)
