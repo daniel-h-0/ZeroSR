@@ -17,7 +17,7 @@ int check_arena() {
         if (app.ih!=size) throw Fail("R did not select the requested size");
         // Feed identical pixels to the split view and each standalone profile.
         // Check both sides after motion and color history have filled.
-        for (char selection : {'E','P'}) {
+        for (int selection : {int('E'),int('P'),VK_F6}) {
             key(selection);
             pick_scene(2);
             std::vector<Img> inputs;
@@ -26,10 +26,14 @@ int check_arena() {
                 inputs.push_back(read(R.color));
             }
             const Img split[] = {read(sides[0].out), read(sides[1].out)};
+            const int selected[] = {sides[0].way,sides[1].way};
             for (int method=0; method<2; ++method) {
+                choose(0,selected[method]);
+                const char *file = selection==VK_F6 && method==1 ? sintel_file() : direct_file();
+                if (cnns[ways[sides[0].way].arg].file!=file) throw Fail("wrong spatial model");
                 app.frame += 4;
                 app.burst_mode = BurstMode::Lines;
-                const int version=(selection=='E' ? 2 : 3)+method;
+                const int version=selection==VK_F6 ? 4 : (selection=='E' ? 2 : 3)+method;
                 app.lines2 = version==2;
                 app.lines3 = version==3;
                 app.lines4 = version==4;
@@ -47,7 +51,8 @@ int check_arena() {
             app.lines2 = app.lines3 = app.lines4 = app.wide_search = false;
             key(selection);
             settle();
-            if (!app.split || app.vivid || (selection=='E' ? !second(sides[0]) || !third(sides[1]) :
+            if (!app.split || app.vivid || (selection==VK_F6 ? !fourth(sides[0]) || !fourth(sides[1]) :
+                                  selection=='E' ? !second(sides[0]) || !third(sides[1]) :
                                   !third(sides[0]) || !fourth(sides[1])) ||
                 !has_line_fit(sides[0]) || !has_line_fit(sides[1]) ||
                 &line_motion(sides[0]) == &line_motion(sides[1]))
@@ -76,8 +81,14 @@ int check_arena() {
         proc_body(hwnd, WM_KEYUP, 'Q', 0);
         key(VK_TAB); settle();
         if (app.blink || !app.split) throw Fail("split view did not return");
-        std::printf("%dp: all seven pairs, history, frozen detail and blink passed\n",size);
+        key(VK_F6);
+        settle();
         key('R');
+        settle();
+        if (cnns[ways[sides[0].way].arg].file!=direct_file() ||
+            cnns[ways[sides[1].way].arg].file!=sintel_file())
+            throw Fail("Sintel comparison did not follow the input size");
+        std::printf("%dp: all eight pairs, history, frozen detail, blink and scale change passed\n",size);
     }
     settle();
     if (app.ih!=720 || !use_lines(sides[1])) throw Fail("return to 720p failed");

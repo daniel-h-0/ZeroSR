@@ -30,7 +30,22 @@
           "native": 34.5068
         },
         "lines4": {
-          "sha256": "e2912ec2a1171f2b54b8a0293a02993f27d92789c6b73b91a50c6d1b13b1211c"
+          "sha256": "e2912ec2a1171f2b54b8a0293a02993f27d92789c6b73b91a50c6d1b13b1211c",
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "psnr": 37.1021724,
+          "native": 35.3005037,
+          "truth_sse": 1558464952,
+          "native_sse": 2359738691
+        },
+        "sintel": {
+          "sha256": "ed572eafe16881003ea95bd548e022987f82a1dbad47f8049be1eb52037d4068",
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "psnr": 37.1890836,
+          "native": 35.3516998,
+          "truth_sse": 1527586885,
+          "native_sse": 2332084636
         }
       }
     },
@@ -60,7 +75,22 @@
           "native": 41.0326
         },
         "lines4": {
-          "sha256": "ac09c1d12b37f4feab5a93620ad65bd7fd8af5df2acc78b06b7aa54c086d3819"
+          "sha256": "ac09c1d12b37f4feab5a93620ad65bd7fd8af5df2acc78b06b7aa54c086d3819",
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "psnr": 41.9266445,
+          "native": 41.458994,
+          "truth_sse": 513156495,
+          "native_sse": 571498222
+        },
+        "sintel": {
+          "sha256": "44cae1a2309efcdfa79ca663fcec2e1816ff567561b41f8a96e35bc65f707926",
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "psnr": 42.0085525,
+          "native": 41.5287473,
+          "truth_sse": 503569055,
+          "native_sse": 562392544
         }
       }
     },
@@ -90,7 +120,22 @@
           "native": 36.5743
         },
         "lines4": {
-          "sha256": "267474dfc3040c9e84b6d252dc7f6d6d4f3ba8d4579009dce49077aeaaa64dd4"
+          "sha256": "267474dfc3040c9e84b6d252dc7f6d6d4f3ba8d4579009dce49077aeaaa64dd4",
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "psnr": 40.6134632,
+          "native": 37.2192612,
+          "truth_sse": 694333249,
+          "native_sse": 1517009038
+        },
+        "sintel": {
+          "sha256": "6bc5b5c95e8820e9245f1ad1bd51a8ff1a5b31b163fd767e813cf4ecaea7c037",
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "psnr": 40.6836598,
+          "native": 37.273488,
+          "truth_sse": 683200698,
+          "native_sse": 1498185131
         }
       }
     },
@@ -120,7 +165,22 @@
           "native": 41.0372
         },
         "lines4": {
-          "sha256": "c37bcbdd2b44bb8cd68d8aed6dc9e4cfca8214657538f185cc968b7d0aaacae2"
+          "sha256": "c37bcbdd2b44bb8cd68d8aed6dc9e4cfca8214657538f185cc968b7d0aaacae2",
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "psnr": 41.3706267,
+          "native": 41.4205831,
+          "truth_sse": 583245793,
+          "native_sse": 576575221
+        },
+        "sintel": {
+          "sha256": "a0c528544a09fa7af41ecd1b123ba44bf2fd3e038942562e93b8ebc4e59292fe",
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "psnr": 41.452033,
+          "native": 41.5193976,
+          "truth_sse": 572414972,
+          "native_sse": 563604588
         }
       }
     },
@@ -150,7 +210,22 @@
           "native": 36.8679
         },
         "lines4": {
-          "sha256": "e6762cb2bb6c2cfeb07b47a487d3800e433c1f1dce9357317ce8a4efe43e4417"
+          "sha256": "e6762cb2bb6c2cfeb07b47a487d3800e433c1f1dce9357317ce8a4efe43e4417",
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "psnr": 41.2463237,
+          "native": 37.5848903,
+          "truth_sse": 600180553,
+          "native_sse": 1394521621
+        },
+        "sintel": {
+          "sha256": "71223a5d19fe5ed34cdefd8f510f0845047571b1a570e143dff9b82d22805ae3",
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "psnr": 41.3112347,
+          "native": 37.6371199,
+          "truth_sse": 591276771,
+          "native_sse": 1377851115
         }
       }
     }
@@ -165,12 +240,14 @@
         "gust-15-lines2.png",
         "gust-15-lines3.png",
         "gust-15-lines4.png",
+        "gust-15-sintel.png",
         "gust-15-truth.png"
       ],
       "mae": [
         2.3419,
         2.0485,
-        1.8467
+        1.8467,
+        1.8978
       ]
     },
     {
@@ -182,12 +259,14 @@
         "gust-lines2.png",
         "gust-lines3.png",
         "gust-lines4.png",
+        "gust-sintel.png",
         "gust-truth.png"
       ],
       "mae": [
         3.1302,
         2.2607,
-        2.1426
+        2.1426,
+        2.1671
       ]
     },
     {
@@ -199,12 +278,14 @@
         "gust-17-lines2.png",
         "gust-17-lines3.png",
         "gust-17-lines4.png",
+        "gust-17-sintel.png",
         "gust-17-truth.png"
       ],
       "mae": [
         3.1011,
         2.4963,
-        2.3288
+        2.3288,
+        2.3605
       ]
     },
     {
@@ -216,12 +297,14 @@
         "rush-6-lines2.png",
         "rush-6-lines3.png",
         "rush-6-lines4.png",
+        "rush-6-sintel.png",
         "rush-6-truth.png"
       ],
       "mae": [
         1.5834,
         1.2058,
-        1.1903
+        1.1903,
+        1.1813
       ]
     },
     {
@@ -233,12 +316,14 @@
         "rush-lines2.png",
         "rush-lines3.png",
         "rush-lines4.png",
+        "rush-sintel.png",
         "rush-truth.png"
       ],
       "mae": [
         1.7229,
         1.2736,
-        1.2052
+        1.2052,
+        1.1996
       ]
     },
     {
@@ -250,12 +335,14 @@
         "rush-8-lines2.png",
         "rush-8-lines3.png",
         "rush-8-lines4.png",
+        "rush-8-sintel.png",
         "rush-8-truth.png"
       ],
       "mae": [
         1.5618,
         1.3032,
-        1.2408
+        1.2408,
+        1.253
       ]
     },
     {
@@ -267,12 +354,14 @@
         "skiff-10-lines2.png",
         "skiff-10-lines3.png",
         "skiff-10-lines4.png",
+        "skiff-10-sintel.png",
         "skiff-10-truth.png"
       ],
       "mae": [
         3.4237,
         3.1149,
-        2.8853
+        2.8853,
+        2.9569
       ]
     },
     {
@@ -284,12 +373,14 @@
         "skiff-lines2.png",
         "skiff-lines3.png",
         "skiff-lines4.png",
+        "skiff-sintel.png",
         "skiff-truth.png"
       ],
       "mae": [
         3.7913,
         3.365,
-        3.1092
+        3.1092,
+        3.1967
       ]
     },
     {
@@ -301,12 +392,14 @@
         "skiff-12-lines2.png",
         "skiff-12-lines3.png",
         "skiff-12-lines4.png",
+        "skiff-12-sintel.png",
         "skiff-12-truth.png"
       ],
       "mae": [
         3.9538,
         3.642,
-        3.3852
+        3.3852,
+        3.4922
       ]
     },
     {
@@ -318,12 +411,14 @@
         "thicket-14-lines2.png",
         "thicket-14-lines3.png",
         "thicket-14-lines4.png",
+        "thicket-14-sintel.png",
         "thicket-14-truth.png"
       ],
       "mae": [
         2.6717,
         2.4125,
-        2.7388
+        2.7388,
+        2.7191
       ]
     },
     {
@@ -335,12 +430,14 @@
         "thicket-lines2.png",
         "thicket-lines3.png",
         "thicket-lines4.png",
+        "thicket-sintel.png",
         "thicket-truth.png"
       ],
       "mae": [
         3.1918,
         2.8605,
-        3.2129
+        3.2129,
+        3.1946
       ]
     },
     {
@@ -352,12 +449,14 @@
         "thicket-16-lines2.png",
         "thicket-16-lines3.png",
         "thicket-16-lines4.png",
+        "thicket-16-sintel.png",
         "thicket-16-truth.png"
       ],
       "mae": [
         3.2676,
         3.0493,
-        3.3723
+        3.3723,
+        3.3442
       ]
     },
     {
@@ -369,12 +468,14 @@
         "jetty-6-lines2.png",
         "jetty-6-lines3.png",
         "jetty-6-lines4.png",
+        "jetty-6-sintel.png",
         "jetty-6-truth.png"
       ],
       "mae": [
         3.5732,
         4.0086,
-        3.693
+        3.693,
+        3.6685
       ]
     },
     {
@@ -386,12 +487,14 @@
         "jetty-lines2.png",
         "jetty-lines3.png",
         "jetty-lines4.png",
+        "jetty-sintel.png",
         "jetty-truth.png"
       ],
       "mae": [
         3.8583,
         4.2544,
-        3.9038
+        3.9038,
+        3.8334
       ]
     },
     {
@@ -403,12 +506,14 @@
         "jetty-8-lines2.png",
         "jetty-8-lines3.png",
         "jetty-8-lines4.png",
+        "jetty-8-sintel.png",
         "jetty-8-truth.png"
       ],
       "mae": [
         4.1816,
         4.515,
-        4.1125
+        4.1125,
+        4.1059
       ]
     },
     {
@@ -420,12 +525,14 @@
         "wood-8-lines2.png",
         "wood-8-lines3.png",
         "wood-8-lines4.png",
+        "wood-8-sintel.png",
         "wood-8-truth.png"
       ],
       "mae": [
         1.719,
         1.9182,
-        1.9216
+        1.9216,
+        1.8764
       ]
     },
     {
@@ -437,12 +544,14 @@
         "wood-lines2.png",
         "wood-lines3.png",
         "wood-lines4.png",
+        "wood-sintel.png",
         "wood-truth.png"
       ],
       "mae": [
         1.7984,
         2.0728,
-        2.0352
+        2.0352,
+        1.9944
       ]
     },
     {
@@ -454,13 +563,36 @@
         "wood-10-lines2.png",
         "wood-10-lines3.png",
         "wood-10-lines4.png",
+        "wood-10-sintel.png",
         "wood-10-truth.png"
       ],
       "mae": [
         1.8321,
         2.0467,
-        2.0285
+        2.0285,
+        1.9997
       ]
     }
-  ]
+  ],
+  "replay_050": {
+    "version": "arena-v0.5.0",
+    "live_exe_sha256": "6a4c449e26415e7000e65e0620bcc9507cd0cf1bdb40faf85b36a180ae062219",
+    "backend": "D3D11, RTX 5080",
+    "profiles": [
+      "lines4",
+      "sintel"
+    ],
+    "motion": "independent",
+    "detail": false,
+    "frames": 24,
+    "skip": 4,
+    "border": 4,
+    "psnr": "RGB, 0–255, pooled SSE, reference = reduced 4K (psnr) or native 1080p (native)",
+    "mae_order": [
+      "lines2",
+      "lines3",
+      "lines4",
+      "sintel"
+    ]
+  }
 }

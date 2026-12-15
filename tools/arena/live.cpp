@@ -472,7 +472,7 @@ struct Side {
 Side sides[2];
 
 enum Profile { Rendered, Filtered, Projection, Burst, LinearArea, ResampledArea, DisplayArea, Automatic };
-enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23, Compare34 };
+enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23, Compare34, CompareSintel };
 struct App {
     int iw = 1280, ih = 720, ow = 1920, oh = 1080;
     bool capture_steps = false;
@@ -679,7 +679,8 @@ bool native_picture() {                  // the result's size drawn directly (or
     R.native_at = app.frame; return true;
 }
 bool compare_versions() {
-    return app.burst_mode == BurstMode::Compare23 || app.burst_mode == BurstMode::Compare34;
+    return app.burst_mode == BurstMode::Compare23 || app.burst_mode == BurstMode::Compare34 ||
+           app.burst_mode == BurstMode::CompareSintel;
 }
 bool wide_search() { return app.wide_search || compare_versions(); }
 bool flow(bool half = false) {            // the history shader does its own subpixel fit from level 1
@@ -841,7 +842,10 @@ bool use_resolve(const Side &s) {
 MotionHistory &line_motion(const Side &s) {
     return compare_versions() && &s == &sides[0] ? R.comparison : R.motion;
 }
-bool fourth(const Side &s) { return app.lines4 || (app.burst_mode == BurstMode::Compare34 && &s == &sides[1]); }
+bool fourth(const Side &s) {
+    return app.lines4 || app.burst_mode == BurstMode::CompareSintel ||
+           (app.burst_mode == BurstMode::Compare34 && &s == &sides[1]);
+}
 bool third(const Side &s) {
     return app.lines3 || (app.burst_mode == BurstMode::Compare23 && &s == &sides[1]) ||
            (app.burst_mode == BurstMode::Compare34 && &s == &sides[0]);
@@ -1289,6 +1293,7 @@ int direct_side() {
     return 0;
 }
 const char *direct_file() { return direct_side()==4 ? "ZeroSR20.z20" : "ZeroSR15.z15"; }
+const char *sintel_file() { return direct_side()==4 ? "Sintel20.z20" : "Sintel15.z15"; }
 // R can change the input while one or both sides use the direct core.
 // Switch both to the matching phase count, preserving single-view mode.
 void match_direct_scale() {
@@ -1301,7 +1306,9 @@ void match_direct_scale() {
         if (network<0 || network>=int(cnns.size())) continue;
         const int old = cnns[network].directSide;
         if (!old || old==side) continue;
-        try { s.way = history_way(direct_network(here/direct_file())); }
+        const auto &file = cnns[network].file;
+        const bool sintel = file=="Sintel15.z15" || file=="Sintel20.z20";
+        try { s.way = history_way(direct_network(here/(sintel ? sintel_file() : direct_file()))); }
         catch (const std::exception &e) { set_note(e.what()); return; }
         s.timer = Timer(); s.ms = -1;
     }
@@ -1323,7 +1330,14 @@ void compare_resolve(bool compact = false, BurstMode comparison = BurstMode::Com
         try { right = history_way(direct_network(here/direct_file())); }
         catch (const std::exception &e) { set_note(e.what()); return; }
     }
-    choose(0,same_core ? right : left); choose(1,right);
+    if (comparison == BurstMode::CompareSintel) {
+        left = right;
+        try { right = history_way(direct_network(here/sintel_file())); }
+        catch (const std::exception &e) { set_note(e.what()); return; }
+    } else if (same_core) {
+        left = right;
+    }
+    choose(0,left); choose(1,right);
     app.reconstruction = Burst;
     app.burst_mode = compact && !same_core ? BurstMode::Resolve : comparison;
     app.motion = 1;
@@ -1428,6 +1442,7 @@ void overlay() {
             "Pairs     E   Lines 2  vs  Lines 3              S   Pivot 2  vs  Lines\n"
             "          H   Pivot    vs  Pivot 2              P   Lines 3  vs  Lines 4\n"
             "          G   Resolve 2  vs  Pivot              W   Contour  vs  Resolve 2\n"
+            "          F6  Stock    vs  Sintel               Lines 4 on both sides\n"
             "          Y   Resolve  vs  Contour              D   Detail on / off\n"
             "          R   720p / 540p input                 M   Temporal history on / off\n"
             "          B   Camera fit on / off               A   Input antialiasing\n\n"
@@ -1629,6 +1644,12 @@ LRESULT proc_body(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         }
+        case VK_F6:
+            if (!rep) {
+                if (direct_side()) compare_resolve(true, BurstMode::CompareSintel);
+                else set_note("F6 requires 540p or 720p input and 1080p output");
+            }
+            break;
         case 'N': next_network(side); break;
         case 'Z': if (!rep) compare_zerosr(shift); break;
         case 'X': if (!rep) compare_resolve(shift); break;
@@ -2171,7 +2192,7 @@ int wmain(int argc, wchar_t **argv) {
     const std::wstring mode = argc > 1 ? argv[1] : L"";
     if (mode==L"--help") {
         std::puts("ZeroSR Upscaler Arena\n"
-                  "  live.exe                                  E: Lines 2 vs 3, P: Lines 3 vs 4, F1 for controls\n"
+                  "  live.exe                                  E: Lines 2 vs 3, P: Lines 3 vs 4, F6: stock vs Sintel, F1 for controls\n"
                   "  live.exe --check                          exercise pairs and controls in a hidden window\n"
                   "  live.exe --benchmark                      540p and 720p fast turn, no output files\n"
                   "  live.exe --window-shots DIR [--size 540|720] [--scene N | --video FILE] [--at SEC]\n"

@@ -1,20 +1,45 @@
-# Lines 2, 3 and 4 reconstruction quality
+# OpenMW reconstruction quality
 
-[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
+[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.5.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
 
-[Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
-
-Lines 3 reduces the gaps in the Ebonheart rigging and the duplicate outline around the Balmora crosshair. It also introduces bright specks in shadow and distorts part of the rail at the left edge of the Jetty frame.
+[Stock and Sintel](#stock-and-sintel) · [Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
 
 Each comparison covers a 192 × 96 crop from an OpenMW render of *Morrowind*. The reference averages 2 × 2 blocks of an independent 3840 × 2160 render in display RGB. Scores under the crops give mean absolute RGB error on a 0–255 scale. Lower is better. Coordinates are relative to the upper left. Frame numbers start at zero.
 
 The offline viewer includes the previous and next frames for each crop. Open the downloaded file in a browser or use [index.html](index.html) with the PNGs in this directory.
 
+## Stock and Sintel
+
+**F6** in [Arena 0.5.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.5.0) changes only the spatial model between the two sides. Both use Lines 4, independent motion and Detail off. The [Sintel models](../../direct15/SINTEL.md) learn a correction to the current frame from luma patches. The temporal stage then sees a different starting image in each history.
+
+The release executable reproduced all five stock Lines 4 streams from 0.4.0 byte for byte on an RTX 5080 using D3D11. The Sintel models increased the full-frame score on each clip against both references. Changes are small. The crops show where the average misses a local loss.
+
+| Route and input | Stock vs reduced 4K | Sintel vs reduced 4K | Change | Stock vs native | Sintel vs native |
+|---|---:|---:|---:|---:|---:|
+| Gust-540 | 37.102 | 37.189 | +0.087 | 35.301 | 35.352 |
+| Rush-540 | 41.927 | 42.009 | +0.082 | 41.459 | 41.529 |
+| Skiff-720 | 40.613 | 40.684 | +0.070 | 37.219 | 37.273 |
+| Thicket-720 | 41.371 | 41.452 | +0.081 | 41.421 | 41.519 |
+| Jetty-720 | 41.246 | 41.311 | +0.065 | 37.585 | 37.637 |
+
+Values are RGB PSNR in dB, higher is better. Each clip has 24 frames. Skip the first four frames and four pixels at each edge, then pool squared RGB errors before converting to dB. The native reference is a separate 1080p render. The [measurements](measurements.json) include the executable, model and stream hashes and the error sums for both references.
+
+### Selected crops
+
+Mean absolute RGB error decreased in 11 of 18 crops and increased in seven. The Jetty rail improved in all three frames. Skiff and Gust regressed in all three. Switch between frames in the viewer to check whether a change persists.
+
+| Crop | Stock | Sintel | Reduced 4K |
+|---|---|---|---|
+| Jetty · frame 7 | ![Jetty stock](jetty-lines4.png) 3.9038 | ![Jetty Sintel](jetty-sintel.png) 3.8334 | ![Jetty reference](jetty-truth.png) |
+| Skiff · frame 11 | ![Skiff stock](skiff-lines4.png) 3.1092 | ![Skiff Sintel](skiff-sintel.png) 3.1967 | ![Skiff reference](skiff-truth.png) |
+
+The [model report](../../direct15/SINTEL.md#evidence-and-failure-cases) covers a wider set of scenes, including moving letters, cuts and multisampled input. The 540p model reduced median GPU time in a separate desktop Vulkan test. The 720p difference fell within run variation. Neither comparison measures handheld performance.
+
 ## Lines 4 results
 
 The Lines 4 images come from the [Arena 0.4.0 Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.4.0), with independent motion and Detail off on an RTX 5080. The [earlier viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) predates both the register optimization and the stroke filter.
 
-The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) switches between Lines 2 vs 3 and Lines 3 vs 4 without moving the selected frame. The same six crops and their neighboring frames are used for both pairs. Replaying the original inputs with the new Windows build reproduced all five Lines 3 stream hashes.
+The [0.4.0 viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.4.0/ZeroSR-Lines.html) switches between Lines 2 vs 3 and Lines 3 vs 4 without moving the selected frame. The same six crops and their neighboring frames are used for both pairs. Replaying the original inputs with the new Windows build reproduced all five Lines 3 stream hashes.
 
 Each value links to the original 192 × 96 PNG. The scores are mean absolute RGB error in that crop, out of 255. Lower is better.
 
@@ -78,6 +103,8 @@ In the Windows arena, press **P** to compare the two profiles. For a raw replay 
 For 540p use `540` and `ZeroSR20.z20`. The 720p `lines4-bridge` profile requires [matching pair records](../../vulkan/README.md#optional-zerofg-motion).
 
 ## OpenMW crops
+
+Lines 3 reduces the gaps in the Ebonheart rigging and the duplicate outline around the Balmora crosshair. It also introduces bright specks in shadow and distorts part of the rail at the left edge of the Jetty frame.
 
 ### Rope separation
 

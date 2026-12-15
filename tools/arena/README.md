@@ -2,7 +2,7 @@
 
 **Extract the whole ZIP into a writable folder and open `live.exe`.** The first launch compiles the shaders. Keep the window open while the console shows progress. Subsequent launches reuse the local cache.
 
-This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes both ZeroSR models. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
+This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock and Sintel models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
 
 ## Launchers
 
@@ -21,6 +21,7 @@ Drop a video, image or folder of pictures onto the window. The viewer reads pict
 | Key | Action |
 |---|---|
 | **E** | Lines 2 vs Lines 3, Detail off. The two sides share a motion search and maintain separate camera fits and history. |
+| **F6** | Compare stock on the left with Sintel on the right. Both use Lines 4 with Detail off. **R** changes both models to match the input size. **E** restores the default comparison. |
 | **P** | Lines 3 vs Lines 4, Detail off. Version 0.4.0 adds a learned filter for narrow strokes to the displayed Lines 4 image. It leaves the next frame’s history unchanged. Press **E** to return to the default pair. |
 | **S** | Pivot 2 vs Lines, Detail on (original comparison) |
 | **H**, **G**, **W**, **Y** | Step back through Pivot vs Pivot 2, Resolve 2 vs Pivot, Contour vs Resolve 2, Resolve vs Contour |
@@ -49,7 +50,7 @@ Open a shell in the extracted folder. Choose fresh output directories.
 .\live.exe --benchmark
 ```
 
-`--check` drives the seven built-in comparison pairs at both sizes in a hidden window. It compares both the E and P outputs against independent runs on the seventh frame and checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
+`--check` drives the eight built-in comparison pairs at both sizes in a hidden window. It compares both the E, P and F6 outputs against independent runs on the seventh frame and checks model selection, history, frozen Detail, blink and return to 720p. `--window-shots` also checks the plain 1:1 presented RGB result against side A. The per-size stills share one frozen frame. Video seeking and capture depend on the decoder. Use raw input for frame-exact repeats. `--shots DIR` is a separate sweep of individual baseline methods and any local comparison packs.
 
 The benchmark renders a 32-frame turn at a fixed simulation step with HUD and moving objects. Each method owns its motion search. After one warm-up pass the order alternates across four measured passes. It drops the first four frames of each pass and reports up to 112 valid GPU measurements per method and size. The intervals include motion and upscaling. Scene rendering, CPU waits and presentation are excluded. These desktop D3D11 times do not estimate handheld performance.
 
@@ -65,9 +66,25 @@ Use the same input layout as the Vulkan runner. Each directory needs `input.rgba
 
 `--sr-bench` requires at least six frames and saves no stream. `--sr-lab` writes to a profile subfolder such as `clip540\lines3\ZeroSR20.rgba` and refuses to replace an existing result. Budget 8,294,400 bytes per 1080p frame per method. A trailing plus sign enables Detail for profiles that support it. Matching 720p motion records also work with `lines-checked+`.
 
+### Optional Sintel models
+
+Press **F6** to try the models on a dropped video or one of the built-in scenes. Use **Q** to blink between results. Check thin lettering and recovery after cuts. The Sintel fits can soften text even when the average image score improves.
+
+For raw replay, copy the matching Sintel file from beside `live.exe` into a `cores` subfolder in the input folder. Use a fresh output path for each run.
+
+```powershell
+New-Item -ItemType Directory -Force .\clip540\cores, .\clip720\cores | Out-Null
+Copy-Item .\Sintel20.z20 .\clip540\cores
+Copy-Item .\Sintel15.z15 .\clip720\cores
+.\live.exe --sr-lab .\clip540 540 lines4 ZeroSR20.z20 Sintel20.z20
+.\live.exe --sr-lab .\clip720 720 lines4 ZeroSR15.z15 Sintel15.z15
+```
+
+See the [measurements and training recipe](https://github.com/daniel-h-0/ZeroSR/blob/arena-v0.5.0/direct15/SINTEL.md). Keep `NOTICE.txt` with the models.
+
 ## Motion diagnostics
 
-Version 0.4.0 includes `--sr-sweep` for generating 38-frame inputs with known motion. The [diagnostic guide](https://github.com/daniel-h-0/ZeroSR/tree/main/tools/diagnostics) covers the sweep renderer, `--sr-field` exports and the separate scorers. The original v0.2.0 ZIP predates the sweep renderer.
+Version 0.5.0 includes `--sr-sweep` for generating 38-frame inputs with known motion. The [diagnostic guide](https://github.com/daniel-h-0/ZeroSR/tree/main/tools/diagnostics) covers the sweep renderer, `--sr-field` exports and the separate scorers. The original v0.2.0 ZIP predates the sweep renderer.
 
 ## Optional comparison files
 

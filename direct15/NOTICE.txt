@@ -1,3 +1,11 @@
+The optional Sintel15.z15 and Sintel20.z20 fits use luma crops from
+Sintel, © copyright Blender Foundation | www.sintel.org
+https://durian.blender.org/sharing/ (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+Frames from https://media.xiph.org/sintel/sintel-4k-png/ were cropped,
+converted to luma and resampled to train spatial correction weights.
+See SINTEL.md for the recipe and evaluation.
+
 ZeroSR15 and ZeroSR20 use predictions from ArtCNN as training targets alongside
 supersampled synthetic renders. ArtCNN's original license follows.
 

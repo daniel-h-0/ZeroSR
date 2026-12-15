@@ -15,7 +15,7 @@ call "%VSTOOLS%\VC\Auxiliary\Build\vcvars64.bat" >nul || goto failed
 cl /nologo /std:c++17 /O2 /EHsc /MT /utf-8 /W3 /wd4996 /I. tools\arena\live.cpp /Fobuild\arena.obj /Febuild\arena\live.exe /link /SUBSYSTEM:CONSOLE /OPT:REF /OPT:ICF d3d11.lib dxgi.lib d3dcompiler.lib d2d1.lib dwrite.lib user32.lib advapi32.lib shell32.lib windowscodecs.lib ole32.lib mfplat.lib mfreadwrite.lib mfuuid.lib propsys.lib || goto failed
 
 for %%F in (lab live history history_weights area_weights art_area_weights phase_weights resolve_weights matched_weights lines line_weights turn recurrent_camera recurrent recurrent_weights stroke_weights) do copy /y "%%F.hlsl" build\arena\ >nul || goto failed
-for %%F in (tools\arena\crossing.hlsl tools\arena\sweep.hlsl tools\arena\Benchmark.cmd tools\arena\Capture.cmd tools\arena\README.md direct15\ZeroSR15.z15 direct15\ZeroSR20.z20 direct15\NOTICE.txt) do copy /y "%%F" build\arena\ >nul || goto failed
+for %%F in (tools\arena\crossing.hlsl tools\arena\sweep.hlsl tools\arena\Benchmark.cmd tools\arena\Capture.cmd tools\arena\README.md direct15\ZeroSR15.z15 direct15\ZeroSR20.z20 direct15\Sintel15.z15 direct15\Sintel20.z20 direct15\NOTICE.txt direct15\SINTEL.md) do copy /y "%%F" build\arena\ >nul || goto failed
 echo Ready: build\arena\live.exe
 popd
 exit /b 0
