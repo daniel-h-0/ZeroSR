@@ -121,7 +121,7 @@ const char *CS_ENTRIES[] = {"Render", "Gray", "Shrink", "Flow", "WideSeeds", "Wi
                             "R2HistoryConsensus", "R2HistoryCut", "R2HistoryResolve", "R2HistoryContour",
                             "LineHistoryGradient", "LineHistoryBridge", "LineHistoryRefine", "LineHistoryConsensus", "LineHistoryCut", "LineHistoryResolve", "LineHistoryContour",
                             "Line2HistoryCamera", "Line2HistoryConsensus", "Line2HistoryResolve",
-                            "Line4HistoryConsensus", "Line4HistoryResolve", "Line4HistoryContour",
+                            "Line4HistoryCamera", "Line4HistoryConsensus", "Line4HistoryResolve", "Line4HistoryContour",
                             "Line3HistoryCamera", "Line3HistoryConsensus", "Line3HistoryResolve",
                             "PvtHistoryCamera", "PvtHistoryConsensus", "P2HistoryCamera", "P2HistoryConsensus",
                             "Bilin", "Mitch", "Resample", "NnLuma", "NnConv1", "NnConv16", "NnAdd", "NnConvOut", "NnLast", "FoldY", "DirectY", "DirectY20", "CnnConv", "CnnConvG", "CnnConv3", "CnnAdd", "VideoArea"};
@@ -959,7 +959,8 @@ void run_history(Side &s) {
                     set(view);
                     B inputs;
                     if (third(s) || fourth(s)) inputs.T(6,edges[i]).T(7,edges[i^1]);
-                    run(third(s) || fourth(s) ? "Line3HistoryCamera" : second(s) ? "Line2HistoryCamera" :
+                    run(fourth(s) ? "Line4HistoryCamera" : third(s) ? "Line3HistoryCamera" :
+                        second(s) ? "Line2HistoryCamera" :
                         pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
                         inputs.T(11,R.localFlow).U(4,camera),8,8);
                 }

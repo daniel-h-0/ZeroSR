@@ -154,6 +154,7 @@ def check_history_layout(manifest):
                                ("Line3HistoryConsensus", "LineHistoryConsensus"),
                                ("Line3HistoryResolve", "LineHistoryResolve"),
                                ("Line3PackedHistoryResolve16", "Line3HistoryResolve16"),
+                               ("Line4HistoryCamera", "Line3HistoryCamera"),
                                ("Line4HistoryConsensus", "LineHistoryConsensus"),
                                ("Line4HistoryResolve", "LineHistoryResolve"),
                                ("Line4PackedHistoryResolve16", "Line4HistoryResolve16"),
@@ -217,14 +218,11 @@ def build(src, out, dxc, validator):
         jobs.append((p, p, 1, 1, 32))
     for p in ["HistoryGradient", "HistoryBridge", "HistoryRefine"]:
         jobs.append(("Line" + p, p, 1, 1, 32))
-    for prefix in ("Line2", "Line3"):
+    for prefix in ("Line2", "Line3", "Line4"):
         for p in ("HistoryCamera", "HistoryConsensus", "HistoryResolve"):
             jobs.append((prefix + p, p, 1, 1, 32))
         jobs.append((prefix + "HistoryResolve16", "HistoryResolve", 1, 1, 32))
-    # Lines 4 uses the same camera fit as Lines 3.
-    for p in ("HistoryConsensus", "HistoryResolve", "HistoryContour"):
-        jobs.append(("Line4" + p, p, 1, 1, 32))
-    jobs.append(("Line4HistoryResolve16", "HistoryResolve", 1, 1, 32))
+    jobs.append(("Line4HistoryContour", "HistoryContour", 1, 1, 32))
     for prefix in ("Line3", "Line4"):
         jobs.append((prefix + "PackedHistoryResolve16", "HistoryResolve", 1, 1, 32))
     for prefix in ("R2", "Line"):

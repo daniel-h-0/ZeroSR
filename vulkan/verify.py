@@ -212,7 +212,134 @@ def short_bridge_guard(call, tmp):
     print("Lines 4 bridge reset on a repeated endpoint and short history passed.")
 
 
+ROLL_ANGLES = (-52, -28, -9, 0, -5, -20, -44)
+
+
+def roll_frames(height, *, reference=False):
+    """A continuous camera roll that slows down, reverses, then speeds up."""
+    rows = 1080 if reference else height
+    width = rows*16//9
+    y, x = np.ogrid[:rows, :width]
+    x = (x.astype("f") + .5 - width/2) * (height/rows)
+    y = (y.astype("f") + .5 - rows/2) * (height/rows)
+    angles = np.deg2rad(ROLL_ANGLES).astype("f")
+    focal = height * .917
+    frames = np.empty((len(angles), rows, width, 4), dtype="u1")
+    for frame, angle in zip(frames, angles):
+        a, b = np.cos(angle), np.sin(angle)
+        dx, dy = a*x - b*y, b*x + a*y
+        u = np.arctan2(dx, focal) * focal
+        v = np.arctan2(dy, np.sqrt(dx*dx + focal*focal)) * focal
+        # A continuous, smooth signal on a sphere. Sample at the center
+        # of each pixel on both grids. No filtering or artificial jitter.
+        light = 120 + 19*np.sin(.027*u+.031*v) + 16*np.cos(.023*u-.042*v)
+        light += 21*np.sin(.081*u-.036*v) + 13*np.cos(.057*u+.096*v)
+        light += 17*np.sin(.13*u+.073*v) + 17*np.cos(.11*u-.149*v)
+        light += 12*np.sin(.25*v-.228*u) + 9*np.cos(.344*u-.208*v)
+        light += 14*np.sin(.726*u+.218*v) + 11*np.cos(.55*u-.649*v)
+        light += 8*np.sin(.95*u+1.27*v) + 7*np.cos(2.09*u-1.494*v)
+        frame[..., :3] = np.rint(np.clip(light, 0, 255))[..., None]
+        frame[..., 3] = 255
+    return frames
+
+
+def read_diagnostic(path, kind, height, count):
+    # Same little-endian pair layout as the Windows replay. Check the
+    # byte length first. fromfile can silently discard trailing bytes.
+    cells = height//4 * (height*4//9)
+    stride = 16 + (4*cells if kind == "field" else 0)
+    if count < 2 or path.stat().st_size != 4*(count-1)*stride:
+        raise AssertionError("wrong diagnostic length")
+    data = np.fromfile(path, "<f4").reshape(count-1, stride)
+    if not np.isfinite(data).all():
+        raise AssertionError("nonfinite camera or field")
+    if kind == "field":
+        v = data[:, 16:].reshape(-1, 4)
+        square = np.square(v[:, :2].astype("d")).sum(axis=1)
+        if not np.allclose(v[:, 3], square, rtol=2e-5, atol=1e-4):
+            raise AssertionError("inconsistent squared motion")
+    return data
+
+
+def roll_errors(data, height):
+    """Median and 95th percentile endpoint errors in the visible overlap."""
+    width = height*16//9
+    yy, xx = np.mgrid[2:height:4, 2:width:4]
+    xy = np.stack([xx.ravel()-width/2, yy.ravel()-height/2], axis=1)
+    actual = data[:, 16:].reshape(len(data), len(xy), 4)
+    results = []
+    # Frames sample R(angle) * p. A current sample at p came from
+    # R(current - previous) * p in the previous frame.
+    for field, delta in zip(actual, np.diff(np.deg2rad(ROLL_ANGLES)), strict=True):
+        a, b = np.cos(delta), np.sin(delta)
+        pos = xy @ [[a, b], [-b, a]]
+        visible = (np.abs(pos) < [width/2-2, height/2-2]).all(axis=1)
+        error = (pos - xy - field[:, :2])[visible]
+        results.append(np.percentile(np.linalg.norm(error, axis=1), [50, 95]))
+    return np.array(results)
+
+
+def diagnostic_guard(call, tmp, height):
+    # Include more than three pairs so the refined field wraps its ring.
+    # Compare an independent two-frame run to catch a stale first slot.
+    raw = roll_frames(height)
+    path, motion = tmp / "input.rgba", tmp / "motion.bin"
+    raw.tofile(path)
+    call("spatial", "16", "temporal profile", diagnostic="camera")
+    call("lines4", "16", "new output path", existing=True, diagnostic="field")
+    call("lines4", "16", "separate runs", trace=tmp / "unexpected", diagnostic="field")
+    mode = "lines4"
+    field = call(mode, "16", diagnostic="field")
+    print(height, "roll endpoint errors p50/p95", np.round(roll_errors(field, height), 4).tolist())
+    camera = call(mode, "16", diagnostic="camera")
+    if not np.array_equal(camera, field[:, :16]):
+        raise AssertionError("camera and field headers differ")
+    if not np.array_equal(field, call(mode, "wall-16", diagnostic="field")):
+        raise AssertionError("motion changed across submission strategies")
+    if np.array_equal(field[0, 16:], field[-1, 16:]):
+        raise AssertionError("motion ignored the roll reversal")
+    raw[:2].tofile(path)
+    if not np.array_equal(field[:1], call(mode, "16", diagnostic="field")):
+        raise AssertionError("first pair depends on future input")
+    if height == 720:
+        motion.write_bytes(records(raw[:2], []))
+        shared = call("lines4-bridge", "16", diagnostic="field")
+        if not np.array_equal(shared[:, :16], call("lines4-bridge", "16", diagnostic="camera")):
+            raise AssertionError("bridge camera and field headers differ")
+        motion.write_bytes(records(raw[:2], [1]))
+        call("lines4-bridge", "16", "uninterrupted clips", diagnostic="field")
+    raw[:1].tofile(path)
+    call(mode, "16", "at least two frames", diagnostic="camera")
+    print(height, "camera, refined field, submission and pair checks passed.", flush=True)
+
+
+def roll_guard(call, tmp, height):
+    # Check the fast pairs separately. In the middle the turn may be
+    # too small to distinguish confidently from other forms of motion.
+    raw = roll_frames(height)
+    np.concatenate((raw, raw[[-1, -1]])).tofile(tmp / "input.rgba")
+    cold = call("spatial", "16")
+    temporal = call("lines4", "16")
+    if not np.array_equal(temporal[0], cold[0]) or np.any(temporal[-2:] != temporal[-3]):
+        raise AssertionError("Lines 4 changed startup or drifted after roll")
+    if not np.array_equal(temporal, call("lines4", "wall-16")):
+        raise AssertionError("Lines 4 roll changed across submission strategies")
+    if np.array_equal(cold[1:3], temporal[1:3]):
+        raise AssertionError("Lines 4 lost history on the fast roll")
+    # The reference stays inside this process. Report quality separately
+    # from the startup, activity and synchronization checks above.
+    target = roll_frames(height, reference=True)
+    for label, result in (("spatial", cold), ("lines4", temporal)):
+        errors = []
+        for i in range(1, len(raw)):
+            delta = result[i, ..., :3].astype("f") - target[i, ..., :3]
+            errors.append(round(float(np.mean(delta**2, dtype=np.float64)), 5))
+        print(height, label, "roll RGB MSE after startup", errors)
+
+
 def rotation_guard(call, tmp, height, test_half=False):
+    diagnostic_guard(call, tmp, height)
+    roll_guard(call, tmp, height)
     texture_cut(call, tmp, height)
     texture_cut(call, tmp, height, "lines-wide")
     texture_cut(call, tmp, height, "lines2")
@@ -307,7 +434,7 @@ def exercise(exe, shaders, src, tmp, precisions):
     seq = 0
 
     def call(mode, precision, error=None, existing=False, passes=1, network=None, trace=None,
-             height=None, half=False, packed=False):
+             height=None, half=False, packed=False, diagnostic=None):
         nonlocal seq
         seq += 1
         path = tmp / f"{seq}.rgba"
@@ -318,6 +445,8 @@ def exercise(exe, shaders, src, tmp, precisions):
             options.append("--half-controller")
         if packed:
             options.append("--packed-controller")
+        if diagnostic is not None:
+            options.append("--sr-" + diagnostic)
         cmd = [exe, *options, shaders, network or model, tmp, mode, precision, path, str(passes)]
         env = os.environ.copy()
         env.pop("ZSR_TRACE", None)
@@ -332,6 +461,13 @@ def exercise(exe, shaders, src, tmp, precisions):
             return
         if r.returncode or "completed 1 passes" not in r.stdout:
             raise RuntimeError((cmd, r.returncode, r.stdout[-240:], r.stderr[-500:]))
+        if diagnostic is not None:
+            if "exclude startup and timings" not in r.stdout or "pass frame" in r.stdout:
+                raise AssertionError("invalid diagnostic timings")
+            count = (tmp / "input.rgba").stat().st_size // rgb[0].nbytes
+            data = read_diagnostic(path, diagnostic, rgb.shape[1], count)
+            path.unlink()
+            return data
         data = np.fromfile(path, "u1").reshape(-1, 1080, 1920, 4)
         path.unlink()
         if len(data) != (tmp / "input.rgba").stat().st_size // rgb[0].nbytes or not np.all(

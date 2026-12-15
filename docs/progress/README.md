@@ -1,6 +1,10 @@
 # OpenMW reconstruction quality
 
-[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
+[**Arena 0.7.0 fast camera turns**](camera/README.md) · [Download the latest comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html)
+
+## Arena 0.6.0 and earlier
+
+[ZeroSR](../../README.md) · **[Download the 0.6.0 comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
 
 [Arena 0.6.0](#lines-4-at-entering-edges) · [0.5.0 models](#stock-and-sintel) · [Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
 

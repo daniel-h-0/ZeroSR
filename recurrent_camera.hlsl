@@ -1,18 +1,22 @@
-// Lines 3 only. Both the rotation estimate and the direct registration
+// Lines 3 and 4. Both the rotation estimate and the direct registration
 // use input images or flow already resident in the replay.
 float3 basis2(float2 p);
 
-// Refine a weak turn with the luma gradients at its predicted locations.
+// Register a turn with the luma gradients at its predicted locations.
+// For a pure roll in Lines 4, solve for just the angle. The horizontal
+// basis makes its derivative the perpendicular to the rotated ray.
 // Reject mostly blank patches and far outliers in the normal equations.
 // The denominator for the final support is at least 5% of the 1024 sites.
-void verifyCamera(uint2 id,uint lane,inout float2 S,inout float b,inout float twist,
-                  float2 scales,float R,inout float2 confidence) {
+float verifyCamera(uint2 id,uint lane,inout float2 S,inout float b,inout float twist,
+                   float2 scales,float R,inout float2 confidence,bool pure,bool refine) {
     float2 S0=S;float tw0=twist, b0=b;
     float photoScore=0;
-    [loop] for (int it=0;it<4;++it) {
+    [loop] for (int it=0;it<(refine ? 2 : 4);++it) {
         float2 cs=float2(cos(twist),sin(twist));
         float v=max(.00001,length(S));
-        float2 d=S/v, e=orient(d,cs*float2(1,-1));
+        float2 d=S/v;
+        if (pure) d=float2(1.,0.);
+        float2 e=orient(d,cs*float2(1,-1));
         float2 n=rotate90(d),l=rotate90(e);
         float g=sqrt(1.+v*b/(R*R));
         float axis=v*b/(R*(1.+g));
@@ -21,7 +25,18 @@ void verifyCamera(uint2 id,uint lane,inout float2 S,inout float b,inout float tw
             // Stagger samples between iterations. This moves only the
             // measurement locations inside the two already-rendered images.
             float2 tile=cameraSite(id,j)/32;
+#ifdef ZSR_LINES4
+            // The original stagger repeats across lanes. For fast turns
+            // give each of the 32 x 32 cells its own sequence index.
+            float slot=id.x*31+id.y*7+j;
+            if (refine) {
+                float2 cell=floor(32.*tile);
+                slot=(cell.x+32.*cell.y)*3.+17.;
+            }
+            float2 jitter=frac(slot*float2(.382,.1173)+float(it)*float2(.619,.831))-.5;
+#else
             float2 jitter=frac((id.x*31+id.y*7+j)*float2(.382,.1173)+float(it)*float2(.619,.831))-.5;
+#endif
             float2 uv=tile+.55*jitter/32.;
             float2 q=(uv*2-1)*scales;
             float u=dot(q,e),t=dot(q,l);
@@ -35,12 +50,21 @@ void verifyCamera(uint2 id,uint lane,inout float2 S,inout float b,inout float tw
             float err=cur.x-prev.x;
             float gg=dot(grad,grad);
             float gc=dot(cur.yz,cur.yz);
+#ifdef ZSR_LINES4
+            // Start with a wider brightness tolerance. Once registered,
+            // downweight inconsistent samples more strongly.
+            float band=refine ? (it==0 ? .025 : .008) : .019;
+            float cut=refine ? .16 : .078;
+            float wt=rcp(1.+err*err/(band*band)+gg/(cut*cut));
+#else
             float wt=rcp(1.+err*err/(.019*.019)+gg/(.078*.078));
+#endif
             float2 jd=d+n*(t*b/(2.*g*R));
             float2 jn=n+(p*(b*t)-axis*(d*t+n*u))/v;
             float2 jb=p*u+n*(t*v/(2.*g*R));
             float2 jr=-d*t+n*(g*u)-p*(b*t/R);
             float4 x=float4(dot(grad,jd),dot(grad,jn),dot(grad,jb),dot(grad,jr))/z;
+            if (pure) x.xyz=0.;
             base.xyz+=wt*pivotOuter(x.xy);
             h.xyz+=wt*pivotOuter(x.zw);
             J+=wt*x.xyxy*x.zzww;
@@ -79,11 +103,12 @@ void verifyCamera(uint2 id,uint lane,inout float2 S,inout float b,inout float tw
         GroupMemoryBarrierWithGroupSync();
     }
     float valid=smoothstep(.29,.67,photoScore);
-    float amount=valid*(1.-smoothstep(.3,.5,confidence.y));
+    float amount=refine ? valid : valid*(1.-smoothstep(.3,.5,confidence.y));
     S=lerp(S0,S,amount);
     b=lerp(b0,b,amount);
     twist=lerp(tw0,twist,amount);
-    confidence.y=max(confidence.y,.56*valid);
+    if (!refine) confidence.y=max(confidence.y,.56*valid);
+    return valid;
 }
 
 // A local motion error in a thin repeating texture can mimic parallax.

@@ -322,7 +322,7 @@ class StackedTurn(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["both_bridges"], "--both-bridges" in args)
                 self.assertEqual(run.call_args.kwargs["coverage"], "--coverage" in args)
             with mock.patch("sys.stderr"):
-                for pair in [("61", "61"), ("60", "49"), ("61", "65")]:
+                for pair in [("61", "61"), ("60", "49"), ("61", "66")]:
                     with mock.patch("sys.argv", ["stack_check", "live", "producer", "--modes", *pair]), \
                             self.assertRaises(SystemExit):
                         z.main()

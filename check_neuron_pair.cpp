@@ -55,7 +55,7 @@ void same_as_full_render(int mode) {
             a[index+3]=b[index+3]=255;
         }
         if (scenario==4) {
-            // Modes 60 through 64 can use the plan for a fixed graphic. Test
+            // Modes 60 through 65 can use the plan for a fixed graphic. Test
             // the very same case on the plan-free endpoint path.
             fixture::diagonal(a,.067f,.21f*W);
             fixture::diagonal(b,-.067f,.21f*W);
@@ -76,7 +76,14 @@ void same_as_full_render(int mode) {
         if (scenario==2) assert(v.flags==mp::reset);
         if (scenario==3 && mode>=58) assert(v.flags & mp::camera);
         if (scenario==4 && mode>=60) {
-            assert((v.flags & mp::camera) && left.camera.paired);
+            assert(v.flags & mp::camera);
+            // Mode 65 replaces the paired fit with a lower-residual
+            // constrained fit on this diagonal. Both paths must agree.
+            assert(left.camera.paired==right.camera.paired);
+            if (mode==65) {
+                assert(!left.camera.paired && left.camera.continuity);
+                assert(left.camera.ratio<.13f && right.camera.ratio<.13f);
+            } else assert(left.camera.paired);
             assert(!left.overlay && right.overlay);
         }
     }
@@ -158,9 +165,9 @@ void scroll_sequence(int mode) {
 } // namespace
 
 int main() {
-    for (int mode : {56,57,58,59,60,61,62,63,64}) if (mode<=latest_mode) same_as_full_render(mode);
-    for (int mode : {61,62,63,64}) if (mode<=latest_mode) scroll_sequence(mode);
-    for (int mode : {62,63,64}) if (mode<=latest_mode) roll_sequence(mode);
+    for (int mode : {56,57,58,59,60,61,62,63,64,65}) if (mode<=latest_mode) same_as_full_render(mode);
+    for (int mode : {61,62,63,64,65}) if (mode<=latest_mode) scroll_sequence(mode);
+    for (int mode : {62,63,64,65}) if (mode<=latest_mode) roll_sequence(mode);
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);

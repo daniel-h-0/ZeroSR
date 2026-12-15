@@ -1,10 +1,22 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
+
+## Fast camera turns in Arena 0.7.0
+
+[**Compare the two versions offline**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Lines.html) · [Seven OpenMW replays](docs/progress/camera/README.md) · [Vulkan field export](vulkan/README.md#motion-diagnostics)
+
+Lines 4 now checks a fast turn against both real images. On a pure roll it adjusts only the angle. The 720p Lee replay gained 0.245 dB. The 540p Dive replay [lost 0.062 dB](docs/progress/camera/README.md#dive-regression).
+
+This Lee crop shows the left edge of frame 16. The blue pattern across the cliff is less pronounced in 0.7.0. Mean absolute RGB error is on a 0–255 scale, lower is better.
+
+0.6.0 · 2.2934 | 0.7.0 · 0.7734 | Reduced 4K
+:---:|:---:|:---:
+<img src="docs/progress/camera/lee-720-gain-16-060.png" width="300" alt="Lee cliff, Arena 0.6.0"> | <img src="docs/progress/camera/lee-720-gain-16-070.png" width="300" alt="Lee cliff, Arena 0.7.0"> | <img src="docs/progress/camera/lee-720-gain-16-truth.png" width="300" alt="Lee cliff, reference">
 
 ## Arena 0.6.0
 
@@ -44,7 +56,7 @@ Lines 3 revises the camera fit and uses a recurrent filter to control how much c
 
 ## Tools
 
-[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
+[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.7.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
 
 Extract the whole ZIP, then open **live.exe** for a live **Lines 2 vs Lines 3** split. Press **F6** for stock vs Sintel, **P** for Lines 3 vs Lines 4, **E** to restore the original split or **S** for Pivot 2 vs Lines. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
 
@@ -124,7 +136,7 @@ Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.
 - [Compare another model](comparison/README.md) using the same motion estimates, resets and reference frames. The optional training kit is a separate input.
 - [Build the headless Vulkan runner](vulkan/README.md) and run its regression suite without any game files. Use your own consecutive RGBA8 frames for visual comparisons.
 - The direct [1.5×](direct15/ZeroSR15.z15) and [2×](direct15/ZeroSR20.z20) models ship with their [ArtCNN notice](direct15/NOTICE.txt). Each predicts a brightness correction for an RGB reconstruction.
-- [Checked motion](vulkan/README.md#optional-zerofg-motion) reuses coarse estimates from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p. The default path estimates motion from color alone. In [24 controlled rolls](tools/diagnostics/README.md#shared-motion), mode 62 supplied all 144 camera records without a reset. The adapter also accepts modes 63 and 64. On one smooth camera turn, [529 of 600 large errors](tools/diagnostics/HISTORY.md#error-by-available-history) occurred where exactly two earlier views were available. Live exchange and its cost remain untested.
+- [Checked motion](vulkan/README.md#optional-zerofg-motion) reuses coarse estimates from [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) at 720p. The default path estimates motion from color alone. In [24 controlled rolls](tools/diagnostics/README.md#shared-motion), mode 62 supplied all 144 camera records without a reset. The adapter also accepts modes 63–65. On [Heel in Arena 0.7.0](tools/diagnostics/HISTORY.md#mode-65-and-arena-070), mode 65 gained 0.052 dB over mode 64. On a smooth camera turn in Arena 0.5.0, [529 of 600 large errors](tools/diagnostics/HISTORY.md#error-by-available-history) occurred where exactly two earlier views were available. Live exchange and its cost remain untested.
 - [Android and Hexagon builds](vulkan/README.md#android-and-hexagon). The system, Turnip and Turnip plus HTP builds compiled. The optional [packed controller](vulkan/README.md#packed-controller) reduced register use in the offline Turnip compiler. End-to-end handheld timing is unverified.
 
 The gallery and PDF use OpenMW renders of *The Elder Scrolls III: Morrowind* and measured model outputs. Training data, full game recordings, drivers and vendor SDKs are separate.

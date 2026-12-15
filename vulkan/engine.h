@@ -138,7 +138,8 @@ struct Engine : Spatial {
                  Constants(0, checked ? 2 : 0, pivot2));
         Constants cameraHint(bridge && hasCameraHint ? 2 : 0);
         if (lines3 || lines4)
-            dispatch("Line3HistoryCamera", 8, 8, {{6, grad[i]}, {7, grad[i ^ 1]}, {11, local}, {36, camera}}, cameraHint);
+            dispatch(lines4 ? "Line4HistoryCamera" : "Line3HistoryCamera", 8, 8,
+                     {{6, grad[i]}, {7, grad[i ^ 1]}, {11, local}, {36, camera}}, cameraHint);
         else
             dispatch(lines2 ? "Line2HistoryCamera" : pivot2 ? "P2HistoryCamera" : pivot ? "PvtHistoryCamera" : "HistoryCamera",
                      8, 8, {{11, local}, {36, camera}}, cameraHint);

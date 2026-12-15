@@ -24,9 +24,56 @@ cl /std:c++17 /EHsc /O2 /MD /I. /I"%VULKAN_SDK%\Include" vulkan\main.cpp /Fo:bui
 python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 ```
 
-`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 68 validated modules and rebuild them with the executable.
+`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 69 validated modules and rebuild them with the executable.
 
 The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks, build and run `direct15/check_model.cpp`, `vulkan/check_coefficients.cpp` and `vulkan/check_dma.cpp` individually with C++17 and `-I.`.
+
+## Motion diagnostics
+
+Arena 0.7.0 adds camera and field export to the headless Vulkan runner. Build the executable **and all 69 modules** together. Run these commands from the repository root with two or more consecutive frames in `clip720/input.rgba`. Use the same model, temporal profile and precision as the image run. The output names must be new.
+
+```sh
+build/zsr --sr-camera build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact camera.f32 1
+build/zsr --sr-field build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact field.f32 1
+```
+
+| Option | Little-endian float32 per pair | 540p bytes | 720p bytes |
+|---|---|---:|---:|
+| `--sr-camera` | Four camera vectors of four values each | 64 | 64 |
+| `--sr-field` | Same header plus one four-value vector per 4 × 4 input cell | 518,464 | 921,664 |
+
+The first record maps real frame 1 back to frame 0. There are N−1 records. Cells are in row order at (2 + 4i, 2 + 4j) in input pixels. The first two components are backward displacement and the last is its squared length. This is the refined field in ZeroSR. The optional Neuron+ hint is a separate 7,392-byte record.
+
+Use one pass with an output file. These commands suppress timing and image readback. Leave `ZSR_TRACE` unset. For `lines4-bridge`, supply the [matching hints](#optional-zerofg-motion). Split the clip at producer resets and discard partial diagnostic output on failure. A field can exist even if a later test rejects history for the displayed pixel.
+
+### Roll reversal
+
+[Desktop measurements](motion-070.json) used an RTX 5080 on Windows, compact spatial inference and the default controller. Run `python -I vulkan/verify.py build/zsr build/shaders --fast` with the appropriate executable extension. The camera angles were −52°, −28°, −9°, 0°, −5°, −20° and −44°. The scorer measures endpoint distance at cell centers and excludes projections within two input pixels of the edge or beyond it.
+
+| Input and motion | Largest pairwise 95th percentile in input pixels |
+|---|---:|
+| 540p independent | 0.0587 |
+| 720p independent | 0.0494 |
+| 720p Neuron+ 64 or 65 | 0.0279 |
+
+The two producers gave identical records and identical refined fields across the six transitions at 720p. Each record contained a camera hint. To reproduce the bridge measurement, use `verify.roll_frames(720)` from [verify.py](verify.py) as the RGBA input, export the motion with the adapter and run `--sr-field` with `lines4-bridge`. Pass the result to `verify.read_diagnostic(path, "field", 720, 7)` and then `verify.roll_errors(rows, 720)`. The verifier's zero-filled hints exercise the record format and cannot substitute for the measured vectors.
+
+### Sampling boundary on Lee
+
+The [Lee 540p replay](../docs/progress/camera/README.md) provides a concrete example. At pixel (296, 522) in output frame 10, the current position is (148.25, 261.25) in input coordinates. Take field record 9 and follow the vector to frame 9 with [advect](../tools/diagnostics/stack_check.py). Keep the field in float32 and interpolate in float64. Subtract 0.5 and round down to find the upper-left input texel.
+
+| Backend | Previous position | Green levels in the 2 × 2 neighborhood |
+|---|---|---|
+| Windows D3D11 | 88.50162, 259.21312 | 226, 227, 226, 67 |
+| Windows Vulkan | 88.49986, 259.21008 | 226, 226, 225, 226 |
+
+The two estimates straddle 88.5. A horizontal shift of less than 0.002 input pixels changes which two columns contribute. Only one neighborhood contains the dark sample with value 67. This observation explains how two close motion estimates can feed different inputs to reconstruction. It does not establish the cause of every edge artifact.
+
+The separate training study at `86080581` records an adjacent sample neighborhood for each active full history near a boundary. The recorded phases and values are checked before half-precision storage. This lets training experiments compare both possible neighborhoods while keeping the other samples fixed. The collector needs the research capture environment and stays outside the Windows package. The released model inputs and weights did not change.
+
+### Shader cost
+
+`Line4HistoryCamera` replaces the Lines 3 pass for Lines 4 only. It uses the same image bindings and adds no dispatch. In the offline Turnip study for Adreno 740 at `0e1f85d4`, the two camera passes compiled to 7,165 and 7,211 instructions respectively. Both used 48 registers with a limit of four waves and no spill loads or stores. The instruction count does not establish the runtime cost of the additional image reads. The replay and field results above are desktop measurements.
 
 ## Frame comparison
 
@@ -121,13 +168,13 @@ In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan 
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 64](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-64-gallery/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
 c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
 build/check-pair
 c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
-build/neuron-motion 64 < clip720/input.rgba > clip720/motion.bin
+build/neuron-motion 65 < clip720/input.rgba > clip720/motion.bin
 build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/shared.rgba 1
 ```
 

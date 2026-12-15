@@ -4,6 +4,39 @@
 
 The upscaler can start its search with a motion field from Neuron+. The producer sees two real frames and sends one 7,392-byte record at 720p. The record maps **current pixels to previous pixels**. The renderer still refines the search, decides which samples to trust and handles resets. Intermediate frames never enter the history.
 
+## Mode 65 and Arena 0.7.0
+
+[Measurements, per-frame errors and hashes](history-070.json) · [Neuron+ interpolation on the same clips](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/docs/progress/README.md#mode-65-on-openmw) · [Vulkan field export](../../vulkan/README.md#motion-diagnostics)
+
+These desktop runs used the Windows Arena 0.7.0 executable on an RTX 5080 with D3D11, Lines 4, stock ZeroSR15, Detail off and 720p inputs. The host adapter supplied recorded motion to the two shared runs. All scores are RGB PSNR in dB. Higher is better. The test excludes live transfer and device timing.
+
+### OpenMW endpoints
+
+| Route | Independent | Mode 64 | Mode 65 | Changed records |
+|---|---:|---:|---:|---:|
+| Heel | 38.6072 | 38.9622 | 39.0143 | 2 of 5 |
+| Dive | 39.4767 | 39.6563 | 39.6563 | 0 of 5 |
+
+On Heel the records changed for frames 4 → 8 and 8 → 12. The reconstructed image still differed at frame 20, even though the last two motion records matched. Mode 65 gained 0.0521 dB over mode 64. On Dive the two versions of Neuron+ drew different intermediate frames but sent identical motion records. Every output byte from ZeroSR matched.
+
+We took real frames 0, 4, 8, 12, 16 and 20 from each of the same 24-frame OpenMW inputs used for ×4 interpolation. ZeroSR reconstructed the six real frames in order. We excluded the first output and a four-pixel border, then pooled squared RGB errors over the other five outputs against the corresponding 4K frames reduced to 1080p. The [Arena version comparison](../../docs/progress/camera/README.md) instead uses all 24 consecutive inputs, with four warmup frames. Its scores cover a different motion interval.
+
+### Controlled turns
+
+The host adapter produced identical records for modes 64 and 65 on all 24 pairs in the first four rows. The fifth row isolates a small regression. Shared motion beat independent motion on four turns and lost 0.4871 dB on the changing turn. On the first roll, switching from Arena 0.6.0 to 0.7.0 with independent motion raised the score from 47.0470 to 48.1920 dB. That improvement came from the upscaler.
+
+| Route options | Independent | Mode 64 | Mode 65 |
+|---|---:|---:|---:|
+| `--rolling --smooth --case 18` | 48.1920 | 48.2218 | 48.2218 |
+| `--changing --case 7` | 34.3080 | 33.8210 | 33.8210 |
+| `--rolling --case 22` | 34.5832 | 34.6403 | 34.6403 |
+| `--smooth --case 2` | 48.5842 | 49.2436 | 49.2436 |
+| `--rolling --case 2` | 38.3383 | 38.3603 | 38.3583 |
+
+On rolling case 2, records 3 and 6 changed. The first difference appears on frame 3, before the scoring window. That frame fell from 38.1056 to 38.0925 dB. At (1663, 732) the reference was 162, mode 64 returned 151 and mode 65 returned 124. Across all six pairs the 95th percentile error in the refined field rose from 0.0844 to 0.0899 input pixels. The last three frames lost 0.0021 dB on average.
+
+Append one row of options to the [stack_check.py](stack_check.py) command with `--method lines --lines4 --both-bridges --modes 64 65 --coverage --regions`. Each route has seven views. Average the three full-frame PSNR scores for frames 4 through 6. In the JSON, `lines4_bridge_old` uses mode 64 and `lines4_bridge` uses mode 65.
+
 ## Short histories in Arena 0.6.0
 
 On a smooth camera turn, the previous version followed 41,557 paths outside the visible scene and treated them as complete. At an entering edge, a clamped lookup can return a plausible border pixel even when the camera points outside the frame. A small one-step error can therefore hide a bad history.

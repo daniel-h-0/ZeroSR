@@ -155,11 +155,25 @@ void fitTurn(uint2 id,uint lane,float4 samples[16]) {
 
     float minFit=.011;
 #ifdef ZSR_LINES3
-    // Never disturb an already accepted rotation or a pure roll.
-    if (!pure && firstCamera.z<.66 && confidence.y>.033 && confidence.x>.003 && area>.0017) {
-        verifyCamera(id,lane,S,b,twist,scales,R,confidence);
+    // The workgroup reductions give all lanes the same branch.
+    bool weak=!pure && firstCamera.z<.66 && confidence.y>.033 && confidence.x>.003 && area>.0017;
+#ifdef ZSR_LINES4
+    // |S| b/R is about twice the second-order displacement at the
+    // screen edge. Refine supported fast turns and pure rolls. A small
+    // rotation in a scene with parallax can fit the foreground better
+    // before this global correction.
+    bool refine=pure || (confidence.y>.23 && (length(S)*b>R || abs(twist)>.07));
+    float photo=0.;
+    if (weak || refine) {
+        photo=verifyCamera(id,lane,S,b,twist,scales,R,confidence,pure,refine);
+        if (weak) minFit=.005;
+    }
+#else
+    if (weak) {
+        verifyCamera(id,lane,S,b,twist,scales,R,confidence,false,false);
         minFit=.005;
     }
+#endif
 #endif
     if (!lane) {
         float speed=max(.00001,length(S));
@@ -182,6 +196,11 @@ void fitTurn(uint2 id,uint lane,float4 samples[16]) {
         float4 C=float4(bend.x,0,0,bend.y*scales.y*scales.y)*sqrt(4./45);
         if (good && better && all(isfinite(A)) && all(isfinite(B)) && all(isfinite(C))) {
             if (pure) confidence.y*=3.;
+#ifdef ZSR_LINES4
+            // Image agreement can strengthen a chosen turn. It cannot
+            // substitute for the initial geometric checks above.
+            if (refine) confidence.y=max(confidence.y,.68*photo);
+#endif
             recordFit(A,B,C,float4(saturate(confidence),1,0));
         }
     }

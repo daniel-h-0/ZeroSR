@@ -526,7 +526,7 @@ def main():
     series.add_argument("--rolling", action="store_true", help="add roll or rotate about the optical axis")
     series.add_argument("--changing", action="store_true", help="vary speed and direction during the turn")
     parser.add_argument("--modes", type=int, nargs=2, metavar=("OLD", "NEW"),
-                        choices=(48, *range(52, 65)), help="override the default producer pair, e.g. 63 64")
+                        choices=(48, *range(52, 66)), help="override the default producer pair, e.g. 63 64")
     parser.add_argument("--method", choices=("pivot2", "lines"), default="pivot2")
     parser.add_argument("--wide-search", action="store_true",
                         help="also run Lines with wide independent search on the same frames")

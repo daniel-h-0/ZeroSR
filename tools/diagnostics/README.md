@@ -100,7 +100,7 @@ In Banks the mesh and wall can both contribute to a pixel. The scorer uses the s
 
 ## Shared motion
 
-[History visibility and paired tests](HISTORY.md) compare modes 63 and 64 on the same Lines 4 bridge. Use `--both-bridges` for two producers, `--coverage` to follow motion vectors and `--case` to select a single route. Add `--regions` to [score each image by available history](HISTORY.md#error-by-available-history), including startup. The [measurements](history.json) include a smooth turn where every visible one-step match passed but the shared result lost 4.31 dB.
+[Arena 0.7.0 results](HISTORY.md#mode-65-and-arena-070) compare modes 64 and 65 on two OpenMW routes and five controlled turns. The [earlier tests](HISTORY.md#short-histories-in-arena-060) compare modes 63 and 64. Use `--both-bridges` for two producers, `--coverage` to follow motion vectors and `--case` to select a single route. Add `--regions` to [score each image by available history](HISTORY.md#error-by-available-history), including startup. The [measurements](history.json) include a smooth turn where every visible one-step match passed but the shared result lost 4.31 dB.
 
 The [Neuron+ producer](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack) emits one 7,392-byte motion record per real pair. ZeroSR keeps its own local refinement. The camera and local vectors in the record supply starting estimates.
 

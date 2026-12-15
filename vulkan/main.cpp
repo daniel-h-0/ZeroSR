@@ -5,7 +5,8 @@
 
 namespace zsr {
 static constexpr const char *usage =
-    "usage: zsr [--input 540|720] [--half-controller|--packed-controller] SHADERS MODEL CLIP MODE BACKEND OUTPUT.rgba|- PASSES [ABSOLUTE_DRIVER]\n"
+    "usage: zsr [--input 540|720] [--half-controller|--packed-controller] [--sr-camera|--sr-field]\n"
+    "           SHADERS MODEL CLIP MODE BACKEND OUTPUT|- PASSES [ABSOLUTE_DRIVER]\n"
     "       zsr --shader-stats SHADERS [--driver ABSOLUTE_DRIVER] KERNEL [KERNEL ...]\n"
     "default: 540 for .z20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
     "mode: spatial, resolve, contour, resolve2, pivot, pivot2, lines (append -checked for 720p pair records or + for Detail or both)\n"
@@ -14,6 +15,7 @@ static constexpr const char *usage =
     "       lines2 and lines2-bridge add the experimental camera and reconstruction, also with +\n"
     "       lines3 and lines3-bridge add the recurrent filter and parallax estimate, also with +\n"
     "       lines4 and lines4-bridge add stroke recovery and color coverage, also with +\n"
+    "--sr-camera or --sr-field writes the fitted camera or the camera and field per pair instead of RGBA\n"
     "--half-controller uses shaderFloat16 for the resolve2, pivot, pivot2 or lines networks\n"
     "--packed-controller uses shaderFloat16 for the lines3 or lines4 network and selected measurements\n"
     "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
@@ -27,6 +29,8 @@ static void replay(int argc, char **argv) {
         shaderStats(argc, argv, usage);
         return;
     }
+    enum class Capture { Pixels, Camera, Field };
+    Capture capture = Capture::Pixels;
     unsigned height = 0;
     Controller controller = Controller::Full;
     while (argc >= 2) {
@@ -36,6 +40,11 @@ static void replay(int argc, char **argv) {
             height = unsigned(std::stoul(argv[2]));
             argv += 2;
             argc -= 2;
+        } else if (string(argv[1]) == "--sr-camera" || string(argv[1]) == "--sr-field") {
+            require(capture == Capture::Pixels, "select only one motion diagnostic");
+            capture = string(argv[1]) == "--sr-camera" ? Capture::Camera : Capture::Field;
+            ++argv;
+            --argc;
         } else if (string(argv[1]) == "--half-controller" || string(argv[1]) == "--packed-controller") {
             require(controller == Controller::Full, usage);
             controller = string(argv[1]) == "--half-controller" ? Controller::Half : Controller::Packed;
@@ -59,11 +68,14 @@ static void replay(int argc, char **argv) {
     unsigned passes = unsigned(std::stoul(n));
     bool save = string(argv[6]) != "-";
     require(passes && (!save || passes == 1), "use 1 pass for output, or '-' for timing");
+    const bool motion = capture != Capture::Pixels;
+    if (motion) require(save && count >= 2, "motion diagnostics need a new output file and at least two frames");
     std::ifstream input(path, std::ios::binary), pairs;
     require(bool(input), "cannot open input");
     Handoff pipeline(scale);
     auto &e = pipeline.e;
     pipeline.open(argv[1], argv[2], argc == 9 ? argv[8] : nullptr, argv[4], argv[5], count, controller);
+    if (motion) require(e.temporal, "motion diagnostics need a temporal profile");
     if (e.checked) {
         auto p = clip / "motion.bin";
         require(count >= 2 && fs::file_size(p) == (count - 1) * sizeof(mp::Record),
@@ -74,9 +86,10 @@ static void replay(int argc, char **argv) {
     auto close = [](FILE *f) { std::fclose(f); };
     std::unique_ptr<FILE, decltype(close)> file(nullptr, close);
     std::unique_ptr<FILE, decltype(close)> trace(nullptr, close);
-    Buf download = nullptr;
+    Buf download = nullptr, vectors = nullptr;
     if (save) require(!fs::exists(argv[6]), "create failed, use a new output path");
     if (const char *tracePath = std::getenv("ZSR_TRACE")) {
+        require(!motion, "trace and motion diagnostics need separate runs");
         require(save && (pipeline.device || pipeline.replay), "trace requires saved external output");
         require(fs::path(tracePath).lexically_normal() != fs::path(argv[6]).lexically_normal(),
                 "trace and output must differ");
@@ -84,12 +97,31 @@ static void replay(int argc, char **argv) {
         require(bool(trace), "expected new trace path");
     }
     if (save) {
-        download = e.buffer(X * Y * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+        download = e.buffer(motion ? 16 * sizeof(float) : X * Y * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+        if (capture == Capture::Field)
+            vectors = e.buffer((scale.W / 4) * (scale.H / 4) * 4 * sizeof(float), VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         file.reset(std::fopen(argv[6], "wbx"));
         require(bool(file), "create failed, use a new output path");
     }
+    // The same mapped, coherent buffers serve the resident and split
+    // submissions. finish() covers all preceding transfer writes before
+    // the host reads either buffer. Pair t ends at real frame t.
+    auto readback = [&](Im result, unsigned t) {
+        if (!motion)
+            e.transfer(result, download, false);
+        else if (t) {
+            e.transfer(e.camera, download, false);
+            if (vectors) e.transfer(e.refined[t % 3], vectors, false);
+        }
+    };
+    auto saveBuffer = [&](Buf data) {
+        size_t bytes = size_t(data->size);
+        require(std::fwrite(data->map, 1, bytes, file.get()) == bytes, "output write failed");
+    };
     std::printf("vulkan_allocated_bytes %llu\n", static_cast<unsigned long long>(e.allocated));
-    if (pipeline.active)
+    if (motion)
+        std::puts("motion diagnostics exclude startup and timings");
+    else if (pipeline.active)
         std::puts("pass frame pack_ms motion_ms input_copy_ms htp_ms output_copy_ms merge_ms wall_ms");
     else
         std::puts("pass frame spatial_ms search_ms reconstruct_ms finish_ms total_ms");
@@ -116,6 +148,7 @@ static void replay(int argc, char **argv) {
                     require(pairs.read(reinterpret_cast<char *>(&r), sizeof(r)) && r.matches(t, previous, sum),
                             "motion.bin does not match input pair at frame " + std::to_string(t));
                     reset = (r.flags & mp::reset) != 0;
+                    require(!reset || !motion, "split motion diagnostics into uninterrupted clips at resets");
                     if (!reset) e.prepareHints(r);
                 }
                 previous = sum;
@@ -124,23 +157,26 @@ static void replay(int argc, char **argv) {
             if (pipeline.active) {
                 Im result = pipeline.run(!p && !t, t, reset);
                 auto &s = pipeline.s;
-                std::printf("%u %u %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n", p, t, s.pack, s.motion, s.transferIn,
-                            s.npu, s.transferOut, s.reconstruction, s.wall);
+                if (!motion)
+                    std::printf("%u %u %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n", p, t, s.pack, s.motion, s.transferIn,
+                                s.npu, s.transferOut, s.reconstruction, s.wall);
                 if (trace) pipeline.trace(trace.get(), t, sum);
                 if (download) {
                     e.startFrame(false);
-                    e.transfer(result, download, false);
+                    readback(result, t);
                     e.finish(download);
                 }
             } else {
                 e.startFrame(!p && !t);
                 Im result = e.record(t, reset);
-                if (download) e.transfer(result, download, false);
+                if (download) readback(result, t);
                 times = e.finish(download);
             }
-            if (download)
-                require(std::fwrite(download->map, 1, X * Y * 4, file.get()) == X * Y * 4, "output write failed");
-            if (!times.empty()) {
+            if (download && (!motion || t)) {
+                saveBuffer(download);
+                if (vectors) saveBuffer(vectors);
+            }
+            if (!motion && !times.empty()) {
                 times.resize(4);
                 std::printf("%u %u %.6f %.6f %.6f %.6f %.6f\n", p, t, times[0], times[1], times[2], times[3],
                             times[0] + times[1] + times[2] + times[3]);
