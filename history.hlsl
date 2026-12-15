@@ -566,6 +566,10 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
 #endif
     float confidence=supportWeight*smoothstep(.40,1.60,length(camera));
     float agreement = 0;
+#ifdef ZSR_LINES4
+    // Save the threshold before the camera's local correction.
+    float slowLimit = .08*dot(camera,camera);
+#endif
 #ifdef ZSR_LINES
     float sameLayer = 0;
 #endif
@@ -786,6 +790,25 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
             float protect=max(keep,smoothstep(.06,.27,peak));
             float thresh=lerp(.32,.06,locked*(1.-parallax));
             adopt=lerp(adopt,step(thresh,adopt),separate)*(1.-max(protect,registered)*distinct*(1.-locked));
+            // The sampler clamps at the frame edge. A poor camera match
+            // there is expected. Keep its offscreen coordinate so every
+            // later walk stops at this link, unless the local surface fits.
+            float2 reach=abs((uv-.5)*size+camera)-.5*size;
+            bool mismatch=errors.y>.012 || (length(v)>.75 && errors.y>.004);
+            [branch] if (max(reach.x,reach.y)>0 && locked>.90 && parallax<.30 && mismatch) {
+                // A slower foreground can still have a visible past. Only at
+                // a disputed, textured edge, count good local registrations
+                // on the same grid. Keep this out of the common 49-tap loop.
+                uint slowVotes=0;
+                [branch] if (c.w>.035 || peak>.18) {
+                    [loop] for (int y=-3;y<=3;++y) [loop] for (int x=-3;x<=3;++x) {
+                        int2 p=clamp(int2(id.xy)+int2(x,y)*2,0,int2(n)-1);
+                        float4 alt=showB[p];
+                        slowVotes+=(dot(alt.xy,alt.xy)<slowLimit && alt.w>.045 && alt.z<.038);
+                    }
+                }
+                if (slowVotes<5) adopt=1.;
+            }
         }
 #endif
         v=lerp(v,camera,adopt);

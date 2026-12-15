@@ -46,6 +46,24 @@
           "native": 35.3516998,
           "truth_sse": 1527586885,
           "native_sse": 2332084636
+        },
+        "lines4_060": {
+          "sha256": "a571a36b09d9600eb31823692677585e3e5942a6cc8efac9508bc192209ecf49",
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "truth_sse": 1534544736,
+          "psnr": 37.1693473,
+          "native_sse": 2334354477,
+          "native": 35.3474748
+        },
+        "sintel_060": {
+          "sha256": "8f86fa431dd6030e9ce521ebdbadca1fa85aba9443a490981df27c8f53acfe11",
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "truth_sse": 1507008081,
+          "psnr": 37.247987,
+          "native_sse": 2310244110,
+          "native": 35.3925641
         }
       }
     },
@@ -91,6 +109,24 @@
           "native": 41.5287473,
           "truth_sse": 503569055,
           "native_sse": 562392544
+        },
+        "lines4_060": {
+          "sha256": "3e962ffdb5972806db32c2dbdaa48a6c87cd7f55df43fdadbddc13332a779a94",
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "truth_sse": 512982278,
+          "psnr": 41.9281192,
+          "native_sse": 570949839,
+          "native": 41.4631633
+        },
+        "sintel_060": {
+          "sha256": "46139f5aeb5a2c25e8416c4f32aa3908c3abf15dc2df793fc2e91e82671196a5",
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "truth_sse": 504035205,
+          "psnr": 42.0045341,
+          "native_sse": 562429602,
+          "native": 41.5284611
         }
       }
     },
@@ -136,6 +172,24 @@
           "native": 37.273488,
           "truth_sse": 683200698,
           "native_sse": 1498185131
+        },
+        "lines4_060": {
+          "sha256": "13ed3af48d3278d77c7042144a5ca9273a76ace6d2cb67085bdfd462593ed691",
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "truth_sse": 692492822,
+          "psnr": 40.6249901,
+          "native_sse": 1514385777,
+          "native": 37.2267776
+        },
+        "sintel_060": {
+          "sha256": "1b61c6459b89d61713dcdcdf9bc3826fe250da553cbc3e4794ba80dd4ea0b86b",
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "truth_sse": 681653546,
+          "psnr": 40.6935059,
+          "native_sse": 1495892367,
+          "native": 37.2801394
         }
       }
     },
@@ -181,6 +235,24 @@
           "native": 41.5193976,
           "truth_sse": 572414972,
           "native_sse": 563604588
+        },
+        "lines4_060": {
+          "sha256": "03f787ba2defffbe136e2a09087f11aa6315947673fff31b6e118d3d3d32a7fb",
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "truth_sse": 582716121,
+          "psnr": 41.3745725,
+          "native_sse": 575846485,
+          "native": 41.4260756
+        },
+        "sintel_060": {
+          "sha256": "6dab197bd92d7cf866f550cce8dfa21e62e60580a5d65b028dbf52e423ba850e",
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "truth_sse": 571931339,
+          "psnr": 41.4557039,
+          "native_sse": 562929171,
+          "native": 41.5246053
         }
       }
     },
@@ -226,11 +298,236 @@
           "native": 37.6371199,
           "truth_sse": 591276771,
           "native_sse": 1377851115
+        },
+        "lines4_060": {
+          "sha256": "54f97a3eb6acd62003b00bae67e27f41eef994c970e7e70ccba20d6646e6a72e",
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "truth_sse": 590056140,
+          "psnr": 41.3202095,
+          "native_sse": 1379703576,
+          "native": 37.6312849
+        },
+        "sintel_060": {
+          "sha256": "7c08b5bb8eb80ba83452fd0413e2abb82a6cadb474b70ff58f77a8ccc7e76b5f",
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "truth_sse": 582820016,
+          "psnr": 41.3737983,
+          "native_sse": 1365468344,
+          "native": 37.6763265
         }
       }
     }
   },
   "crops": [
+    {
+      "key": "jetty-720",
+      "frame": 8,
+      "x": 36,
+      "y": 428,
+      "files": [
+        "jetty-win-8-lines2.png",
+        "jetty-win-8-lines3.png",
+        "jetty-win-8-lines4.png",
+        "jetty-win-8-sintel.png",
+        "jetty-win-8-lines4-060.png",
+        "jetty-win-8-sintel-060.png",
+        "jetty-win-8-truth.png"
+      ],
+      "mae": [
+        3.8836,
+        4.1097,
+        3.7737,
+        3.7648,
+        3.545,
+        3.6132
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 9,
+      "x": 36,
+      "y": 428,
+      "files": [
+        "jetty-win-9-lines2.png",
+        "jetty-win-9-lines3.png",
+        "jetty-win-9-lines4.png",
+        "jetty-win-9-sintel.png",
+        "jetty-win-9-lines4-060.png",
+        "jetty-win-9-sintel-060.png",
+        "jetty-win-9-truth.png"
+      ],
+      "mae": [
+        3.8996,
+        4.2297,
+        3.8867,
+        3.9869,
+        3.5489,
+        3.6605
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 10,
+      "x": 36,
+      "y": 428,
+      "files": [
+        "jetty-win-10-lines2.png",
+        "jetty-win-10-lines3.png",
+        "jetty-win-10-lines4.png",
+        "jetty-win-10-sintel.png",
+        "jetty-win-10-lines4-060.png",
+        "jetty-win-10-sintel-060.png",
+        "jetty-win-10-truth.png"
+      ],
+      "mae": [
+        3.9925,
+        4.4293,
+        4.0368,
+        4.0803,
+        3.7163,
+        3.7676
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 18,
+      "x": 4,
+      "y": 548,
+      "files": [
+        "jetty-loss-18-lines2.png",
+        "jetty-loss-18-lines3.png",
+        "jetty-loss-18-lines4.png",
+        "jetty-loss-18-sintel.png",
+        "jetty-loss-18-lines4-060.png",
+        "jetty-loss-18-sintel-060.png",
+        "jetty-loss-18-truth.png"
+      ],
+      "mae": [
+        2.1506,
+        2.1058,
+        2.0587,
+        2.0715,
+        2.1155,
+        2.1372
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 19,
+      "x": 4,
+      "y": 548,
+      "files": [
+        "jetty-loss-19-lines2.png",
+        "jetty-loss-19-lines3.png",
+        "jetty-loss-19-lines4.png",
+        "jetty-loss-19-sintel.png",
+        "jetty-loss-19-lines4-060.png",
+        "jetty-loss-19-sintel-060.png",
+        "jetty-loss-19-truth.png"
+      ],
+      "mae": [
+        2.0231,
+        2.0179,
+        1.9852,
+        1.9838,
+        2.1003,
+        2.108
+      ]
+    },
+    {
+      "key": "jetty-720",
+      "frame": 20,
+      "x": 4,
+      "y": 548,
+      "files": [
+        "jetty-loss-20-lines2.png",
+        "jetty-loss-20-lines3.png",
+        "jetty-loss-20-lines4.png",
+        "jetty-loss-20-sintel.png",
+        "jetty-loss-20-lines4-060.png",
+        "jetty-loss-20-sintel-060.png",
+        "jetty-loss-20-truth.png"
+      ],
+      "mae": [
+        1.7947,
+        1.7454,
+        1.7267,
+        1.7192,
+        1.8153,
+        1.8108
+      ]
+    },
+    {
+      "key": "gust-540",
+      "frame": 9,
+      "x": 44,
+      "y": 508,
+      "files": [
+        "gust-win-9-lines2.png",
+        "gust-win-9-lines3.png",
+        "gust-win-9-lines4.png",
+        "gust-win-9-sintel.png",
+        "gust-win-9-lines4-060.png",
+        "gust-win-9-sintel-060.png",
+        "gust-win-9-truth.png"
+      ],
+      "mae": [
+        4.3871,
+        4.509,
+        4.5403,
+        4.3969,
+        4.2735,
+        4.2264
+      ]
+    },
+    {
+      "key": "gust-540",
+      "frame": 10,
+      "x": 44,
+      "y": 508,
+      "files": [
+        "gust-win-10-lines2.png",
+        "gust-win-10-lines3.png",
+        "gust-win-10-lines4.png",
+        "gust-win-10-sintel.png",
+        "gust-win-10-lines4-060.png",
+        "gust-win-10-sintel-060.png",
+        "gust-win-10-truth.png"
+      ],
+      "mae": [
+        4.7411,
+        4.9568,
+        4.9888,
+        4.8531,
+        4.6027,
+        4.5611
+      ]
+    },
+    {
+      "key": "gust-540",
+      "frame": 11,
+      "x": 44,
+      "y": 508,
+      "files": [
+        "gust-win-11-lines2.png",
+        "gust-win-11-lines3.png",
+        "gust-win-11-lines4.png",
+        "gust-win-11-sintel.png",
+        "gust-win-11-lines4-060.png",
+        "gust-win-11-sintel-060.png",
+        "gust-win-11-truth.png"
+      ],
+      "mae": [
+        4.6744,
+        4.8501,
+        4.8446,
+        4.8227,
+        4.5225,
+        4.5174
+      ]
+    },
     {
       "key": "gust-540",
       "frame": 15,
@@ -241,11 +538,15 @@
         "gust-15-lines3.png",
         "gust-15-lines4.png",
         "gust-15-sintel.png",
+        "gust-15-lines4-060.png",
+        "gust-15-sintel-060.png",
         "gust-15-truth.png"
       ],
       "mae": [
         2.3419,
         2.0485,
+        1.8467,
+        1.8978,
         1.8467,
         1.8978
       ]
@@ -260,12 +561,16 @@
         "gust-lines3.png",
         "gust-lines4.png",
         "gust-sintel.png",
+        "gust-lines4-060.png",
+        "gust-sintel-060.png",
         "gust-truth.png"
       ],
       "mae": [
         3.1302,
         2.2607,
         2.1426,
+        2.1671,
+        2.1425,
         2.1671
       ]
     },
@@ -279,13 +584,17 @@
         "gust-17-lines3.png",
         "gust-17-lines4.png",
         "gust-17-sintel.png",
+        "gust-17-lines4-060.png",
+        "gust-17-sintel-060.png",
         "gust-17-truth.png"
       ],
       "mae": [
         3.1011,
         2.4963,
         2.3288,
-        2.3605
+        2.3605,
+        2.3287,
+        2.3606
       ]
     },
     {
@@ -298,13 +607,17 @@
         "rush-6-lines3.png",
         "rush-6-lines4.png",
         "rush-6-sintel.png",
+        "rush-6-lines4-060.png",
+        "rush-6-sintel-060.png",
         "rush-6-truth.png"
       ],
       "mae": [
         1.5834,
         1.2058,
         1.1903,
-        1.1813
+        1.1813,
+        1.1905,
+        1.1817
       ]
     },
     {
@@ -317,13 +630,17 @@
         "rush-lines3.png",
         "rush-lines4.png",
         "rush-sintel.png",
+        "rush-lines4-060.png",
+        "rush-sintel-060.png",
         "rush-truth.png"
       ],
       "mae": [
         1.7229,
         1.2736,
         1.2052,
-        1.1996
+        1.1996,
+        1.2053,
+        1.1999
       ]
     },
     {
@@ -336,13 +653,17 @@
         "rush-8-lines3.png",
         "rush-8-lines4.png",
         "rush-8-sintel.png",
+        "rush-8-lines4-060.png",
+        "rush-8-sintel-060.png",
         "rush-8-truth.png"
       ],
       "mae": [
         1.5618,
         1.3032,
         1.2408,
-        1.253
+        1.253,
+        1.2409,
+        1.2531
       ]
     },
     {
@@ -355,13 +676,17 @@
         "skiff-10-lines3.png",
         "skiff-10-lines4.png",
         "skiff-10-sintel.png",
+        "skiff-10-lines4-060.png",
+        "skiff-10-sintel-060.png",
         "skiff-10-truth.png"
       ],
       "mae": [
         3.4237,
         3.1149,
         2.8853,
-        2.9569
+        2.9569,
+        2.8787,
+        2.9518
       ]
     },
     {
@@ -374,13 +699,17 @@
         "skiff-lines3.png",
         "skiff-lines4.png",
         "skiff-sintel.png",
+        "skiff-lines4-060.png",
+        "skiff-sintel-060.png",
         "skiff-truth.png"
       ],
       "mae": [
         3.7913,
         3.365,
         3.1092,
-        3.1967
+        3.1967,
+        3.1071,
+        3.1946
       ]
     },
     {
@@ -393,13 +722,17 @@
         "skiff-12-lines3.png",
         "skiff-12-lines4.png",
         "skiff-12-sintel.png",
+        "skiff-12-lines4-060.png",
+        "skiff-12-sintel-060.png",
         "skiff-12-truth.png"
       ],
       "mae": [
         3.9538,
         3.642,
         3.3852,
-        3.4922
+        3.4922,
+        3.3854,
+        3.4926
       ]
     },
     {
@@ -412,11 +745,15 @@
         "thicket-14-lines3.png",
         "thicket-14-lines4.png",
         "thicket-14-sintel.png",
+        "thicket-14-lines4-060.png",
+        "thicket-14-sintel-060.png",
         "thicket-14-truth.png"
       ],
       "mae": [
         2.6717,
         2.4125,
+        2.7388,
+        2.7191,
         2.7388,
         2.7191
       ]
@@ -431,11 +768,15 @@
         "thicket-lines3.png",
         "thicket-lines4.png",
         "thicket-sintel.png",
+        "thicket-lines4-060.png",
+        "thicket-sintel-060.png",
         "thicket-truth.png"
       ],
       "mae": [
         3.1918,
         2.8605,
+        3.2129,
+        3.1946,
         3.2129,
         3.1946
       ]
@@ -450,11 +791,15 @@
         "thicket-16-lines3.png",
         "thicket-16-lines4.png",
         "thicket-16-sintel.png",
+        "thicket-16-lines4-060.png",
+        "thicket-16-sintel-060.png",
         "thicket-16-truth.png"
       ],
       "mae": [
         3.2676,
         3.0493,
+        3.3723,
+        3.3442,
         3.3723,
         3.3442
       ]
@@ -469,13 +814,17 @@
         "jetty-6-lines3.png",
         "jetty-6-lines4.png",
         "jetty-6-sintel.png",
+        "jetty-6-lines4-060.png",
+        "jetty-6-sintel-060.png",
         "jetty-6-truth.png"
       ],
       "mae": [
         3.5732,
         4.0086,
         3.693,
-        3.6685
+        3.6685,
+        3.3881,
+        3.412
       ]
     },
     {
@@ -488,13 +837,17 @@
         "jetty-lines3.png",
         "jetty-lines4.png",
         "jetty-sintel.png",
+        "jetty-lines4-060.png",
+        "jetty-sintel-060.png",
         "jetty-truth.png"
       ],
       "mae": [
         3.8583,
         4.2544,
         3.9038,
-        3.8334
+        3.8334,
+        3.6956,
+        3.6775
       ]
     },
     {
@@ -507,13 +860,17 @@
         "jetty-8-lines3.png",
         "jetty-8-lines4.png",
         "jetty-8-sintel.png",
+        "jetty-8-lines4-060.png",
+        "jetty-8-sintel-060.png",
         "jetty-8-truth.png"
       ],
       "mae": [
         4.1816,
         4.515,
         4.1125,
-        4.1059
+        4.1059,
+        3.8882,
+        3.9553
       ]
     },
     {
@@ -526,13 +883,17 @@
         "wood-8-lines3.png",
         "wood-8-lines4.png",
         "wood-8-sintel.png",
+        "wood-8-lines4-060.png",
+        "wood-8-sintel-060.png",
         "wood-8-truth.png"
       ],
       "mae": [
         1.719,
         1.9182,
         1.9216,
-        1.8764
+        1.8764,
+        1.9214,
+        1.8761
       ]
     },
     {
@@ -545,13 +906,17 @@
         "wood-lines3.png",
         "wood-lines4.png",
         "wood-sintel.png",
+        "wood-lines4-060.png",
+        "wood-sintel-060.png",
         "wood-truth.png"
       ],
       "mae": [
         1.7984,
         2.0728,
         2.0352,
-        1.9944
+        1.9944,
+        2.0352,
+        1.9946
       ]
     },
     {
@@ -564,13 +929,17 @@
         "wood-10-lines3.png",
         "wood-10-lines4.png",
         "wood-10-sintel.png",
+        "wood-10-lines4-060.png",
+        "wood-10-sintel-060.png",
         "wood-10-truth.png"
       ],
       "mae": [
         1.8321,
         2.0467,
         2.0285,
-        1.9997
+        1.9997,
+        2.0284,
+        1.9996
       ]
     }
   ],
@@ -594,5 +963,33 @@
       "lines4",
       "sintel"
     ]
+  },
+  "replay_060": {
+    "version": "arena-v0.6.0",
+    "live_exe_sha256": "47e1ff749a45c1d27f76aba47df3e05b67ea6f12f32351faee0daba6bd73f78c",
+    "backend": "D3D11, RTX 5080",
+    "profiles": [
+      "lines4_060",
+      "sintel_060"
+    ],
+    "motion": "independent",
+    "detail": false,
+    "frames": 24,
+    "skip": 4,
+    "border": 4,
+    "psnr": "RGB, 0–255, pooled SSE, reference = reduced 4K (psnr) or native 1080p (native)",
+    "mae_order": [
+      "lines2",
+      "lines3",
+      "lines4",
+      "sintel",
+      "lines4_060",
+      "sintel_060"
+    ],
+    "shader_sha256": {
+      "history.hlsl": "da1a88a57783e771ffd2c03f30a0625c1c47f1f5d7bfa9f88f0084bccbcaf1a2",
+      "recurrent.hlsl": "7cf05f6b13274211940d138f17959575c4c03de3ef541e34dd26d133f5ea45ed"
+    },
+    "comparison": "Arena 0.5.0 for the first four columns, Arena 0.6.0 for the last two. Reference last in files. New crop locations sample a 4 px grid inside a 4 px border across frames 5 through 22 of Gust-540 and Jetty-720. Centers of the three-frame sequences are extrema of stock MAE change within each clip."
   }
 }

@@ -185,6 +185,33 @@ def cut_recovery(call, tmp, height, mode):
     print(height, mode, "post-cut recovery passed.")
 
 
+def short_bridge_guard(call, tmp):
+    """Check the first three reconstructions after an explicit producer reset."""
+    turn = yaw_frames(720, step=.009, skyline=True)
+    # Reverse the same shot before the cut. At the cut itself the two
+    # endpoints are identical, so image comparison alone would signal hold.
+    joined = np.concatenate((turn[::-1], turn))
+    path, motion = tmp / "input.rgba", tmp / "motion.bin"
+    turn.tofile(path)
+    motion.write_bytes(records(turn, []))
+    spatial = call("spatial", "16")
+    profiles = ("lines4-bridge", "lines4-bridge+")
+    fresh = {p: call(p, "16") for p in profiles}
+    for i in (1, 2, 3):
+        if np.count_nonzero(fresh[profiles[0]][i] != spatial[i]) < 1000:
+            raise AssertionError(("bridge did not resume after startup", i))
+    joined.tofile(path)
+    motion.write_bytes(records(joined, [len(turn)]))
+    for profile in profiles:
+        stream = call(profile, "16")
+        if np.array_equal(stream[len(turn)-1], fresh[profile][0]):
+            raise AssertionError(("reset fixture lacks distinct pre-cut history", profile))
+        for i, frame in enumerate(fresh[profile]):
+            if not np.array_equal(stream[len(turn)+i], frame):
+                raise AssertionError(("pre-cut history changed the restarted turn", profile, i))
+    print("Lines 4 bridge reset on a repeated endpoint and short history passed.")
+
+
 def rotation_guard(call, tmp, height, test_half=False):
     texture_cut(call, tmp, height)
     texture_cut(call, tmp, height, "lines-wide")
@@ -353,6 +380,7 @@ def exercise(exe, shaders, src, tmp, precisions):
     call("lines-bridge", "16", "one motion record")
     call("lines2-bridge", "16", "one motion record")
     call("lines3-bridge", "16", "one motion record")
+    call("lines4-bridge", "16", "one motion record")
     pairs.write_bytes(bytes([blob[0] ^ 1]) + blob[1:])
     call("resolve-checked", "16", "does not match")
     pairs.write_bytes(blob)
@@ -361,6 +389,7 @@ def exercise(exe, shaders, src, tmp, precisions):
     call("lines-bridge+", "16", "does not match")
     call("lines2-bridge+", "16", "does not match")
     call("lines3-bridge+", "16", "does not match")
+    call("lines4-bridge+", "16", "does not match")
     samples.tofile(path)
     base = call("spatial", "16")
     ordinary = call("resolve", "16")
@@ -494,6 +523,7 @@ def exercise(exe, shaders, src, tmp, precisions):
             if np.any(pivot[3:] != pivot[2]):
                 raise AssertionError(mode + " drifted on exact repeats")
     print("Contour, Resolve 2, Pivot, Pivot 2 and Lines are repeat-stable.")
+    short_bridge_guard(call, tmp)
     rotation_guard(call, tmp, 720, "compact" in precisions)
     scroll_guard(call, tmp, rgb[4], "compact" in precisions)
 

@@ -1,12 +1,58 @@
 # OpenMW reconstruction quality
 
-[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.5.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
+[ZeroSR](../../README.md) · **[Download the offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html)** · [Measurements and stream hashes](measurements.json)
 
-[Stock and Sintel](#stock-and-sintel) · [Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
+[Arena 0.6.0](#lines-4-at-entering-edges) · [0.5.0 models](#stock-and-sintel) · [Lines 4 results](#lines-4-results) · [Original crop comparisons](#openmw-crops) · [Fast rotations](#fast-camera-rotations)
 
 Each comparison covers a 192 × 96 crop from an OpenMW render of *Morrowind*. The reference averages 2 × 2 blocks of an independent 3840 × 2160 render in display RGB. Scores under the crops give mean absolute RGB error on a 0–255 scale. Lower is better. Coordinates are relative to the upper left. Frame numbers start at zero.
 
 The offline viewer includes the previous and next frames for each crop. Open the downloaded file in a browser or use [index.html](index.html) with the PNGs in this directory.
+
+## Lines 4 at entering edges
+
+[Download the comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html) and start with **0.5 vs 0.6 · stock**. The first two scenes show different parts of the same turn. Use the frame buttons to inspect each location over time. Choose **0.5 vs 0.6 · Sintel** to repeat the comparison with the other spatial model.
+
+### Railing edges
+
+Jetty-720 · frame 9 · (36, 428). The outer edges of the posts are cleaner in 0.6.0. Fine texture is still missing from the timber.
+
+0.5.0 · 3.8867 | 0.6.0 · 3.5489 | Reference
+:---:|:---:|:---:
+<img src="jetty-win-9-lines4.png" width="300" alt="Railing edges, Arena 0.5.0"> | <img src="jetty-win-9-lines4-060.png" width="300" alt="Railing edges, Arena 0.6.0"> | <img src="jetty-win-9-truth.png" width="300" alt="Railing edges, reduced 4K render">
+
+### Diagonal beam
+
+Jetty-720 · frame 19 · (4, 548). The absolute error increased here. Compare the soft edge of the beam with the sharp edge in the reference. The error on the full clip fell.
+
+0.5.0 · 1.9852 | 0.6.0 · 2.1003 | Reference
+:---:|:---:|:---:
+<img src="jetty-loss-19-lines4.png" width="300" alt="Diagonal beam, Arena 0.5.0"> | <img src="jetty-loss-19-lines4-060.png" width="300" alt="Diagonal beam, Arena 0.6.0"> | <img src="jetty-loss-19-truth.png" width="300" alt="Diagonal beam, reduced 4K render">
+
+### Wall texture
+
+Gust-540 · frame 10 · (44, 508). The horizontal joint in the wall is better defined. The missing stone texture accounts for some of the remaining difference.
+
+0.5.0 · 4.9888 | 0.6.0 · 4.6027 | Reference
+:---:|:---:|:---:
+<img src="gust-win-10-lines4.png" width="300" alt="Wall texture, Arena 0.5.0"> | <img src="gust-win-10-lines4-060.png" width="300" alt="Wall texture, Arena 0.6.0"> | <img src="gust-win-10-truth.png" width="300" alt="Wall texture, reduced 4K render">
+
+### Measurement method
+
+The three examples above show the largest drop in mean absolute RGB error on Gust and Jetty, and the largest increase on Jetty. We searched 192 × 96 windows on a four-pixel grid, excluding the four-pixel border. The search covered frames 5–22 so that each selection had a previous and a following frame. The other six locations keep their earlier coordinates. The crops illustrate local changes. They are unsuitable for estimating the average gain.
+
+On a Windows desktop with an RTX 5080, we replayed the same 24 frames through **both released D3D11 executables** with independent motion and Detail off. The first four frames warm up the history. Pool squared RGB errors on the remaining 20 frames, excluding four pixels at each edge, and convert to PSNR in dB. Higher values are better. The first four columns use reduced 4K as the reference. The final column measures the stock change against a separate native 1080p render.
+
+| Route | Stock 0.5 → 0.6 | Δ dB | Sintel 0.5 → 0.6 | Δ dB | Native Δ dB |
+|---|---:|---:|---:|---:|---:|
+| Gust-540 | 37.1022 → 37.1693 | +0.0672 | 37.1891 → 37.2480 | +0.0589 | +0.0470 |
+| Rush-540 | 41.9266 → 41.9281 | +0.0015 | 42.0086 → 42.0045 | -0.0040 | +0.0042 |
+| Skiff-720 | 40.6135 → 40.6250 | +0.0115 | 40.6837 → 40.6935 | +0.0098 | +0.0075 |
+| Thicket-720 | 41.3706 → 41.3746 | +0.0039 | 41.4520 → 41.4557 | +0.0037 | +0.0055 |
+| Jetty-720 | 41.2463 → 41.3202 | +0.0739 | 41.3112 → 41.3738 | +0.0626 | +0.0464 |
+
+Stock improved against reduced 4K on all five clips. Rush gained very little with stock and regressed with Sintel. Each row represents one camera path in a paused world. These tests do not measure handheld timing or predict how well the change will handle a moving character.
+
+The [JSON](measurements.json) records the hashes, error sums and crop coordinates. The first four entries in each crop come from Arena 0.5.0 in the order Lines 2, Lines 3, Lines 4 stock and Lines 4 Sintel. The next two come from Lines 4 stock and Sintel in 0.6.0. The last file is the reference. [Motion diagnostics](../../tools/diagnostics/HISTORY.md#short-histories-in-arena-060) cover the separate Neuron+ integration.
 
 ## Stock and Sintel
 
@@ -26,7 +72,7 @@ Values are RGB PSNR in dB, higher is better. Each clip has 24 frames. Skip the f
 
 ### Selected crops
 
-Mean absolute RGB error decreased in 11 of 18 crops and increased in seven. The Jetty rail improved in all three frames. Skiff and Gust regressed in all three. Switch between frames in the viewer to check whether a change persists.
+In the 0.5.0 stock vs Sintel comparison, mean absolute RGB error decreased in 11 of the 18 original crops and increased in seven. The Jetty rail improved in all three frames. Skiff and Gust regressed in all three. Switch between frames in the viewer to check whether a change persists.
 
 | Crop | Stock | Sintel | Reduced 4K |
 |---|---|---|---|
@@ -284,3 +330,18 @@ At 540p use `540` and `ZeroSR20.z20` instead. Each output is raw 1920 × 1080 RG
 The [Vulkan replay](../../vulkan/README.md) also accepts `lines3`. For shared 720p motion see [the pair adapter](../../vulkan/README.md#optional-zerofg-motion). Rebuild the standalone viewer from the repository root with `python docs/progress/pack.py ZeroSR-Lines.html`. The script embeds the original PNG files unchanged.
 
 The measurements cover desktop replay only. Live integration with ZeroFG still needs timing and image quality tests.
+
+## Additional OpenMW camera paths
+
+The capture plan at `7c4c97c7` adds six paths for testing turns with the world paused. These paths are separate from the five scored clips above. The table gives the pose at frame 12, the field of view setting in degrees and the subsequent motion in radians. For frame index `i` use `t = i − 12`, from −12 to 11. Add the listed yaw change to the initial yaw. Multiply pitch and roll rates by `t`. Roll is zero at frame 12.
+
+| Route and location | Position | Yaw, pitch | FOV | Yaw change | Pitch rate | Roll rate |
+|---|---|---:|---:|---:|---:|---:|
+| Brake · Caldera | -12288, 20440, 1705 | -2.3, -0.09 | 62° | 0.007t + 0.0048t² | 0.004 | 0.035 |
+| Gale · Fort Frostmoth | -176128, 143348, 1117 | -0.83, -0.05 | 67° | 0.088t | 0.006 | 0.0 |
+| Cinder · Ghostgate | 20480, 36852, 1126 | 0.19, -0.04 | 74° | 0.072t | -0.008 | 0.064 |
+| Vault · Vivec, Foreign Quarter Plaza | -1473, 97, 414 | 1.58, -0.14 | 55° | -0.012t − 0.0038t² | 0.0029 | -0.012 |
+| Swoop · Gnisis | -77824, 94196, 1830 | 1.42, -0.12 | 68° | -0.09t | -0.002 | -0.027 |
+| Squall · Sadrith Mora | 151555, 36829, 1368 | 0.01, -0.13 | 75° | 0.095t | 0.004 | 0.02 |
+
+Brake and Vault reverse yaw during the roll. Swoop adds 2.75 × t to X in world units, so pure-rotation scoring does not apply. Squall leaves the HUD visible. Exclude it when measuring world motion. None of the paths exercise an animated foreground.

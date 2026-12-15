@@ -4,9 +4,37 @@
 
 The upscaler can start its search with a motion field from Neuron+. The producer sees two real frames and sends one 7,392-byte record at 720p. The record maps **current pixels to previous pixels**. The renderer still refines the search, decides which samples to trust and handles resets. Intermediate frames never enter the history.
 
-A good match for the previous frame can still lose detail. On one smooth turn the shared search had no one-step misses at visible sites, but Lines 4 lost **4.31 dB** relative to independent motion. To investigate, the [scorer](stack_check.py) follows the refined vectors back three frames and checks where each point actually leaves the view.
+## Short histories in Arena 0.6.0
 
-## Two seven-frame replays
+On a smooth camera turn, the previous version followed 41,557 paths outside the visible scene and treated them as complete. At an entering edge, a clamped lookup can return a plausible border pixel even when the camera points outside the frame. A small one-step error can therefore hide a bad history.
+
+[Download Arena 0.6.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.6.0) · [Measured turn scores](history-060.json) · [OpenMW comparisons](../../docs/progress/README.md#lines-4-at-entering-edges)
+
+### Edge handling
+
+1. If the local match is disputed and a well-supported camera projects offscreen, keep the offscreen coordinate. The next lookup then stops. At a textured edge the shader first checks a 7 × 7 neighborhood. Five good matches moving much more slowly than the camera protect a possible foreground object.
+2. If a sharp moving image has only two or three usable views, the projection can still run. In newest-first order, two views fill the four input slots as A B A B and three fill them as A B C C. Each sample keeps its original phase. The validity flags still describe the actual views.
+3. A stationary edge or a poor registration with a brightness change reduces the contribution of that projection. With an incomplete history, the fallback can also give a good camera fit more weight. An incorrect fit can amplify a mistake.
+
+### Desktop results
+
+These are D3D11 tests on an RTX 5080, using the extracted 0.6.0 executable, ZeroSR15 and Detail off. The input consists of seven 720p views of a static test scene. Each value is the mean of the RGB PSNR scores on output frames 4–6, in dB. Higher is better.
+
+| Route | Independent | Mode 63 | Mode 64 |
+|---|---:|---:|---:|
+| Smooth horizontal 2 | 48.5842 | 49.2336 | 49.2336 |
+| Sharp horizontal 2 | 32.5131 | 33.6215 | 33.6215 |
+| Rolling 22 | 34.5571 | 34.6113 | 34.6095 |
+| Reversal 7 | 34.2643 | 33.8179 | 33.8179 |
+
+* **Smooth horizontal 2.** Shared motion went from 44.2705 to 49.2336 dB. The false full paths fell to zero and all 7,184 true full paths survived. Thirteen of the shorter paths still had the wrong length. On frames 4–6, the number of output pixels off by more than 16 levels in any RGB channel fell from 600 to zero. Independent motion already had zero on this test.
+* **Sharp horizontal 2.** Adding silhouettes and cables left 177,320 large errors with mode 63, down from 240,445 in the earlier development sweep. The change is sensitive to scene content.
+* **Rolling 22.** Only the sixth motion record differed between modes. On the last frame 15 pixels differed by more than 16 levels. At (130, 781), brightness went from 164 to 112 against a reference of 168. Denser sampling at that point gave 156.18. Mode 64 did slightly worse than mode 63 on this turn.
+* **Reversal 7.** The camera brakes, then turns back. Both producers signaled a reset on the final pair. The renderer honored the reset and lost about 0.45 dB against independent motion. The field check skips that link. The image score includes it.
+
+The [earlier measurements](history.json) and the diagram below use Arena 0.5.0. In a separate development sweep, independent motion lost 0.683 dB on a smooth 24° roll when a faulty camera fit received more weight. That sweep preceded the final shader register optimization. It is a reason to check rolls alongside horizontal turns.
+
+## Arena 0.5.0 baseline
 
 These replays used [Arena 0.5.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.5.0) on an RTX 5080 with D3D11, ZeroSR15, Lines 4 and Detail off. The adapter used the Neuron+ worker from research revision `7ba9e61e`. Both producers use the same bridge. The independent run gets no shared motion. The two routes are diagnostic cases selected for a known failure and a change of camera fit.
 
@@ -82,12 +110,15 @@ Build the adapter with the [matching Neuron+ headers](../../vulkan/README.md#opt
 ```powershell
 $test = './tools/diagnostics/stack_check.py'
 python ./tools/diagnostics/test_stack.py
+python ./tools/diagnostics/test_short_history.py
 python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --regions --smooth --case 2
 python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --regions --rolling --case 22
+python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --regions --case 2
+python $test $live ./build/neuron-motion --wsl --method lines --modes 63 64 --lines4 --both-bridges --coverage --regions --changing --case 7
 ```
 
-* `--case` takes a zero-based index within the chosen set. Omit it for the first route or use `--all` for the full set. Choose horizontal by default or specify `--diagonal`, `--wide` or `--rolling`.
-* `--both-bridges` preserves each producer's own reset flags. Read `lines4` for independent motion, `lines4_bridge_old` for the first estimator and `lines4_bridge` for the second. The `mode63` and `mode64` keys use the separate checked path.
+* `--case` takes a zero-based index within the chosen set. Omit it for the first route or use `--all` for the full set. Choose horizontal by default or specify `--diagonal`, `--wide`, `--rolling` or `--changing`. The last set has 24 paths that vary speed, direction or roll.
+* `--both-bridges` preserves each producer's own reset flags. Read `lines4` for independent motion, `lines4_bridge_old` for the first estimator and `lines4_bridge` for the second. In the full command output, `mode63` and `mode64` use the separate checked path. The published JSON keeps the Lines 4 profiles. Read `changed_pairs` to find different producer records and `lines4_bridge_changes` for RGB differences at each output frame.
 * `--coverage` includes `--fields`. It follows a 320 × 180 grid by bilinear sampling. Motion diagnostics skip explicit resets and image scoring continues. The camera geometry and withheld samples remain with the scorer.
 
 ### Reading the region scores

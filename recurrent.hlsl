@@ -1,5 +1,5 @@
-// Four real frames, each providing the 2x2 texels around the projected
-// output pixel. All moments use the same normalized luma and axes as
+// A real frame contributes the 2x2 texels around the projected output
+// pixel. All moments use the same normalized luma and axes as
 // matched/train_recurrent.py. Keep geometry and feedback at float32 even
 // when the generated controller is compiled with half precision.
 #include "recurrent_weights.hlsl"
@@ -73,6 +73,16 @@ float3 recurrentModel(HistorySample s, PhasePatch q, float measured, float accep
         float2 pos = t==0 ? q.e.xy*.5 : t==1 ? q.e.zw : t==2 ? q.j.xy : q.l.xy;
         addFrame(value,pos,scale,m);
     }
+#ifdef ZSR_LINES4
+    // Save three live accumulators in the packed loop. For each sample
+    // alpha * (dx^2 + dy^2 + radius) = 1. The sums of the three signals
+    // before weighting are 16, sum(value) and 16 - sum(value^2).
+    float radius=.057+.112*scale;
+    m.j2.y=16.-radius*m.jacobian.x-m.j2.x;
+    m.b2.y=m.sum.x-radius*m.brightness.x-m.b2.x;
+    m.a2.y=16.-m.sum.y-radius*m.attenuation.x-m.a2.x;
+    m.raw.w=m.value.z; // Both accumulate sum(w * value).
+#endif
     Projection p = initProjection();
     project0(p,a);
     project1(p,b);
@@ -169,10 +179,21 @@ float phaseSupport(PhasePatch q,float4 camera,float energy,float measured,float 
     float protect=turn*smoothstep(.06,.18,q.stationary)*weak;
     return lerp(current*(1.-protect),1.,(1.-veto)*strict*target);
 }
+
+// A clean camera fit can constrain a new edge with just two or three
+// views. Require a sharp input and no strong screen-locked edges. A
+// change in mean brightness is less convincing with a poor local fit.
+float shortWindow(HistorySample s, PhasePatch q, float reliable) {
+    float sharp=1.-smoothstep(.145,.25,dep[int2(5,0)]);
+    float moving=1.-smoothstep(.04,.16,q.stationary);
+    float change=smoothstep(.047,.19,abs(dot(q.ra-q.rb,.25)));
+    float luma=1.-smoothstep(.07,.27,s.a.w)*change;
+    return reliable*sharp*moving*luma;
+}
 #endif
 
-// Run a single network once the chain is complete. On a repeat, cut or
-// missing link, preserve the caller's hold or use a bounded history blend.
+// Use the same projection for each accepted burst. On weak evidence
+// preserve the caller's hold or use a bounded history blend.
 float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,float diversity,
                       float2 auxiliary,float gate,float fine,float pin) {
     // Reject a periodic subpixel pattern on nearly flat input.
@@ -199,13 +220,24 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
     float align=1.-smoothstep(.052,.26,s.a.w);
     float detail=clamp(-q.scale*dot(q.c,.25),-.04,.04);
     float stabilize=trust>.99 && s.prior.a>0 && q.l.w>0 ? strength*lerp(safe,gate,.5)*align*ease : 0.;
-#endif
+    // The camera can explain the background but leave some parallax.
+    // Blend a short reconstruction into the existing guarded fallback.
+    rgb=spatial;
+    float reliable=smoothstep(.70,.95,camera.z)*(1.-smoothstep(.055,.125,camera.x));
+    float window=q.l.w>0 ? 0. : shortWindow(s,q,reliable);
+    float carry=q.l.w>0 ? .43 : lerp(.43,.80,reliable);
+    bool project=(q.l.w>0 || window>.001) && s.prior.a>0 && trust>.99 && gate*trust>.001 &&
+                 (s.b.w>=.15 || s.b.x>=.28) && (s.motion>=.15 || s.b.x>=.27);
+    [branch] if (!project || q.l.w==0) {
+        float weight=carry*(1.-smoothstep(.06,.45,s.a.z));
+#else
     [branch] if (q.l.w>0 && s.prior.a>0 && trust>.99 && gate*trust>.001 &&
                  (s.b.w>=.15 || s.b.x>=.28) && (s.motion>=.15 || s.b.x>=.27)) {
         float accept=camera.z>=turnThreshold ? lineSupport(s,camera.z,q.h.w,measured):0;
         rgb=spatial+gate*trust*recurrentModel(s,q,measured,accept,camera.z,diversity,auxiliary);
     } else {
         float weight=.43*(1.-smoothstep(.06,.45,s.a.z));
+#endif
         rgb=spatial+gate*weight*s.past;
         float mix=s.prior.a*gate*saturate(1.6*trust-.6)*auxiliary.y*(1.-smoothstep(.15,.65,s.b.z));
         float3 current=lerp(s.base,saturate(rgb),.65);
@@ -222,6 +254,24 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
             rgb=lerp(rgb,s.base,lerp(.68,.72,saturate(3.*q.h.w))*weak*soft*amount);
         }
     }
+#ifdef ZSR_LINES4
+    [branch] if (project) {
+        float accept=camera.z>=turnThreshold ? lineSupport(s,camera.z,q.h.w,measured):0;
+        // Reuse samples at their own phases in the fixed-size projection.
+        // A,B become A,B,A,B. A,B,C become A,B,C,C. Leave the validity
+        // bits intact. Neither color recovery nor the next frame sees a
+        // manufactured observation.
+        if (q.l.w==0) {
+            q.rk=q.j.w>0 ? q.ri : q.rb;
+            q.l.xyz=q.j.w>0 ? q.j.xyz : float3(q.e.zw,s.a.w);
+            q.ri=q.j.w>0 ? q.ri : q.ra;
+            q.j.xyz=q.j.w>0 ? q.j.xyz : float3(q.e.xy*.5,0.);
+        }
+        float3 delta=gate*trust*recurrentModel(s,q,measured,accept,camera.z,diversity,auxiliary);
+        if (q.l.w==0) delta=lerp(rgb-spatial,delta,window);
+        rgb=spatial+delta;
+    }
+#endif
     if (q.l.w>0 && trust>.99 && q.photo0.x>.03 && s.motion>.15)
         rgb=recoverChroma(rgb,q,s,gate,measured);
 #ifdef ZSR_LINES4

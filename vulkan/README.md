@@ -98,6 +98,21 @@ Two uncached offline Turnip compiles for Adreno 740 agreed. STP and LDP count sp
 
 Only the three resolve modules changed among 68 validated SPIR-V modules. A desktop Vulkan turn followed by a stop differed from 0.3.0 by at most one RGB level across 540p and 720p inputs and all three controller settings. The separate 12-run D3D11 study measured less than 0.000005 dB change in warm PSNR with independent motion and Detail off.
 
+### Short histories in Arena 0.6.0
+
+The offline Turnip compiler study for Adreno 740 compared the 0.5.0 shaders with the short-history changes in research revision `6ccd3d32`. Four of 68 modules changed. Two uncached compiles agreed. Register counts, maximum waves and spill instruction counts stayed the same for these four modules.
+
+| Shader | Instructions before → after | Registers | Max waves | STP/LDP |
+|---|---:|---:|---:|---:|
+| Line4HistoryConsensus | 1,633 → 1,705 | 13 | 14 | 0/0 |
+| Line4HistoryResolve | 9,514 → 9,597 | 48 | 4 | 0/0 |
+| Line4HistoryResolve16 | 8,786 → 8,879 | 48 | 4 | 0/0 |
+| Line4PackedHistoryResolve16 | 8,376 → 8,447 | 32 | 6 | 0/0 |
+
+The extra search runs only at a disputed textured edge. The packed projection uses the identity `weight × (dx² + dy² + radius) = 1` to derive the vertical second moments from existing sums. This saves three accumulators and can change rounding. The estimated SY stall count for the packed shader rose from 315 to 351. Only device measurements can establish the cost.
+
+The 0.6.0 desktop build passed SPIR-V validation on 68 modules and `verify.py --fast` on Windows. The new reset check starts a second turn with the same image that ended the first. A producer reset must discard the preceding history and reproduce a fresh run, with Detail both on and off. See [the frame tests](../tools/diagnostics/HISTORY.md#short-histories-in-arena-060).
+
 ### Stroke filter cost
 
 Arena 0.4.0 adds a learned stroke adjustment in the existing display pass. Only `Line4HistoryContour` changed among 68 validated SPIR-V modules relative to the optimized build. Offline Turnip compilation for Adreno 740 increased the instruction count for that pass from 1,027 to 1,829. The estimate stayed at eight waves with no spill loads or stores. The adjustment is conditional. Device timing is still open.

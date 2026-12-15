@@ -1,16 +1,30 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.5.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
 
+## Arena 0.6.0
+
+[Compare Arena versions offline](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Lines.html) · [OpenMW results](docs/progress/README.md#lines-4-at-entering-edges) · [Shared motion tests](tools/diagnostics/HISTORY.md#short-histories-in-arena-060)
+
+During a turn, new scenery first appears at the screen edge. Earlier versions could mistake a sample clamped to the border for a real match. Lines 4 now stops following that path and can reconstruct a sharp edge from just two or three views.
+
+### Railing detail
+
+Jetty-720 · frame 9 · (36, 428). Mean absolute RGB error in this 192 × 96 region fell by 0.338 levels. A [diagonal beam](docs/progress/README.md#diagonal-beam) in the same clip got worse.
+
+0.5.0 · 3.8867 | 0.6.0 · 3.5489 | Reference
+:---:|:---:|:---:
+<img src="docs/progress/jetty-win-9-lines4.png" width="300" alt="Railing detail, Arena 0.5.0"> | <img src="docs/progress/jetty-win-9-lines4-060.png" width="300" alt="Railing detail, Arena 0.6.0"> | <img src="docs/progress/jetty-win-9-truth.png" width="300" alt="Railing detail, reduced 4K render">
+
 ## Lines 4 spatial models
 
 **F6** in the [Windows arena](tools/arena/README.md) compares the stock model on the left with the [Sintel model](direct15/SINTEL.md) on the right. Both use Lines 4. The 540p model removes two convolution layers. The 720p model keeps the original dimensions. Both are optional.
 
-On [five OpenMW clips](docs/progress/README.md#stock-and-sintel), the new models improved full-frame RGB PSNR by 0.065–0.087 dB against a reduced 4K render. Seven of the 18 detail crops got worse. The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.5.0/ZeroSR-Lines.html) opens on one of them.
+The [Arena 0.5.0 model comparison](docs/progress/README.md#stock-and-sintel) measured a 0.065–0.087 dB gain for Sintel against reduced 4K. Seven of the 18 original crops got worse. The viewer includes separate stock vs Sintel comparisons for both Arena versions.
 
 ## Lines 4 preview
 
@@ -30,7 +44,7 @@ Lines 3 revises the camera fit and uses a recurrent filter to control how much c
 
 ## Tools
 
-[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.5.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
+[**Download the Windows x64 tools**](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.6.0/ZeroSR-Tools-Windows-x64.zip) · [All tools and source builds](tools/README.md) · [Arena controls](tools/arena/README.md)
 
 Extract the whole ZIP, then open **live.exe** for a live **Lines 2 vs Lines 3** split. Press **F6** for stock vs Sintel, **P** for Lines 3 vs Lines 4, **E** to restore the original split or **S** for Pivot 2 vs Lines. Drag the divider or drop in a clip. Press **R** to switch 540p and 720p, **Q** to blink, and **F1** for help.
 

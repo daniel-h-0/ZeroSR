@@ -256,15 +256,27 @@ class StackedTurn(unittest.TestCase):
         def replay(live, raw, hints, profile, *, field=False):
             if profile.endswith("-bridge+"):
                 requests.append((profile, hints, field))
+                if not field and hints == streams["62"]:
+                    older = rgb.copy()
+                    older[3, 0, 0, 0] = 23 if profile.startswith("lines4") else 17
+                    return older
             return payload if field else rgb
 
         with mock.patch.object(z.subprocess, "run", export), mock.patch.object(z, "replay", replay), \
                 mock.patch.object(z, "render", side_effect=[rgb, rgb[..., :1] + 120]):
             scores = z.compare("live", ["producer"], (36, 205), method="lines", modes=(62, 63),
                                detail=True, both_bridges=True, lines4=True, fields=True)
+        self.assertEqual(scores["changed_pairs"], [3])
         for version in ("lines", "lines4"):
             profile = version + "-bridge+"
             key = "bridge" if version == "lines" else version + "_bridge"
+            rows = scores[key + "_changes"]
+            self.assertEqual(len(rows), z.COUNT)
+            self.assertEqual(rows[3]["old"], [23 if version == "lines4" else 17, 0, 0])
+            self.assertEqual(rows[3]["new"], [0, 0, 0])
+            self.assertEqual(rows[3]["reference"], 120)
+            self.assertTrue(0 <= rows[3]["dense"] <= 255)
+            self.assertEqual(rows[:3] + rows[4:], [{"mae": 0., "peak": 0, "over16": 0}]*(z.COUNT-1))
             self.assertEqual(scores[key + "_old_field"], {"skipped": "producer reset"})
             self.assertGreater(scores[key + "_field"]["samples"], 0)
             self.assertIn((profile, streams["62"], False), requests)
@@ -274,6 +286,24 @@ class StackedTurn(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "require Lines"):
             z.compare("live", ["producer"], (36, 205), both_bridges=True)
 
+    def test_bridge_changes_track_pixels_ignore_alpha_and_keep_the_sign_of_the_example(self):
+        z = self.check
+        before = np.zeros((3, 2, 3, 4), "u1")
+        after = before.copy()
+        before[..., 3] = 255
+        before[1, 1, 2, :3] = (250, 90, 18)
+        after[1, 1, 2, :3] = (0, 70, 15)
+        after[1, 1, 0, 0] = 16
+        after[2, 0, 0, 1] = 17
+        cold, pair, later = z.bridge_changes(before, after)
+        self.assertEqual(cold, {"mae": 0., "peak": 0, "over16": 0})
+        self.assertEqual(pair, {"mae": 289/18, "peak": 250, "over16": 1, "x": 2, "y": 1,
+                                "old": [250, 90, 18], "new": [0, 70, 15]})
+        self.assertEqual(later["peak"], 17)
+        self.assertEqual(later["over16"], 1)
+        with self.assertRaisesRegex(ValueError, "matching"):
+            z.bridge_changes(before, after[1:])
+
     def test_cli_keeps_previous_defaults_and_allows_new_endpoint_pair(self):
         z = self.check
         with mock.patch.object(z, "compare", return_value={}) as run, mock.patch("builtins.print"):
@@ -281,8 +311,8 @@ class StackedTurn(unittest.TestCase):
                                  (["--wide", "--modes", "60", "61"], (60, 61)),
                                  (["--rolling", "--method", "lines", "--lines2", "--lines3", "--lines4"], (60, 61)),
                                  (["--rolling", "--modes", "61", "62"], (61, 62)),
-                                 (["--rolling", "--method", "lines", "--modes", "63", "64",
-                                   "--lines4", "--both-bridges", "--coverage"], (63, 64))]:
+                                 (["--rolling", "--method", "lines", "--modes", "62", "63",
+                                   "--lines4", "--both-bridges", "--coverage"], (62, 63))]:
                 with mock.patch("sys.argv", ["stack_check", "live", "producer", *args]):
                     z.main()
                 self.assertEqual(run.call_args.kwargs["modes"], expect)
@@ -298,6 +328,14 @@ class StackedTurn(unittest.TestCase):
                         z.main()
             self.assertEqual(run.call_count, 6)
             self.assertEqual(run.call_args.kwargs["roll"], z.ROLLING[0][3])
+
+    def test_cable_at_a_changed_pixel_has_partial_coverage(self):
+        z = self.check
+        turn, degrees, roll = (90, 212), -28, -8.2
+        args = (turn, degrees, roll, True, 6, 130, 781)
+        self.assertEqual(round(z.dense_pixel(*args, samples=2)), 168)
+        self.assertAlmostEqual(z.dense_pixel(*args), 156.18, delta=.12)
+        self.assertAlmostEqual(z.dense_pixel(*args), z.dense_pixel(*args, samples=128), delta=.12)
 
     def test_single_case_matches_the_full_sequence(self):
         z = self.check
@@ -316,6 +354,31 @@ class StackedTurn(unittest.TestCase):
                     with self.assertRaises(SystemExit):
                         z.main()
             self.assertEqual(run.call_count, 1)
+
+    def test_select_individual_turns_for_later_producers(self):
+        z = self.check
+        argv = ["stack_check", "live", "producer", "--method", "lines", "--both-bridges",
+                "--modes", "63", "64", "--lines4", "--coverage", "--regions"]
+        with mock.patch.object(z, "compare", return_value={}) as run, mock.patch("builtins.print"):
+            with mock.patch("sys.argv", argv + ["--rolling", "--case", "22"]):
+                z.main()
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[2], z.ROLLING[22][:2])
+            self.assertEqual(run.call_args.kwargs["degrees"], z.ROLLING[22][2])
+            self.assertEqual(run.call_args.kwargs["roll"], z.ROLLING[22][3])
+            self.assertEqual(run.call_args.kwargs["modes"], (63, 64))
+            for name in ("both_bridges", "lines4", "coverage", "regions"):
+                self.assertTrue(run.call_args.kwargs[name])
+            run.reset_mock()
+            with mock.patch("sys.stderr"):
+                for opts in [["--case", "22"], ["--rolling", "--all", "--case", "0"],
+                             ["--rolling", "--case", "-1"], ["--rolling", "--case", str(len(z.ROLLING))]]:
+                    with mock.patch("sys.argv", argv + opts), self.assertRaises(SystemExit):
+                        z.main()
+            run.assert_not_called()
+            with mock.patch("sys.argv", argv + ["--diagonal", "--all"]):
+                z.main()
+            self.assertEqual([r.args[2] for r in run.call_args_list], [v[:2] for v in z.DIAGONAL])
 
     def test_field_scoring_uses_visible_cells_and_skips_camera_headers(self):
         z = self.check
@@ -467,6 +530,108 @@ class StackedTurn(unittest.TestCase):
         self.assertEqual(rows[3]["pixels"], [0, 1, 0, 1])
         self.assertEqual(rows[-1]["rgb_sse"], [0, 147, 0, 147])
         self.assertAlmostEqual(marked["lines4_bridge"], np.mean(20*np.log10(255 / np.arange(5, 8))))
+
+    def test_sweeps_compose_in_replay_order_and_keep_the_middle_pose(self):
+        z = self.check
+        with self.assertRaises(ValueError):
+            z.CameraPath(0, [(5, 0, 0)]*6)
+        with self.assertRaises(ValueError):
+            z.CameraPath(480, [(5, 0, 7)])
+        paths = list(z.changing_turns())
+        self.assertEqual(len(paths), 24)
+        path = paths[15]
+        np.testing.assert_allclose(path.views[3], np.eye(3), atol=1e-14)
+        self.assertTrue(any(not np.allclose(a @ b, b @ a)
+                            for a, b in zip(path.rotations, path.rotations[1:])))
+        for i, step in enumerate(path.rotations):
+            np.testing.assert_allclose(path.views[i].T @ path.views[i+1], step, atol=1e-14)
+        positions = []
+
+        def sample(focal, angle, cables, reference, *, degrees, pose):
+            self.assertEqual(focal, path.focal)
+            positions.append(pose)
+            return np.zeros((1, 1), "u1")
+
+        with mock.patch.object(z, "image", sample):
+            z.render(path, True)
+        np.testing.assert_allclose(positions, path.views, atol=1e-7)
+        self.assertAlmostEqual(z.dense_pixel(path, 0, 0, True, 3, 530, 441),
+                               z.dense_pixel((0, path.focal), 0, 0, True, 3, 530, 441), places=5)
+
+    def test_changing_motion_compares_the_correct_pair_after_missing_guides(self):
+        z = self.check
+        path = list(z.changing_turns())[19]
+        records = np.zeros((z.COUNT-1, z.RECORD), "u1")
+        vectors = records.view("<i2")[:, 16:].reshape(z.COUNT-1, 23, 40, 4)
+        grid = np.zeros((z.COUNT-1, 16 + 180*320*4), "<f4")
+        actual = grid[:, 16:].reshape(z.COUNT-1, 180, 320, 4)
+        sites = 0
+        for i in range(z.COUNT-1):
+            field, _ = z.expected_motion(path, 0, pitch=4, pair=i)
+            actual[i, ..., :2] = field
+            if i not in (1, 3, 4):
+                continue
+            guide, valid = z.expected_motion(path, 0, pitch=32, pair=i)
+            sites += int(valid.sum())
+            records[i, 16] = 1
+            vectors[i, valid, 2:] = np.rint(16*guide[valid]).astype("<i2")
+        result = z.camera_error(records.tobytes(), path, 0)
+        self.assertEqual(result["guided"], 3)
+        self.assertEqual(result["samples"], sites)
+        self.assertLess(result["p95"], .045)
+        records[:, 16] = 0
+        self.assertIsNone(z.camera_error(records.tobytes(), path, 0)["p95"])
+        self.assertLess(z.field_error(grid.tobytes(), path, 0)["p95"], .0001)
+        self.assertGreater(z.field_error(grid[::-1].tobytes(), path, 0)["over2"], 10000)
+
+    def test_reversal_cannot_restore_visibility_across_an_earlier_exit(self):
+        z = self.check
+        path = z.CameraPath(640, [(200, 0, 0), (-200, 0, 0)]*3)
+        starts = np.array([[48., 360.], [640., 360.], [1232., 360.]])
+        labels = []
+        for end in range(z.COUNT):
+            visible, ideal = z.visible_history(starts, path, 0, 0, end=end)
+            labels.append(visible)
+            if end == 2:
+                np.testing.assert_allclose(ideal, starts, atol=1e-9)
+        # At frame 2 the left point first exits and then re-enters, so
+        # it has no usable history. The right point stayed inside both
+        # preceding views and can use both of them.
+        expected = [[0, 0, 0], [1, 1, 0], [0, 2, 2], [3, 3, 0], [0, 3, 3], [3, 3, 0], [0, 3, 3]]
+        np.testing.assert_array_equal(labels, expected)
+        errors = np.ones((z.COUNT, 1, 3, 3), "f")
+        errors[:, 0, 0] = 24.
+        buckets = z.region_errors(errors, np.array(labels, "u1")[:, None])
+        for frame, row in enumerate(buckets):
+            self.assertEqual(row["over16"][expected[frame][0]], 1)
+            self.assertEqual(sum(row["rgb_sse"]), 3*24**2+6)
+        grid = np.zeros((z.COUNT-1, 16+180*320*4), "<f4")
+        counts = z.history_coverage(grid.tobytes(), path, 0)
+        self.assertEqual(counts["total"], 4*180*320)
+        self.assertGreater(counts["false_full"], 10000)
+        self.assertEqual(counts["lost_full"], 0)
+
+    def test_cli_changing_case_checks_the_full_history_from_frame_zero(self):
+        z = self.check
+        argv = ["stack_check", "live", "producer", "--changing", "--case", "7", "--smooth"]
+        with mock.patch.object(z, "compare", return_value={}) as run, mock.patch("builtins.print"), \
+                mock.patch("sys.argv", argv):
+            z.main()
+        path = run.call_args.args[2]
+        self.assertIsInstance(path, z.CameraPath)
+        self.assertEqual(run.call_args.kwargs["modes"], (63, 64))
+        self.assertEqual(path.focal, 936)
+        self.assertGreater(path.steps[2][0], 0)
+        self.assertLess(path.steps[3][0], 0)
+        frames = np.zeros((z.COUNT, 1, 1, 4), "u1")
+        ref = np.arange(1, z.COUNT+1, dtype="u1").reshape(-1, 1, 1, 1)
+        with mock.patch.object(z.subprocess, "run", return_value=mock.Mock(stdout=bytes(6*z.RECORD))), \
+                mock.patch.object(z, "render", side_effect=[frames, ref]), \
+                mock.patch.object(z, "replay", return_value=frames):
+            scores = z.compare("live", ["producer"], path, modes=(63, 64), cables=False)
+        self.assertEqual(scores["steps"], path.steps)
+        self.assertEqual(scores["frame_mse"]["independent"], [1, 4, 9, 16, 25, 36, 49])
+        self.assertAlmostEqual(scores["independent"], np.mean(20*np.log10(255 / np.arange(5, 8))))
 
     def test_reference_stays_outside_the_replay(self):
         z = self.check

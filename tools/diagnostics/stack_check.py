@@ -65,6 +65,44 @@ def step_matrix(yaw, degrees, roll):
     return axis @ rotate @ axis.T @ spin(roll)
 
 
+class CameraPath:
+    """Six pairwise rotations, with the middle view facing the center of the scene."""
+
+    def __init__(self, focal, steps):
+        self.focal = focal
+        self.steps = tuple(steps)
+        if (not np.isfinite(focal) or focal <= 0 or np.shape(self.steps) != (COUNT-1, 3)
+                or not np.isfinite(self.steps).all()):
+            raise ValueError("expected a positive focal length and six steps")
+        self.rotations = [step_matrix(math.atan(dx/focal), heading, roll)
+                          for dx, heading, roll in self.steps]
+        poses = [np.eye(3)]
+        for rotation in self.rotations:
+            poses.append(poses[-1] @ rotation)
+        # A new ray maps to the *preceding* camera. Compound on the
+        # right. Adjacent rotations around different axes do not commute.
+        self.views = [poses[COUNT//2].T @ pose for pose in poses]
+
+
+def changing_turns():
+    """Accelerate, brake or reverse. Distances are in 720p pixels, angles in degrees."""
+    # Focal length, displacement, heading, roll, per-pair speed.
+    tests = (
+        (575, 33, 22, -7, (.12, .23, .36, .62, .85, 1.)),
+        (936, 112, 73, 21, (1., .70, .33, -.20, -.56, -.94)),
+        (1170, 31, 120, -13, (-.80, .45, -.38, .44, -.38, .48)),
+        (760, 106, -48, 4, (-.16, -.42, -.89, -.71, -.37, -.19)),
+        (1450, 225, -165, 18, (.15, .40, .75, .90, .55, -.65)),
+        (480, 65, -52, -25, (-.9, -1., -.68, -.30, .33, .66)),
+    )
+    for shift, steer in ((False, 0), (True, 0), (True, 21), (True, -21)):
+        for focal, distance, heading, roll, speeds in tests:
+            spins = speeds[::-1] if steer > 0 else speeds
+            size = distance if shift else 0
+            steps = [(size*s, heading+steer*i, roll*spins[i]) for i, s in enumerate(speeds)]
+            yield CameraPath(focal, steps)
+
+
 def environment(u, v, cables):
     # Vary the frequencies in both directions. The sharp version adds
     # silhouettes plus diagonal cables that can disappear between samples.
@@ -111,7 +149,8 @@ def image(focal, angle, cables, reference=False, *, degrees=0, pose=None):
 
 
 def render(turn, cables, *, reference=False, degrees=0, roll=0):
-    focal, step = geometry(*turn)
+    changing = isinstance(turn, CameraPath)
+    focal, step = (turn.focal, 0) if changing else geometry(*turn)
     channels = 1 if reference else 4
     h, w = (1080, 1920) if reference else (720, 1280)
     rgb = np.empty((COUNT, h, w, channels), "u1")
@@ -119,23 +158,26 @@ def render(turn, cables, *, reference=False, degrees=0, roll=0):
     for k, frame in enumerate(rgb):
         t = k - COUNT//2
         pose = np.linalg.matrix_power(rotation, t).astype("f") if roll else None
+        if changing:
+            pose = turn.views[k].astype("f")
         frame[..., :3] = image(focal, step*t, cables, reference, degrees=degrees, pose=pose)[..., None]
     if not reference:
         rgb[..., 3] = 255
     return rgb
 
 
-def expected_motion(turn, degrees, *, pitch=32, roll=0):
+def expected_motion(turn, degrees, *, pitch=32, roll=0, pair=0):
     """Map new-frame tile centers into the preceding frame for scoring only."""
     if pitch not in (4, 32):
         raise ValueError("expected endpoint hints or the 4-pixel field")
-    d, c = turn
+    changing = isinstance(turn, CameraPath)
+    d, c = (0, turn.focal) if changing else turn
     ax, ay = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
     x = np.arange(0, 1280, pitch) + pitch / 2 - 640
     y = np.arange(0, 720, pitch)[:, None] + pitch / 2 - 360
     if roll or not d:
-        focal, step = geometry(*turn)
-        pose = step_matrix(step, degrees, roll)
+        focal, step = geometry(d, c)
+        pose = turn.rotations[pair] if changing else step_matrix(step, degrees, roll)
         a, b, z = (u*x + v*y + w*focal for u, v, w in pose)
         px, py = a*focal/z, b*focal/z
         valid = (abs(y) < 360) & (z > 0) & (abs(px) < 640) & (abs(py) < 360)
@@ -151,6 +193,17 @@ def expected_motion(turn, degrees, *, pitch=32, roll=0):
     return np.stack([dx, dy], axis=2), valid
 
 
+def endpoint_errors(vectors, turn, degrees, roll, pitch, pairs):
+    if not isinstance(turn, CameraPath):
+        expected, valid = expected_motion(turn, degrees, pitch=pitch, roll=roll)
+        return np.linalg.norm(vectors[:, valid] - expected[valid], axis=-1)
+    distances = []
+    for i, v in zip(pairs, vectors, strict=True):
+        expected, valid = expected_motion(turn, degrees, pitch=pitch, pair=i)
+        distances.append(np.linalg.norm(v[valid] - expected[valid], axis=-1))
+    return np.concatenate(distances) if distances else np.empty(0)
+
+
 def camera_error(records, turn, degrees, *, roll=0):
     """Report guide coverage separately. An absent guide has no endpoint error."""
     if len(records) != (COUNT-1)*RECORD:
@@ -158,8 +211,7 @@ def camera_error(records, turn, degrees, *, roll=0):
     available = np.frombuffer(records, "u1")[16::RECORD] & 1
     sites = np.frombuffer(records, "<i2").reshape(COUNT-1, RECORD//2)[:, 16:]
     guides = sites.reshape(COUNT-1, 23, 40, 4)[available != 0, :, :, 2:]/16.
-    expected, valid = expected_motion(turn, degrees, roll=roll)
-    distances = np.linalg.norm(guides[:, valid] - expected[valid], axis=-1)
+    distances = endpoint_errors(guides, turn, degrees, roll, 32, np.flatnonzero(available))
     return dict(guided=len(guides), samples=distances.size,
                 median=float(np.median(distances)) if distances.size else None,
                 p95=float(np.percentile(distances, 95)) if distances.size else None)
@@ -195,8 +247,7 @@ def field_error(data, turn, degrees, *, roll=0):
     Both the ray transform and visibility test are exclusive to this scorer.
     """
     vectors = field_vectors(data)
-    expected, valid = expected_motion(turn, degrees, pitch=4, roll=roll)
-    distances = np.linalg.norm(vectors[:, valid] - expected[valid], axis=-1)
+    distances = endpoint_errors(vectors, turn, degrees, roll, 4, range(COUNT-1))
     return dict(samples=distances.size, total=vectors[..., 0].size,
                 over2=int(np.count_nonzero(distances > 2)),
                 median=float(np.median(distances)) if distances.size else None,
@@ -221,16 +272,19 @@ def inside(xy):
     return ((xy >= .5) & (xy <= (1279.5, 719.5))).all(axis=1)
 
 
-def visible_history(start, turn, degrees, roll):
+def visible_history(start, turn, degrees, roll, *, end=3):
     """Count consecutive earlier views, returning the three-step projection too."""
     size = np.array((1280, 720))
-    # The test has a constant step. All four windows see the same true
-    # projection. Rotate the original rays without clipping to the viewport.
-    focal, yaw = geometry(*turn)
-    pose = step_matrix(yaw, degrees, roll)
+    if isinstance(turn, CameraPath):
+        focal = turn.focal
+        rotations = turn.rotations[max(0, end-3):end][::-1]
+    else:
+        focal, yaw = geometry(*turn)
+        rotations = [step_matrix(yaw, degrees, roll)]*min(end, 3)
     ray = np.column_stack((start - .5*size, np.full(len(start), focal)))
     actual = np.zeros(len(start), dtype=np.intp)
-    for depth in range(3):
+    ideal = start
+    for depth, pose in enumerate(rotations):
         ray = ray @ pose.T
         front = ray[:, 2] > 0
         ideal = ray[:, :2]*focal / np.where(front, ray[:, 2], 1)[:, None] + .5*size
@@ -240,24 +294,29 @@ def visible_history(start, turn, degrees, roll):
 
 def output_history(turn, degrees, roll):
     """Label output pixel centers for scoring, in bounded strips of rows."""
-    result = np.empty((1080, 1920), dtype=np.uint8)
-    for top in range(0, len(result), 60):
+    changing = isinstance(turn, CameraPath)
+    ends = range(COUNT) if changing else (3,)
+    result = np.empty((len(ends), 1080, 1920), dtype=np.uint8)
+    for top in range(0, 1080, 60):
         y, x = np.mgrid[top:top+60, :1920]
         start = (np.column_stack((x.ravel(), y.ravel())) + .5) * (2 / 3)
-        steps, _ = visible_history(start, turn, degrees, roll)
-        result[top:top+60] = steps.reshape(y.shape)
-    return result
+        for labels, end in zip(result, ends):
+            steps, _ = visible_history(start, turn, degrees, roll, end=end)
+            labels[top:top+60] = steps.reshape(y.shape)
+    return result if changing else result[0]
 
 
 def region_errors(error, history):
     """Score all RGB pixels, including startup. Columns count possible prior views."""
-    if error.shape[1:] != (*history.shape, 3) or history.ndim != 2:
+    if (error.ndim != 4 or error.shape[-1] != 3 or
+            history.shape not in (error.shape[1:3], error.shape[:3])):
         raise ValueError("expected RGB errors on the output grid")
     if history.dtype != np.uint8 or (history > 3).any():
         raise ValueError("expected zero to three prior views")
     rows = []
     for t, frame in enumerate(error):
-        labels = np.minimum(history, min(t, 3)).ravel()
+        view = history[t] if history.ndim == 3 else history
+        labels = np.minimum(view, min(t, 3)).ravel()
         squared = np.sum(np.square(frame, dtype=np.float32), axis=-1)
         large = np.max(np.abs(frame), axis=-1) > 16
         rows.append(dict(pixels=np.bincount(labels, minlength=4).tolist(),
@@ -276,11 +335,10 @@ def history_coverage(data, turn, degrees, *, roll=0):
     vectors = field_vectors(data)
     y, x = np.mgrid[2:720:4, 2:1280:4]
     start = np.column_stack((x.ravel(), y.ravel())).astype(float)
-    actual, ideal = visible_history(start, turn, degrees, roll)
-
     counts = np.zeros((4, 4), dtype=np.int64)
     errors = []
     for end in range(3, COUNT):
+        actual, ideal = visible_history(start, turn, degrees, roll, end=end)
         xy = start
         predicted = np.zeros_like(actual)
         for depth in range(3):
@@ -294,6 +352,39 @@ def history_coverage(data, turn, degrees, *, roll=0):
                 false_full=int(counts[:3, 3].sum()), lost_full=int(counts[3, :3].sum()),
                 shared_full=distances.size, over2=int(np.count_nonzero(distances > 2)),
                 p95=float(np.percentile(distances, 95)) if distances.size else None)
+
+
+def dense_pixel(turn, degrees, roll, cables, frame, x, y, samples=64):
+    """Average a single 1080p pixel footprint on the analytic sky, for scoring only."""
+    if isinstance(turn, CameraPath):
+        focal, pose = turn.focal, turn.views[frame]
+    else:
+        focal, step = geometry(*turn)
+        pose = np.linalg.matrix_power(step_matrix(step, degrees, roll), frame - COUNT//2)
+    offset = (np.arange(samples) + .5) / samples
+    qx = ((x + offset) / 1.5 - 640) / focal
+    qy = ((y + offset[:, None]) / 1.5 - 360) / focal
+    a, b, c = (r*qx + s*qy + t for r, s, t in pose)
+    u = np.arctan2(a, c) * focal
+    v = np.arctan2(b, np.hypot(a, c)) * focal
+    return float(environment(u, v, cables).mean())
+
+
+def bridge_changes(old, new):
+    """Direct change in displayed RGB, including startup and propagation after a pair."""
+    if old.shape != new.shape or old.ndim != 4 or old.shape[-1] != 4:
+        raise ValueError("bridge comparison needs matching RGBA sequences")
+    rows = []
+    for before, after in zip(old, new):
+        diff = np.abs(np.subtract(after[..., :3], before[..., :3], dtype=np.int16))
+        peak = int(diff.max())
+        row = {"mae": float(diff.mean()), "peak": peak,
+               "over16": int(np.count_nonzero(np.any(diff > 16, axis=-1)))}
+        if peak:
+            y, x, _ = np.unravel_index(diff.argmax(), diff.shape)
+            row.update(x=int(x), y=int(y), old=before[y, x, :3].tolist(), new=after[y, x, :3].tolist())
+        rows.append(row)
+    return rows
 
 
 def replay(live, raw, motion, profile, *, field=False):
@@ -320,6 +411,8 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
     bridge = bridge or both_bridges
     if (wide_search or bridge or lines2 or lines3 or lines4) and method != "lines":
         raise ValueError("wide search, bridge and versioned Lines profiles require Lines")
+    if isinstance(turn, CameraPath) and (degrees or roll):
+        raise ValueError("a changing path already specifies every direction and roll")
     raw = render(turn, cables, degrees=degrees, roll=roll).tobytes()
 
     def export(mode):
@@ -332,10 +425,14 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
         raise ValueError("compare two distinct motion modes")
     variants = {f"mode{mode}": export(mode) for mode in modes}
     labels = output_history(turn, degrees, roll) if regions else None
-    start = 0 if roll or regions else 4
+    changing = isinstance(turn, CameraPath)
+    start = 0 if roll or changing or regions or both_bridges else 4
     truth = render(turn, cables, reference=True, degrees=degrees, roll=roll)[start:].astype("f")
-    result = {"displacement": turn[0], "curvature": turn[1], "degrees": degrees,
-              "cables": cables, "method": method, "detail": detail}
+    result = {"cables": cables, "method": method, "detail": detail}
+    if changing:
+        result.update(focal=turn.focal, steps=turn.steps, frame_mse={})
+    else:
+        result.update(displacement=turn[0], curvature=turn[1], degrees=degrees)
     if roll:
         # Report the whole sequence, including cold start. A producer reset
         # is indexed by the later real frame, one after its flag index.
@@ -359,21 +456,40 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
                 controls[name + "_bridge"] = controls["bridge"]
                 profiles[name + "_bridge"] = name + "-bridge"
     if both_bridges:
-        # The checked profiles above use a different seed path. Replay both
-        # endpoint estimators through each requested bridge with its own cuts.
-        for name, profile in list(profiles.items()):
-            if profile.endswith("-bridge") and name in controls:
-                old = name + "_old"
-                controls[old] = variants[f"mode{modes[0]}"]
-                profiles[old] = profile
+        # Adjacent replays need only one extra clip in memory, even if the
+        # caller requests every version. Include each stream's own resets.
+        old = variants[f"mode{modes[0]}"]
+        new = controls["bridge"]
+        result["changed_pairs"] = [
+            i + 1 for i in range(COUNT-1) if old[i*RECORD:(i+1)*RECORD] != new[i*RECORD:(i+1)*RECORD]
+        ]
+        jobs = {}
+        for name, data in controls.items():
+            if profiles.get(name, "").endswith("-bridge"):
+                jobs[name + "_old"] = old
+                profiles[name + "_old"] = profiles[name]
+            jobs[name] = data
+        controls = jobs
+    previous = None
     for name, data in {**controls, **variants}.items():
         profile = profiles.get(name, method + "-checked") + ("+" if detail else "")
         rgb = replay(live, raw, data, profile)
+        if both_bridges and name.endswith("_old"):
+            previous = rgb
+        elif previous is not None:
+            rows = bridge_changes(previous, rgb)
+            for frame, row in enumerate(rows):
+                if row["peak"]:
+                    x, y = row["x"], row["y"]
+                    row["reference"] = int(truth[frame, y, x, 0])
+                    row["dense"] = dense_pixel(turn, degrees, roll, cables, frame, x, y)
+            result[name + "_changes"] = rows
+            previous = None
         error = rgb[start:, :, :, :3] - truth
         mse = np.mean(error**2, axis=(1, 2, 3), dtype=np.float64)
         if regions:
             result[name + "_regions"] = region_errors(error, labels)
-        if roll:
+        if roll or changing:
             result["frame_mse"][name] = mse.tolist()
         if not start:
             mse = mse[4:]
@@ -402,12 +518,13 @@ def main():
     parser.add_argument("--smooth", action="store_true", help="remove the sharp silhouettes and cables")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--all", action="store_true", help="run all turns in the selected set")
-    selection.add_argument("--case", type=int, metavar="INDEX",
-                           help="run one zero-based route in the selected set (default 0)")
+    selection.add_argument("--case", type=int, default=0, metavar="INDEX",
+                           help="run one turn by its zero-based index within the selected set")
     series = parser.add_mutually_exclusive_group()
     series.add_argument("--diagonal", action="store_true", help="compare 59 and 60 on mixed-axis turns")
     series.add_argument("--wide", action="store_true", help="test a second group of harder mixed turns")
     series.add_argument("--rolling", action="store_true", help="add roll or rotate about the optical axis")
+    series.add_argument("--changing", action="store_true", help="vary speed and direction during the turn")
     parser.add_argument("--modes", type=int, nargs=2, metavar=("OLD", "NEW"),
                         choices=(48, *range(52, 65)), help="override the default producer pair, e.g. 63 64")
     parser.add_argument("--method", choices=("pivot2", "lines"), default="pivot2")
@@ -434,20 +551,23 @@ def main():
             args.lines3 or args.lines4) and args.method != "lines":
         parser.error("wide search, bridges and --lines2 through --lines4 require --method lines")
     modes = (60, 61) if args.rolling else (59, 60) if args.diagonal or args.wide else (57, 58)
+    if args.changing:
+        modes = (63, 64)
     if args.modes:
         if args.modes[0] == args.modes[1]:
             parser.error("compare two distinct motion modes")
         modes = tuple(args.modes)
     command = ["wsl.exe", "--exec", args.producer] if args.wsl else [args.producer]
     turns = WIDE if args.wide else DIAGONAL if args.diagonal else tuple((*turn, 0) for turn in TURNS)
-    routes = ROLLING if args.rolling else tuple((*t, 0) for t in turns)
-    if not args.all:
-        index = 0 if args.case is None else args.case
-        if not 0 <= index < len(routes):
-            parser.error(f"--case must be in the range 0 to {len(routes)-1} for this set")
-        routes = (routes[index],)
-    for displacement, curve, degrees, roll in routes:
-        result = compare(args.live.resolve(), command, (displacement, curve), cables=not args.smooth,
+    routes = [(t[:2], t[2], 0) for t in turns]
+    if args.rolling:
+        routes = [(row[:2], row[2], row[3]) for row in ROLLING]
+    elif args.changing:
+        routes = [(path, 0, 0) for path in changing_turns()]
+    if not 0 <= args.case < len(routes):
+        parser.error(f"--case must be between 0 and {len(routes) - 1} for this set")
+    for turn, degrees, roll in routes if args.all else (routes[args.case],):
+        result = compare(args.live.resolve(), command, turn, cables=not args.smooth,
                          detail=args.detail, method=args.method, degrees=degrees, roll=roll,
                          modes=modes, wide_search=args.wide_search, bridge=args.bridge,
                          lines2=args.lines2, lines3=args.lines3, lines4=args.lines4, fields=args.fields,
