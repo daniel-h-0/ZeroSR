@@ -98,15 +98,21 @@ Two uncached offline Turnip compiles for Adreno 740 agreed. STP and LDP count sp
 
 Only the three resolve modules changed among 68 validated SPIR-V modules. A desktop Vulkan turn followed by a stop differed from 0.3.0 by at most one RGB level across 540p and 720p inputs and all three controller settings. The separate 12-run D3D11 study measured less than 0.000005 dB change in warm PSNR with independent motion and Detail off.
 
+### Stroke filter cost
+
+Arena 0.4.0 adds a learned stroke adjustment in the existing display pass. Only `Line4HistoryContour` changed among 68 validated SPIR-V modules relative to the optimized build. Offline Turnip compilation for Adreno 740 increased the instruction count for that pass from 1,027 to 1,829. The estimate stayed at eight waves with no spill loads or stores. The adjustment is conditional. Device timing is still open.
+
+In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan stayed within 0.0046 dB. The mean packed versus half difference stayed under 0.002 channel levels, but an individual channel differed by 29 on Skiff at 720p.
+
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 62](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 63](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
 c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
 build/check-pair
 c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
-build/neuron-motion 62 < clip720/input.rgba > clip720/motion.bin
+build/neuron-motion 63 < clip720/input.rgba > clip720/motion.bin
 build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/shared.rgba 1
 ```
 

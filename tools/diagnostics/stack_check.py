@@ -290,7 +290,7 @@ def main():
     series.add_argument("--wide", action="store_true", help="test a second group of harder mixed turns")
     series.add_argument("--rolling", action="store_true", help="add roll or rotate about the optical axis")
     parser.add_argument("--modes", type=int, nargs=2, metavar=("OLD", "NEW"),
-                        choices=(48, *range(52, 63)), help="override the default producer pair, e.g. 61 62")
+                        choices=(48, *range(52, 64)), help="override the default producer pair, e.g. 61 62")
     parser.add_argument("--method", choices=("pivot2", "lines"), default="pivot2")
     parser.add_argument("--wide-search", action="store_true",
                         help="also run Lines with wide independent search on the same frames")

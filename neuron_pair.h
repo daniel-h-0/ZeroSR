@@ -10,7 +10,7 @@ static_assert(W==mp::width && H==mp::height && nx==mp::columns && ny==mp::rows);
 
 // Match the host Work::run prefix through the endpoint and cut decision.
 // Draw plans and phase rendering cannot change the fields we export.
-// Modes 60 through 62 use plan storage for a display overlay. The adapter
+// Modes 60 through 63 use plan storage for a display overlay. The adapter
 // skips that work. check_neuron_pair also exercises the full overlay path.
 inline void estimate(Work& w) {
     for (int j=0; j<eh; ++j) w.prepare_row(j);

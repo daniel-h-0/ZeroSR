@@ -1,0 +1,481 @@
+{
+  "pair": {
+    "version": 1,
+    "frames": 24,
+    "height": 540,
+    "clean": "0c46fa0891010958c230b44414298c69a76c0f2a31d198c89c57194e87b86af6",
+    "overlay": "23eb908047f28cb874b9c490dfcb141d401d621d1b22768a28ab8f50b679c41a"
+  },
+  "hashes": {
+    "clean": "e2912ec2a1171f2b54b8a0293a02993f27d92789c6b73b91a50c6d1b13b1211c",
+    "overlay": "e5be2adfeb1541c389d42187443b99a1afff4c7698f70a7d7a936a765021a898",
+    "reference": "1b48d6310eef4020c2e3d4c4e0d0bad900da2ef8053592a1c2a01a4e143f3141",
+    "composite": "d1a0deedfcc954d19f5cb05546ba45c63c3d18e368f74ce58cfe579be942fd89"
+  },
+  "ink": {
+    "center": 36.59173492963663,
+    "reading": 30.089629925185616,
+    "caption": 19.603338165675627,
+    "marker": 8.279361321052336,
+    "all": 19.823946051117744
+  },
+  "cleared": {
+    "pixels": 2869,
+    "delta_mae": 21.092366678285114
+  },
+  "rgb_rmse": 4.4175814897399235,
+  "uncovered": {
+    "pixels": 5713,
+    "delta_mae": 33.744617538946265
+  },
+  "distant": {
+    "pixels": 3512,
+    "delta_mae": 13.144172361427488
+  },
+  "severe": {
+    "pixels": 490,
+    "delta_mae": 31.164625850340137
+  },
+  "frames": [
+    {
+      "frame": 4,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 157,
+        "delta_mae": 32.8067940552017
+      },
+      "distant": {
+        "pixels": 324,
+        "delta_mae": -15.564814814814815
+      },
+      "severe": {
+        "pixels": 35,
+        "delta_mae": -34.457142857142856
+      },
+      "peak": 235,
+      "rgb_sse": 140427964
+    },
+    {
+      "frame": 5,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 229,
+        "delta_mae": 35.19505094614265
+      },
+      "distant": {
+        "pixels": 223,
+        "delta_mae": -7.9491778774289985
+      },
+      "severe": {
+        "pixels": 17,
+        "delta_mae": 15.92156862745098
+      },
+      "peak": 223,
+      "rgb_sse": 148160484
+    },
+    {
+      "frame": 6,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 231,
+        "delta_mae": 34.18759018759019
+      },
+      "distant": {
+        "pixels": 283,
+        "delta_mae": 17.842167255594816
+      },
+      "severe": {
+        "pixels": 111,
+        "delta_mae": 32.870870870870874
+      },
+      "peak": 215,
+      "rgb_sse": 142608155
+    },
+    {
+      "frame": 7,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 200,
+        "delta_mae": 32.473333333333336
+      },
+      "distant": {
+        "pixels": 380,
+        "delta_mae": 13.457894736842105
+      },
+      "severe": {
+        "pixels": 86,
+        "delta_mae": 31.46124031007752
+      },
+      "peak": 224,
+      "rgb_sse": 147427493
+    },
+    {
+      "frame": 8,
+      "hidden": true,
+      "cleared": {
+        "pixels": 684,
+        "delta_mae": 21.825536062378166
+      },
+      "uncovered": {
+        "pixels": 134,
+        "delta_mae": 32.57213930348259
+      },
+      "distant": {
+        "pixels": 431,
+        "delta_mae": 15.530549110595514
+      },
+      "severe": {
+        "pixels": 58,
+        "delta_mae": 39.05747126436781
+      },
+      "peak": 117,
+      "rgb_sse": 80693490
+    },
+    {
+      "frame": 9,
+      "hidden": true,
+      "cleared": {
+        "pixels": 317,
+        "delta_mae": 24.3596214511041
+      },
+      "uncovered": {
+        "pixels": 58,
+        "delta_mae": 24.95402298850575
+      },
+      "distant": {
+        "pixels": 218,
+        "delta_mae": 24.021406727828747
+      },
+      "severe": {
+        "pixels": 37,
+        "delta_mae": 44.414414414414416
+      },
+      "peak": 89,
+      "rgb_sse": 83523773
+    },
+    {
+      "frame": 10,
+      "hidden": true,
+      "cleared": {
+        "pixels": 102,
+        "delta_mae": 9.431372549019608
+      },
+      "uncovered": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "distant": {
+        "pixels": 93,
+        "delta_mae": 8.591397849462366
+      },
+      "severe": {
+        "pixels": 1,
+        "delta_mae": -0.3333333333333333
+      },
+      "peak": 50,
+      "rgb_sse": 80057876
+    },
+    {
+      "frame": 11,
+      "hidden": true,
+      "cleared": {
+        "pixels": 3,
+        "delta_mae": 7.333333333333333
+      },
+      "uncovered": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "distant": {
+        "pixels": 3,
+        "delta_mae": 7.333333333333333
+      },
+      "severe": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "peak": 24,
+      "rgb_sse": 78581958
+    },
+    {
+      "frame": 12,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 364,
+        "delta_mae": 39.777472527472526
+      },
+      "distant": {
+        "pixels": 67,
+        "delta_mae": 16.233830845771145
+      },
+      "severe": {
+        "pixels": 3,
+        "delta_mae": 42.888888888888886
+      },
+      "peak": 236,
+      "rgb_sse": 155599582
+    },
+    {
+      "frame": 13,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 533,
+        "delta_mae": 40.54346466541588
+      },
+      "distant": {
+        "pixels": 113,
+        "delta_mae": 17.684365781710916
+      },
+      "severe": {
+        "pixels": 21,
+        "delta_mae": 35.95238095238095
+      },
+      "peak": 227,
+      "rgb_sse": 150794009
+    },
+    {
+      "frame": 14,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 587,
+        "delta_mae": 39.60022714366837
+      },
+      "distant": {
+        "pixels": 80,
+        "delta_mae": 15.808333333333334
+      },
+      "severe": {
+        "pixels": 6,
+        "delta_mae": 27.166666666666668
+      },
+      "peak": 234,
+      "rgb_sse": 156527651
+    },
+    {
+      "frame": 15,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 599,
+        "delta_mae": 38.90818030050084
+      },
+      "distant": {
+        "pixels": 108,
+        "delta_mae": 17.05246913580247
+      },
+      "severe": {
+        "pixels": 10,
+        "delta_mae": 48.46666666666667
+      },
+      "peak": 236,
+      "rgb_sse": 151275806
+    },
+    {
+      "frame": 16,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 395,
+        "delta_mae": 34.312236286919834
+      },
+      "distant": {
+        "pixels": 48,
+        "delta_mae": 23.006944444444443
+      },
+      "severe": {
+        "pixels": 6,
+        "delta_mae": 54.0
+      },
+      "peak": 239,
+      "rgb_sse": 143971715
+    },
+    {
+      "frame": 17,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 375,
+        "delta_mae": 34.77066666666666
+      },
+      "distant": {
+        "pixels": 195,
+        "delta_mae": 27.47179487179487
+      },
+      "severe": {
+        "pixels": 36,
+        "delta_mae": 56.888888888888886
+      },
+      "peak": 241,
+      "rgb_sse": 143674696
+    },
+    {
+      "frame": 18,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 473,
+        "delta_mae": 32.58491895701198
+      },
+      "distant": {
+        "pixels": 213,
+        "delta_mae": 17.865414710485133
+      },
+      "severe": {
+        "pixels": 12,
+        "delta_mae": 46.611111111111114
+      },
+      "peak": 221,
+      "rgb_sse": 145295604
+    },
+    {
+      "frame": 19,
+      "hidden": false,
+      "cleared": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "uncovered": {
+        "pixels": 543,
+        "delta_mae": 31.117249846531614
+      },
+      "distant": {
+        "pixels": 198,
+        "delta_mae": 19.543771043771045
+      },
+      "severe": {
+        "pixels": 21,
+        "delta_mae": 30.523809523809526
+      },
+      "peak": 223,
+      "rgb_sse": 143996909
+    },
+    {
+      "frame": 20,
+      "hidden": true,
+      "cleared": {
+        "pixels": 890,
+        "delta_mae": 22.02322097378277
+      },
+      "uncovered": {
+        "pixels": 434,
+        "delta_mae": 22.427035330261138
+      },
+      "distant": {
+        "pixels": 218,
+        "delta_mae": 16.57645259938838
+      },
+      "severe": {
+        "pixels": 16,
+        "delta_mae": 15.083333333333334
+      },
+      "peak": 128,
+      "rgb_sse": 88118321
+    },
+    {
+      "frame": 21,
+      "hidden": true,
+      "cleared": {
+        "pixels": 549,
+        "delta_mae": 20.17364905889496
+      },
+      "uncovered": {
+        "pixels": 272,
+        "delta_mae": 20.801470588235293
+      },
+      "distant": {
+        "pixels": 199,
+        "delta_mae": 17.79564489112228
+      },
+      "severe": {
+        "pixels": 6,
+        "delta_mae": 40.22222222222222
+      },
+      "peak": 70,
+      "rgb_sse": 86661435
+    },
+    {
+      "frame": 22,
+      "hidden": true,
+      "cleared": {
+        "pixels": 305,
+        "delta_mae": 19.31584699453552
+      },
+      "uncovered": {
+        "pixels": 127,
+        "delta_mae": 18.871391076115486
+      },
+      "distant": {
+        "pixels": 106,
+        "delta_mae": 22.371069182389938
+      },
+      "severe": {
+        "pixels": 8,
+        "delta_mae": 44.625
+      },
+      "peak": 64,
+      "rgb_sse": 81535574
+    },
+    {
+      "frame": 23,
+      "hidden": true,
+      "cleared": {
+        "pixels": 19,
+        "delta_mae": 16.42105263157895
+      },
+      "uncovered": {
+        "pixels": 2,
+        "delta_mae": 19.5
+      },
+      "distant": {
+        "pixels": 12,
+        "delta_mae": 17.36111111111111
+      },
+      "severe": {
+        "pixels": 0,
+        "delta_mae": null
+      },
+      "peak": 39,
+      "rgb_sse": 79049007
+    }
+  ]
+}

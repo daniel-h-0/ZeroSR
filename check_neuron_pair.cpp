@@ -55,7 +55,7 @@ void same_as_full_render(int mode) {
             a[index+3]=b[index+3]=255;
         }
         if (scenario==4) {
-            // Modes 60 through 62 can use the plan for a fixed graphic. Test
+            // Modes 60 through 63 can use the plan for a fixed graphic. Test
             // the very same case on the plan-free endpoint path.
             fixture::diagonal(a,.067f,.21f*W);
             fixture::diagonal(b,-.067f,.21f*W);
@@ -83,7 +83,7 @@ void same_as_full_render(int mode) {
 }
 // An isolated roll has no translation at the center. Verify the *exported*
 // inverse at the edges in both directions, independent of producer internals.
-void roll_sequence() {
+void roll_sequence(int mode) {
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);
     std::vector<uint8_t> a(bytes),b(bytes);
@@ -102,7 +102,7 @@ void roll_sequence() {
         }
     }
     for (int direction : {1,-1}) {
-        Job job{state.get(),a.data(),b.data(),nullptr,0,62,2,false};
+        Job job{state.get(),a.data(),b.data(),nullptr,0,mode,2,false};
         Work work{job,levels.get(),3};
         estimate(work);
         auto v=describe(work,1,mp::checksum(a.data()),mp::checksum(b.data()));
@@ -158,9 +158,9 @@ void scroll_sequence(int mode) {
 } // namespace
 
 int main() {
-    for (int mode : {56,57,58,59,60,61,62}) same_as_full_render(mode);
-    for (int mode : {61,62}) scroll_sequence(mode);
-    roll_sequence();
+    for (int mode : {56,57,58,59,60,61,62,63}) if (mode<=latest_mode) same_as_full_render(mode);
+    for (int mode : {61,62,63}) if (mode<=latest_mode) scroll_sequence(mode);
+    for (int mode : {62,63}) if (mode<=latest_mode) roll_sequence(mode);
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);

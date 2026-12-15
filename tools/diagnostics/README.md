@@ -120,3 +120,28 @@ python "$tests/stack_check.py" $live ./build/neuron-motion --wsl --rolling --met
 ```
 
 Two mode 62 producer revisions yielded identical records for 1,466 pairs (68 controlled rotations × 6 and 46 game replays × 23). The check covers the motion records only. A separate attempt to skip the second camera fit cost 2.392 and 3.181 dB on two diagonal routes, so the retry remains enabled.
+
+The mode 63 adapter keeps the 7,392-byte layout. With Arena 0.4.0 on the first rolling route, all six mode 63 pairs supplied camera guidance. The 95th-percentile error was 0.165 input pixels over 4,704 samples. This desktop check exercises one turn.
+
+```powershell
+python "$tests/stack_check.py" $live ./build/neuron-motion --wsl --rolling --method lines --bridge --lines4 --modes 62 63
+```
+
+## HUD removal
+
+[paired_overlay.py](paired_overlay.py) prepares two copies of the same 24-frame clip. One adds a counter on a translucent plate, crosshair, caption and rotating marker. During the two four-frame gaps the inputs match. Differences at that point show how earlier artwork affects later output. Compare each result to an independent reference to tell whether a change helped.
+
+Set `$clip` to a directory with an opaque 960 × 540 `input.rgba` and matching 1920 × 1080 `truth.rgba` in presentation order. Both need at least 24 packed RGBA8 frames. Set `$pair` to a new directory path. Run each prediction from a cold start, without sharing motion between the two versions.
+
+```powershell
+python "$tests/paired_overlay.py" prepare 540 "$clip/input.rgba" $pair
+& $live --sr-lab "$pair/clean" 540 lines4 ZeroSR20.z20
+& $live --sr-lab "$pair/overlay" 540 lines4 ZeroSR20.z20
+python "$tests/paired_overlay.py" score $pair "$clip/truth.rgba" "$pair/clean/lines4/ZeroSR20.rgba" "$pair/overlay/lines4/ZeroSR20.rgba"
+```
+
+For 1280 × 720 inputs change `540` to `720` and `ZeroSR20.z20` to `ZeroSR15.z15`. Use `ZeroSR15.rgba` in the output paths. The scorer checks the paired inputs and expects exactly 24 opaque prediction frames.
+
+**Cleared** counts positions in the eight fully hidden frames where at least one output channel differs by more than 20 levels. Positive changes in mean absolute error indicate worse reconstruction at those positions. On the desktop Lines 4 stroke build with independent motion and Detail off, the 540p Wings test recorded 42,671 such positions with an average error increase of 17.54. Fort at 540p recorded 2,688 with an increase of 2.96. The spatial-only control had zero in both. These tests measure persistence on a controlled HUD. Different methods may affect different pixels.
+
+The [Gust 540p replay](../../docs/progress/gust-overlay.json) uses the released Arena 0.4.0 ZIP. Its clean output matches the [gallery stream](../../docs/progress/measurements.json). Across the eight hidden frames, 2,869 positions crossed the 20-level threshold. At those positions, mean error rose by 21.09 levels. The HUD is procedural and the background comes from OpenMW. A clean input after removal does not guarantee an immediately clean output.
