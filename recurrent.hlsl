@@ -5,7 +5,12 @@
 #include "recurrent_weights.hlsl"
 
 struct BurstSamples {
-    float4 mass, value, tilted, raw;
+#ifdef ZSR_PACKED
+    half4 mass;
+#else
+    float4 mass;
+#endif
+    float4 value, tilted, raw;
     float2 sum;
     float2 spatial, detail;
     float4 jacobian, brightness, attenuation;
@@ -54,6 +59,26 @@ float3 recurrentModel(HistorySample s, PhasePatch q, float measured, float accep
     float span = max(.01,hi-lo);
     float factor = 2./span, scale = saturate(3.*q.h.w);
 
+#ifdef ZSR_PACKED
+    // Finish all four observations before the first learned projection.
+    // Keep the weights for the geometric fit and signed sums in float.
+    // Only the four window masses and normalized samples narrow here.
+    BurstSamples m = (BurstSamples)0;
+    half4 a = (q.ra-lo)*factor-1.;
+    half4 b = (q.rb-lo)*factor-1.;
+    half4 c = (q.ri-lo)*factor-1.;
+    half4 d = (q.rk-lo)*factor-1.;
+    [loop] for (int t=0; t<4; ++t) {
+        float4 value = t==0 ? a : t==1 ? b : t==2 ? c : d;
+        float2 pos = t==0 ? q.e.xy*.5 : t==1 ? q.e.zw : t==2 ? q.j.xy : q.l.xy;
+        addFrame(value,pos,scale,m);
+    }
+    Projection p = initProjection();
+    project0(p,a);
+    project1(p,b);
+    project2(p,c);
+    project3(p,d);
+#else
     Projection p = initProjection();
     BurstSamples m = (BurstSamples)0;
     float4 a = (q.ra-lo)*factor-1.;
@@ -68,6 +93,7 @@ float3 recurrentModel(HistorySample s, PhasePatch q, float measured, float accep
     float4 d = (q.rk-lo)*factor-1.;
     project3(p,d);
     addFrame(d,q.l.xy,scale,m);
+#endif
     project4(p,float4(q.e.xy,q.e.zw*2.)-1.);
     project5(p,float4(q.j.xy,q.l.xy)*2.-1.);
     project6(p,float4(scale,span,m.sum/16.));

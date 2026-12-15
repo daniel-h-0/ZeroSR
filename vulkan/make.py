@@ -96,7 +96,8 @@ def half_controller(src, text):
         if "half4 " not in block or "max(half(0), " not in block or re.search(r"\bfloat\w*\b", block):
             raise ValueError(f"unexpected controller types or activation in {header}")
         text = replace_once(text, f'#include "{header}"', block)
-    # Keep the moments, sample locations, temporal correction and OLS in FP32.
+    # The generated projection can narrow independently of the sampling
+    # code. The packed build selects additional conversions in HLSL.
     text = replace_once(text, '#include "recurrent.hlsl"', (src / "recurrent.hlsl").read_text(encoding="utf-8"))
     block = (src / "recurrent_weights.hlsl").read_text(encoding="utf-8")
     block = re.sub(r"\bfloat4\b", "half4", block)
@@ -151,7 +152,8 @@ def check_history_layout(manifest):
                                ("Line2HistoryConsensus", "LineHistoryConsensus"),
                                ("Line2HistoryResolve", "LineHistoryResolve"),
                                ("Line3HistoryConsensus", "LineHistoryConsensus"),
-                               ("Line3HistoryResolve", "LineHistoryResolve")):
+                               ("Line3HistoryResolve", "LineHistoryResolve"),
+                               ("Line3PackedHistoryResolve16", "Line3HistoryResolve16")):
         if reflected[upgraded] != reflected[original]:
             raise ValueError(f"{upgraded} must keep the {original} bindings")
     base = set(reflected["Line2HistoryCamera"].split()[1:])
@@ -214,6 +216,7 @@ def build(src, out, dxc, validator):
         for p in ("HistoryCamera", "HistoryConsensus", "HistoryResolve"):
             jobs.append((prefix + p, p, 1, 1, 32))
         jobs.append((prefix + "HistoryResolve16", "HistoryResolve", 1, 1, 32))
+    jobs.append(("Line3PackedHistoryResolve16", "HistoryResolve", 1, 1, 32))
     for prefix in ("R2", "Line"):
         for p in ["HistoryConsensus", "HistoryCut", "HistoryResolve", "HistoryContour"]:
             jobs.append((prefix + p, p, 1, 1, 32))
@@ -248,6 +251,8 @@ def build(src, out, dxc, validator):
         }
         if name.startswith("Line3"):
             spec.update(ZSR_LINES3=1)
+        if name == "Line3PackedHistoryResolve16":
+            spec.update(ZSR_PACKED=1)
         if name.startswith(("Line2", "Line3")):
             spec.update(ZSR_LINES2=1)
             if entry == "HistoryCamera":

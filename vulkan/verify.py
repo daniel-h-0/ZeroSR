@@ -247,6 +247,16 @@ def rotation_guard(call, tmp, height, test_half=False):
             print(height, mode, "half controller mean", diff.mean(), "peak", diff.max())
             if diff.mean() > 0.5:
                 raise AssertionError(mode + " excessive controller deviation on the test turn")
+            if mode == "lines3+":
+                packed = call(mode, "compact", packed=True)
+                if not np.array_equal(packed, call(mode, "wall-compact", packed=True)):
+                    raise AssertionError("packed controller changed across submission strategies")
+                if not np.array_equal(packed[0], half[0]) or np.any(packed[5:] != packed[4]):
+                    raise AssertionError("packed controller changed startup or drifted after the stop")
+                delta = np.abs(packed[:5, ..., :3].astype("i2") - half[:5, ..., :3])
+                print(height, mode, "packed vs half mean", delta.mean(), "peak", delta.max())
+                if delta.mean() > 0.1:
+                    raise AssertionError("excessive packed controller deviation on the test turn")
     print(height, "Lines turn and hold passed.")
     # Without any low frequencies the periodic field has many plausible matches.
     # A disagreement between modes is informative, not a quality criterion.
@@ -269,7 +279,7 @@ def exercise(exe, shaders, src, tmp, precisions):
     seq = 0
 
     def call(mode, precision, error=None, existing=False, passes=1, network=None, trace=None,
-             height=None, half=False):
+             height=None, half=False, packed=False):
         nonlocal seq
         seq += 1
         path = tmp / f"{seq}.rgba"
@@ -278,6 +288,8 @@ def exercise(exe, shaders, src, tmp, precisions):
         options = [] if height is None else ["--input", str(height)]
         if half:
             options.append("--half-controller")
+        if packed:
+            options.append("--packed-controller")
         cmd = [exe, *options, shaders, network or model, tmp, mode, precision, path, str(passes)]
         env = os.environ.copy()
         env.pop("ZSR_TRACE", None)
@@ -325,6 +337,8 @@ def exercise(exe, shaders, src, tmp, precisions):
     call("spatial", "16", "1 pass", passes=2)
     for mode in ("spatial", "resolve", "contour+"):
         call(mode, "16", "--half-controller needs resolve2", half=True)
+    call("lines2", "16", "--packed-controller needs lines3", packed=True)
+    call("lines3", "16", "usage:", half=True, packed=True)
     for precision in precisions:
         print("checking", precision, flush=True)
         verify(rgb, call("spatial", precision), ws)
@@ -418,6 +432,9 @@ def exercise(exe, shaders, src, tmp, precisions):
             if not np.array_equal(out[[0, 3]], expected[[0, 3]]):
                 raise AssertionError(mode + " half controller used history on reset")
             half_cases[mode] = out[3:].copy()
+        packed = call("lines3-bridge", "16", packed=True)
+        if not np.array_equal(packed[[0, 3]], base[[0, 3]]):
+            raise AssertionError("packed controller used history on reset")
     samples[3:].tofile(path)
     pairs.write_bytes(records(samples[3:], []))
     cases = [("resolve-checked", checked), ("resolve-checked+", detail),
@@ -439,6 +456,8 @@ def exercise(exe, shaders, src, tmp, precisions):
     for mode, want in half_cases.items():
         if not np.array_equal(call(mode, "wall-16", half=True), want):
             raise AssertionError(mode + " half controller leaked history across a reset")
+    if "compact" in precisions and not np.array_equal(call("lines3-bridge", "wall-16", packed=True), packed[3:]):
+        raise AssertionError("packed controller leaked history across a reset")
     print("All spatial, motion stream and reset checks passed.")
     bridge(call, src, tmp, samples[3:], checked[3:], test_half="compact" in precisions)
 

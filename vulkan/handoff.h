@@ -17,14 +17,14 @@ struct Handoff : Scale {
     } s;
 
     void open(const char *shaders, const char *model, const char *driver, const string &mode, const string &kind,
-              unsigned count, bool halfController) {
+              unsigned count, Controller controller) {
         shared = kind == "dma" || kind == "dma-serial";
         serial = kind == "copy-serial" || kind == "dma-serial";
         device = shared || kind == "copy" || kind == "copy-serial";
         replay = kind == "replay";
         active = device || replay || kind.rfind("wall-", 0) == 0;
         e.init(shaders, driver, shared);
-        e.configure(mode, halfController);
+        e.configure(mode, controller);
         if (!device && !replay) {
             e.model(model, active ? kind.substr(5) : kind);
             return;

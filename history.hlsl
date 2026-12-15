@@ -1249,7 +1249,12 @@ struct PhasePatch {
     float4 a,b,c,d,e,f,g,h,i,j,k,l;
     // Unclipped deltas are needed by the joint contrast normalization.
     float4 ra,rb,ri,rk;
+#ifdef ZSR_PACKED
+    // Round between visits. phaseTaps still evaluates each 2x2 in float.
+    half4 photo0,photo1;
+#else
     float4 photo0,photo1;
+#endif
     float scale;
 };
 

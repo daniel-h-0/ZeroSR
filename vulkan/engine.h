@@ -4,6 +4,7 @@
 
 namespace zsr {
 namespace mp = motion_pair;
+enum class Controller { Full, Half, Packed };
 struct Engine : Spatial {
     using Spatial::Spatial;
     static constexpr auto field = VK_FORMAT_R32G32B32A32_SFLOAT;
@@ -16,7 +17,7 @@ struct Engine : Spatial {
     unsigned age = 0;
     string resolveKey;
 
-    void configure(const string &mode, bool halfController) {
+    void configure(const string &mode, Controller controller) {
         detail = !mode.empty() && mode.back() == '+';
         const string name = mode.substr(0, mode.size() - unsigned(detail));
         lines2 = name == "lines2" || name == "lines2-bridge";
@@ -36,7 +37,11 @@ struct Engine : Spatial {
         require(temporal || mode == "spatial", "unknown mode");
         resolveKey = lines3 ? "Line3HistoryResolve" : lines2 ? "Line2HistoryResolve" :
                      lines ? "LineHistoryResolve" : matched ? "R2HistoryResolve" : "HistoryResolve";
-        if (halfController) {
+        if (controller == Controller::Packed) {
+            require(lines3, "--packed-controller needs lines3 or lines3-bridge");
+            require(halfEnabled, "--packed-controller needs shaderFloat16");
+            resolveKey = "Line3PackedHistoryResolve16";
+        } else if (controller == Controller::Half) {
             require(matched, "--half-controller needs resolve2, pivot, pivot2 or lines");
             require(halfEnabled, "--half-controller needs shaderFloat16");
             resolveKey += "16";

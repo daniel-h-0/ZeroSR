@@ -5,7 +5,7 @@
 
 namespace zsr {
 static constexpr const char *usage =
-    "usage: zsr [--input 540|720] [--half-controller] SHADERS MODEL CLIP MODE BACKEND OUTPUT.rgba|- PASSES [ABSOLUTE_DRIVER]\n"
+    "usage: zsr [--input 540|720] [--half-controller|--packed-controller] SHADERS MODEL CLIP MODE BACKEND OUTPUT.rgba|- PASSES [ABSOLUTE_DRIVER]\n"
     "       zsr --shader-stats SHADERS [--driver ABSOLUTE_DRIVER] KERNEL [KERNEL ...]\n"
     "default: 540 for .z20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
     "mode: spatial, resolve, contour, resolve2, pivot, pivot2, lines (append -checked for 720p pair records or + for Detail or both)\n"
@@ -14,6 +14,7 @@ static constexpr const char *usage =
     "       lines2 and lines2-bridge add the experimental camera and reconstruction, also with +\n"
     "       lines3 and lines3-bridge add the recurrent filter and parallax estimate, also with +\n"
     "--half-controller uses shaderFloat16 for the resolve2, pivot, pivot2 or lines networks\n"
+    "--packed-controller uses shaderFloat16 for the lines3 network and selected measurements\n"
     "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
     "         replay (correction stream), copy, copy-serial, dma, dma-serial (Android HTP context)";
 static void replay(int argc, char **argv) {
@@ -26,7 +27,7 @@ static void replay(int argc, char **argv) {
         return;
     }
     unsigned height = 0;
-    bool halfController = false;
+    Controller controller = Controller::Full;
     while (argc >= 2) {
         if (string(argv[1]) == "--input") {
             require(!height && argc >= 3, usage);
@@ -34,9 +35,9 @@ static void replay(int argc, char **argv) {
             height = unsigned(std::stoul(argv[2]));
             argv += 2;
             argc -= 2;
-        } else if (string(argv[1]) == "--half-controller") {
-            require(!halfController, usage);
-            halfController = true;
+        } else if (string(argv[1]) == "--half-controller" || string(argv[1]) == "--packed-controller") {
+            require(controller == Controller::Full, usage);
+            controller = string(argv[1]) == "--half-controller" ? Controller::Half : Controller::Packed;
             ++argv;
             --argc;
         } else {
@@ -61,7 +62,7 @@ static void replay(int argc, char **argv) {
     require(bool(input), "cannot open input");
     Handoff pipeline(scale);
     auto &e = pipeline.e;
-    pipeline.open(argv[1], argv[2], argc == 9 ? argv[8] : nullptr, argv[4], argv[5], count, halfController);
+    pipeline.open(argv[1], argv[2], argc == 9 ? argv[8] : nullptr, argv[4], argv[5], count, controller);
     if (e.checked) {
         auto p = clip / "motion.bin";
         require(count >= 2 && fs::file_size(p) == (count - 1) * sizeof(mp::Record),
