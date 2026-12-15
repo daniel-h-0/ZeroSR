@@ -1520,7 +1520,10 @@ float phaseDiversity(PhasePatch q) {
 // A spatial reset starts opaque (255), meaning full alpha and no filtering.
 float4 resolvePixel(float4 fresh, float4 prior, float hold, float activity, float measured) {
     float4 result = lerp(fresh,prior,hold);
-    if (flags) {
+#ifndef ZSR_LINES4
+    if (flags)
+#endif
+    {
         float previousAlpha = (uint(round(255*prior.a)) & 15)/15.;
         uint alpha = uint(round(saturate(lerp(fresh.a,previousAlpha,hold))*15));
         // 0..4 recover ordinary Detail as the input gets crisper.
@@ -1538,10 +1541,19 @@ float4 resolvePixel(float4 fresh, float4 prior, float hold, float activity, floa
 
 [numthreads(8,8,1)]
 void HistoryResolve(uint3 id : SV_DispatchThreadID) {
+#ifdef ZSR_LINES4
+    // Both hosts use level 6 and the contour pass here. The specialized
+    // entry can discard the bootstrap and the old two-frame network.
+#define ZSR_RESOLVE_PHASE true
+#define ZSR_RESOLVE_CONTOUR true
+#else
+#define ZSR_RESOLVE_PHASE (level==6)
+#define ZSR_RESOLVE_CONTOUR flags
+#endif
     float2 n; out_color.GetDimensions(n.x,n.y);
     if (any(id.xy>=n)) return;
 #ifdef ZSR_MATCH
-    [branch] if (level==6 && flags && dep[int2(3,0)]<0) {
+    [branch] if (ZSR_RESOLVE_PHASE && ZSR_RESOLVE_CONTOUR && dep[int2(3,0)]<0) {
         out_color[id.xy]=float4(showA[id.xy].rgb,240./255.);
         return;
     }
@@ -1555,7 +1567,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     // Small saturated marks pinned to the screen can be darker than
     // either input after repeated feedback. Reconstruct directly from this
     // frame. Large changes, neutral text and scene cuts keep their own path.
-    [branch] if (level==6 && flags && indexRef[int2(3,0)].z>=turnThreshold && trust>.99) {
+    [branch] if (ZSR_RESOLVE_PHASE && ZSR_RESOLVE_CONTOUR && indexRef[int2(3,0)].z>=turnThreshold && trust>.99) {
         float stable = 1-smoothstep(.024,.066,fixedStats.y);
         float quiet = 1-smoothstep(.125,.32,fixedStats.x);
         float tint = smoothstep(.135,.32,panel.y);
@@ -1571,7 +1583,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
 #endif
     float hold = repeatWeight(fixedStats.y,trust);
-    [branch] if (level==6 && hold==1) {
+    [branch] if (ZSR_RESOLVE_PHASE && hold==1) {
         out_color[id.xy]=src[id.xy];
         return;
     }
@@ -1581,13 +1593,13 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
 #ifdef ZSR_LINES2
     // A well constrained turn supplies subpixel diversity even on
     // smoothed inputs. Keep the existing reset and repeat decisions.
-    if (level==6 && flags && indexRef[int2(3,0)].z>.94 && trust>.99) {
+    if (ZSR_RESOLVE_PHASE && ZSR_RESOLVE_CONTOUR && indexRef[int2(3,0)].z>.94 && trust>.99) {
         float lift=smoothstep(.2,.48,indexRef[int2(3,0)].y)*smoothstep(.55,.74,measured);
         measured=lerp(measured,max(measured,.90),lift);
     }
 #endif
     float strokes = smoothstep(.766,.882,measured)*smoothstep(.50,.84,fixedStats.z);
-    [branch] if (level==6 && (trust==0 || dep[int2(2,0)]==0 || measured<=floorRatio)) {
+    [branch] if (ZSR_RESOLVE_PHASE && (trust==0 || dep[int2(2,0)]==0 || measured<=floorRatio)) {
         float4 base = float4(showA[id.xy].rgb,1);
         float activity = trust>0 && measured<=floorRatio ? strokes : -1;
         out_color[id.xy]=resolvePixel(base,src[id.xy],hold,activity,measured);
@@ -1595,7 +1607,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
 #endif
     HistorySample s = historySample(id.xy,n,fixedStats.xy);
-    if (level==6) {
+    if (ZSR_RESOLVE_PHASE) {
         float2 auxGate = ambiguous.SampleLevel(lin,(id.xy+.5)/n,0);
 #ifdef ZSR_RESOLVE
         float3 bounded = boundHistory(id.xy,n,s.prior.rgb,auxGate.y);
@@ -1675,6 +1687,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
 #endif
         return;
     }
+#ifndef ZSR_LINES4
     float2 blend = historyWeights(s.a,s.b,s.c,s.d);
     if (level==3) blend = float2(0.5*saturate(1.25-s.a.x),0); // training bootstrap
     if (level==4) blend = float2(0.5,0); // matched control with identical guards and refit
@@ -1693,6 +1706,9 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     float3 reconstructed = s.base + blend.x*s.past + blend.y*s.detail;
     float alpha = level==1 ? (1-s.hold) : 1;
     out_color[id.xy] = float4(lerp(reconstructed, src[id.xy].rgb, s.hold), alpha);
+#endif
+#undef ZSR_RESOLVE_PHASE
+#undef ZSR_RESOLVE_CONTOUR
 }
 
 #ifdef ZSR_RESOLVE

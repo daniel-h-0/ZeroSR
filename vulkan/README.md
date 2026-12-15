@@ -84,6 +84,20 @@ The desktop comparison used the compact backend on an RTX 5080, changing only th
 
 Of 4,628,275,200 channel comparisons, 292,054 changed by more than one level. The largest change, 20 levels, occurred on Pine at 540p. The [verification suite](verify.py) also checks unsupported profiles, incompatible controller flags and resets.
 
+### Lines 4 register use
+
+The [0.3.0 release](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.3.0) contains the original Lines 4 resolve. The subsequent source revision specializes the shader for level 6 with contour enabled, the configuration both runners use. It reuses four neighboring brightness samples for a small detail correction. This removes the earlier per-channel guard on that term, so clipping and rounding can differ.
+
+Two uncached offline Turnip compiles for Adreno 740 agreed. STP and LDP count spill and reload instructions. The packed variant reduced register use from 48 to 32. The maximum wave count is a compiler limit. A handheld speedup remains unverified.
+
+| Shader | Instructions before → after | Registers before → after | Max waves before → after | STP/LDP before → after |
+|---|---:|---:|---:|---:|
+| Line4HistoryResolve | 10,376 → 9,514 | 48 → 48 | 4 → 4 | 6/6 → 0/0 |
+| Line4HistoryResolve16 | 9,616 → 8,786 | 48 → 48 | 4 → 4 | 0/0 → 0/0 |
+| Line4PackedHistoryResolve16 | 9,176 → 8,376 | 48 → 32 | 4 → 6 | 0/0 → 0/0 |
+
+Only the three resolve modules changed among 68 validated SPIR-V modules. A desktop Vulkan turn followed by a stop differed from 0.3.0 by at most one RGB level across 540p and 720p inputs and all three controller settings. The separate 12-run D3D11 study measured less than 0.000005 dB change in warm PSNR with independent motion and Detail off.
+
 ## Optional ZeroFG motion
 
 Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For these checks, use headers that include [mode 62](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.

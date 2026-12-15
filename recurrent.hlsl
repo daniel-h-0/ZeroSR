@@ -188,6 +188,18 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
     float alpha=1-trust*gate*max(fine,auxiliary.y);
     float4 camera=indexRef[int2(3,0)];
     float3 rgb;
+#ifdef ZSR_LINES4
+    // Evaluate the stabilizer before the learned projection. q.c already
+    // holds the four axial luma differences in the current spatial image.
+    // Their mean gives the Laplacian without carrying a second RGB patch.
+    float ease=(1.-smoothstep(1.035,1.19,measured))*(1.-smoothstep(.22,.60,camera.z))
+              *(1.-smoothstep(.28,.55,camera.y));
+    float safe=smoothstep(.25,.85,s.motion)*(1.-pin)*(1.-smoothstep(.18,.65,s.b.z));
+    float strength=lerp(.28,.20,saturate(3.*q.h.w));
+    float align=1.-smoothstep(.052,.26,s.a.w);
+    float detail=clamp(-q.scale*dot(q.c,.25),-.04,.04);
+    float stabilize=trust>.99 && s.prior.a>0 && q.l.w>0 ? strength*lerp(safe,gate,.5)*align*ease : 0.;
+#endif
     [branch] if (q.l.w>0 && s.prior.a>0 && trust>.99 && gate*trust>.001 &&
                  (s.b.w>=.15 || s.b.x>=.28) && (s.motion>=.15 || s.b.x>=.27)) {
         float accept=camera.z>=turnThreshold ? lineSupport(s,camera.z,q.h.w,measured):0;
@@ -213,20 +225,10 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
     if (q.l.w>0 && trust>.99 && q.photo0.x>.03 && s.motion>.15)
         rgb=recoverChroma(rgb,q,s,gate,measured);
 #ifdef ZSR_LINES4
-    // Stabilize registered history where one camera does not explain
-    // the scene. Return part of the current Laplacian to limit softening.
-    float soft=(1.-smoothstep(1.035,1.19,measured))*(1.-smoothstep(.22,.60,camera.z))
-              *(1.-smoothstep(.28,.55,camera.y));
-    if (trust>.99 && s.prior.a>0 && q.l.w>0 && soft>0.) {
-        float3 error=s.prior.rgb-rgb;
-        float limit=max(abs(error.r),max(abs(error.g),abs(error.b)));
-        float safe=smoothstep(.25,.85,s.motion)*(1.-pin)*(1.-smoothstep(.18,.65,s.b.z));
-        float strength=lerp(.28,.20,saturate(3.*q.h.w));
-        float align=1.-smoothstep(.052,.26,s.a.w);
-        float fade=1.-smoothstep(.056,.14,limit);
-        float detail=clamp(dot(s.detail,K709),-.04,.04);
-        rgb+=(error+.5*detail)*(strength*lerp(safe,gate,.5)*align*fade*soft);
-    }
+    float3 error=s.prior.rgb-rgb;
+    float limit=max(abs(error.r),max(abs(error.g),abs(error.b)));
+    float fade=1.-smoothstep(.056,.14,limit);
+    rgb+=(error+.5*detail)*(stabilize*fade);
 #endif
     return float4(rgb,alpha);
 }

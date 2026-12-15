@@ -12,6 +12,8 @@ The offline viewer includes the previous and next frames for each crop. Open the
 
 ## Lines 4 results
 
+The images and hashes below use [Arena 0.3.0](https://github.com/daniel-h-0/ZeroSR/tree/arena-v0.3.0). The [subsequent shader optimization](../../vulkan/README.md#lines-4-register-use) can change individual pixel values.
+
 The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) switches between Lines 2 vs 3 and Lines 3 vs 4 without moving the selected frame. The same six crops and their neighboring frames are used for both pairs. Replaying the original inputs with the new Windows build reproduced all five Lines 3 stream hashes.
 
 Each value links to the original 192 × 96 PNG. The scores are mean absolute RGB error in that crop, out of 255. Lower is better.

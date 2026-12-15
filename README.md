@@ -10,7 +10,7 @@ ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the
 
 Press **P** in the [Windows arena](tools/arena/README.md) to compare Lines 3 and 4. **E** returns to Lines 2 and 3. The [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.3.0/ZeroSR-Lines.html) opens on the new pair.
 
-Lines 4 changes motion selection at object boundaries and checks for screen-fixed edges before reusing earlier samples. A separate display filter handles edges between colors of similar brightness. On the six existing OpenMW crops, the change in mean RGB error is less than 0.06 levels out of 255 in either direction. [Results and replay commands](docs/progress/README.md#lines-4-results) · [Motion and color tests](tools/diagnostics/README.md)
+Lines 4 changes motion selection at object boundaries and checks for screen-fixed edges before reusing earlier samples. A separate display filter handles edges between colors of similar brightness. On the six existing OpenMW crops, the change in mean RGB error is less than 0.06 levels out of 255 in either direction. [Results and replay commands](docs/progress/README.md#lines-4-results) · [Motion and color tests](tools/diagnostics/README.md) · [Turnip compiler results](vulkan/README.md#lines-4-register-use)
 
 ## Lines 2 vs. Lines 3
 

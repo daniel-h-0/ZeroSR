@@ -1,6 +1,6 @@
 # Upscaler evaluation with ZeroSR
 
-> For controlled comparisons, [export the cut decisions and test an external model](../comparison/README.md). To compare the current profiles, run `lines2` and `lines3` with Detail off.
+> For controlled comparisons, [export the cut decisions and test an external model](../comparison/README.md). For the current comparison, run `lines3` and `lines4` with Detail off. Use `lines2` to reproduce the earlier baseline.
 
 [Reconstruction example](how-it-works.md) · [Pipeline](pipeline.md) · [Measurements](results.md) · [Windows arena](../tools/arena/README.md)
 
@@ -81,3 +81,11 @@ This test measures geometric access to a previous sample on one turn, one frame 
 - **Cost.** Count motion, inference, conversion, synchronization and the finish. Separate resident GPU timings from end-to-end time. A recurrent first layer may have to wait for motion that the current spatial pass can overlap.
 
 The [CNN1 converter](../tools/arena/cnn_export.py#L1-L15) describes a single-luma-input network with four output phases. A training checkpoint with additional history and confidence inputs needs its own runtime binding. The raw prediction test measures image quality before runtime integration.
+
+## Thin-stroke training data
+
+A separate training experiment collects 5 × 5 luma neighborhoods before the Lines 4 display pass. It pairs current observations with four neighbors from the preceding frame using known camera motion. The target comes from a separate render. The proposed filter affects display only. The published [Lines 4 profile](progress/README.md#lines-4-results) still uses the existing recurrent weights.
+
+The collection plan covers 19 procedural scenes at two input sizes with one or four samples per pixel, for 76 configurations. Each sequence contains 38 frames. Collection starts at frame 4, retaining up to 2,048 individual neighborhoods and 768 aligned pairs per eligible frame. Only unambiguous rigid regions contribute pairs.
+
+The presentation fit reserves `curve_spokes`, `curve_wicket`, `vine`, `brass` and `lichen` for validation. Some scenes informed the earlier recurrent controller. Full game replays and the [gap and color charts](../tools/diagnostics/README.md) remain separate checks. Selected neighborhoods omit inactive pixels and the final display blend, so a lower training loss alone cannot establish an improvement on complete frames. The training collector and raw data stay outside the portable tools.
