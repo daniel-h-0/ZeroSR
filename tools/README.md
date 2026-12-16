@@ -6,6 +6,7 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 
 | Task | Tool or guide |
 |---|---|
+| Measure moving text and the background after it clears | [Paired scorer](diagnostics/LETTERING.md) or [offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/lettering-v1/ZeroSR-Lettering.html) |
 | Check line direction, contrast reversals and color corners | [Vulkan presentation test](diagnostics/README.md#color-stability) |
 | Measure sensitivity to a 0.004-pixel shift | [Sampling boundary test](diagnostics/README.md#sampling-boundaries) |
 | Measure foreground edges and the first three frames of exposed scenery | [Occlusion test](diagnostics/OCCLUSION.md) |

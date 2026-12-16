@@ -2,6 +2,8 @@
 
 [ZeroSR](../../README.md) · [Windows arena](../arena/README.md) · [Game comparisons](../../docs/progress/README.md)
 
+[Paired text measurements](LETTERING.md) compare engine-drawn letters with the same scene after the text is removed. Run `python tools/diagnostics/check_lettering.py` to verify all seven examples from the shipped PNGs with NumPy and Pillow.
+
 Run these tests with Python 3.11 or newer, NumPy and the [Windows tools](../README.md). The scorer has access to the reference geometry and the renderer receives only the input images. The shared motion test also supplies a record calculated from the two real frames.
 
 From the repository root, build the arena or set `$live` to the extracted executable. The commands below use fresh output directories. A pair of 12-frame 1080p predictions uses about 190 MiB before inputs.

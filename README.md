@@ -6,6 +6,14 @@ ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
 
+## Moving text in OpenMW
+
+[**Download the offline viewer**](https://github.com/daniel-h-0/ZeroSR/releases/download/lettering-v1/ZeroSR-Lettering.html) · [Measurements](docs/progress/lettering/README.md) · [Paired text scorer](tools/diagnostics/LETTERING.md)
+
+OpenMW drew the same moving compass at three resolutions. A second run omitted the test text. At 540p, 113 of the 16,305 positions exposed behind the Marker compass differed from the control by more than 20 levels. At 720p none crossed that threshold. Try frame 12 with **Change ×4** to locate the differences.
+
+[![Marker compass reconstructed from 540p, frame 12](docs/progress/lettering/marker-12-540.png)](docs/progress/lettering/README.md)
+
 ## Fine lines in Arena 0.10.0
 
 [Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Tools-Windows-x64.zip) · [Compare frames offline](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) · [Measurements and regressions](docs/progress/steering/README.md)
