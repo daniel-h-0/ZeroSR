@@ -28,9 +28,12 @@ if __name__ == "__main__":
     gallery.add_argument("--history", action="store_true", help="pack the 0.7.0 vs 0.8.0 short history comparison")
     gallery.add_argument("--camera", action="store_true", help="pack the 0.6.0 vs 0.7.0 turn comparison")
     gallery.add_argument("--color", action="store_true", help="pack the 0.8.0 vs 0.9.0 color comparison")
+    gallery.add_argument("--steering", action="store_true", help="pack 0.9.0 versus 0.10.0 line repair")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
-    if args.color:
+    if args.steering:
+        root = root / "steering"
+    elif args.color:
         root = root / "color"
     elif args.history:
         root = root / "history"

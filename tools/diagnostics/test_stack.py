@@ -1,5 +1,6 @@
 """The shared-motion turn probe exposes only real RGB and validated hints."""
 
+import hashlib
 import importlib.util
 import unittest
 from pathlib import Path
@@ -84,6 +85,25 @@ class StackedTurn(unittest.TestCase):
         np.testing.assert_allclose(motion, np.stack((-y-x, x-y), axis=-1), atol=1.e-10)
         np.testing.assert_array_equal(valid, abs(x) < 360)
         self.assertEqual(len(z.ROLLING), 24)
+
+    def test_survey_arc_keeps_exact_endpoints_and_rotates_the_neighbors(self):
+        z = self.check
+        with mock.patch.dict("sys.modules", {"stack_check": z}):
+            survey = module("zerosr_roll", "roll_check.py")
+        steps = [(0., 0., 0.)]*6
+        steps[3] = (7.25, -31., 23.)
+        original = z.CameraPath(340., steps)
+        pose = z.step_matrix(.35, -60., 32.)
+        original.views = [pose @ view for view in original.views]
+        arc = survey.arc(original)
+        self.assertEqual(arc.steps[3], steps[3])
+        for i in (3, 4):
+            np.testing.assert_array_equal(arc.views[i], original.views[i])
+        for i, rotation in enumerate(arc.rotations):
+            np.testing.assert_allclose(arc.views[i] @ rotation, arc.views[i+1], atol=1e-12)
+            if i != 3:
+                self.assertFalse(np.allclose(arc.views[i], arc.views[i+1]))
+        self.assertEqual(original.steps, tuple(steps))
 
     def test_rolling_frame_uses_successive_ray_rotations(self):
         z = self.check
@@ -267,6 +287,13 @@ class StackedTurn(unittest.TestCase):
             scores = z.compare("live", ["producer"], (36, 205), method="lines", modes=(62, 63),
                                detail=True, both_bridges=True, lines4=True, fields=True)
         self.assertEqual(scores["changed_pairs"], [3])
+        proof = scores["sha256"]
+        self.assertEqual(proof["input"], hashlib.sha256(rgb).hexdigest())
+        self.assertEqual(proof["reference"], hashlib.sha256(bytes([120])*z.COUNT).hexdigest())
+        for mode, raw in streams.items():
+            self.assertEqual(proof["records"]["mode"+mode], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(proof["outputs"]["lines4_bridge"], hashlib.sha256(rgb).hexdigest())
+        self.assertNotEqual(proof["outputs"]["lines4_bridge"], proof["outputs"]["lines4_bridge_old"])
         for version in ("lines", "lines4"):
             profile = version + "-bridge+"
             key = "bridge" if version == "lines" else version + "_bridge"
@@ -318,7 +345,9 @@ class StackedTurn(unittest.TestCase):
                                  (["--wide", "--method", "lines", "--modes", "66", "67",
                                    "--lines4", "--both-bridges"], (66, 67)),
                                  (["--rolling", "--method", "lines", "--modes", "67", "68",
-                                   "--lines4", "--both-bridges", "--coverage"], (67, 68))]:
+                                   "--lines4", "--both-bridges", "--coverage"], (67, 68)),
+                                 (["--rolling", "--method", "lines", "--modes", "68", "69",
+                                   "--lines4", "--both-bridges", "--coverage"], (68, 69))]:
                 with mock.patch("sys.argv", ["stack_check", "live", "producer", *args]):
                     z.main()
                 self.assertEqual(run.call_args.kwargs["modes"], expect)
@@ -328,11 +357,11 @@ class StackedTurn(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["both_bridges"], "--both-bridges" in args)
                 self.assertEqual(run.call_args.kwargs["coverage"], "--coverage" in args)
             with mock.patch("sys.stderr"):
-                for pair in [("61", "61"), ("60", "49"), ("61", "69")]:
+                for pair in [("61", "61"), ("60", "49"), ("61", "70")]:
                     with mock.patch("sys.argv", ["stack_check", "live", "producer", "--modes", *pair]), \
                             self.assertRaises(SystemExit):
                         z.main()
-            self.assertEqual(run.call_count, 9)
+            self.assertEqual(run.call_count, 10)
             self.assertEqual(run.call_args.kwargs["roll"], z.ROLLING[0][3])
 
     def test_cable_at_a_changed_pixel_has_partial_coverage(self):

@@ -117,6 +117,8 @@ In Banks the mesh and wall can both contribute to a pixel. The scorer uses the s
 
 ## Shared motion
 
+[Mode 69 and camera rolls](HISTORY.md#mode-69-and-camera-rolls) covers the timed producer, checks identical endpoint records and replays the same turn with stationary and moving neighbors. Use `roll_check.py` to compare both histories. The turn and occlusion tools also accept mode 69.
+
 [Modes 66 to 68](HISTORY.md#modes-66-to-68) compare three camera paths with independent Lines 4 in Arena 0.9.0. The new camera field prevented a reset on grid case 24. All seven upscaled images stayed unchanged. Use the updated adapter for `--modes 67 68`.
 
 [Arena 0.7.0 results](HISTORY.md#mode-65-and-arena-070) compare modes 64 and 65 on two OpenMW routes and five controlled turns. The [earlier tests](HISTORY.md#short-histories-in-arena-060) compare modes 63 and 64. Use `--both-bridges` for two producers, `--coverage` to follow motion vectors and `--case` to select a single route. Add `--regions` to [score each image by available history](HISTORY.md#error-by-available-history), including startup. The [measurements](history.json) include a smooth turn where every visible one-step match passed but the shared result lost 4.31 dB.
@@ -192,4 +194,4 @@ cl /nologo /std:c++17 /O2 /MD /EHsc /wd4996 check_contour.cpp "/Fo$out/check-con
 ```
 
 
-The report includes SHA-256 hashes, peak channel changes and counts strictly above each threshold. Compare runs with matching source hashes. The 0.9.0 [corner results](../../docs/progress/color/stability.json) used the same probe with each release's compiled shader. Run `python -m unittest discover -s tools/diagnostics -p test_stability.py` from the repository root for the host checks.
+Add `--symmetry` to the probe command to run the [Arena 0.10.0 comparison](../../docs/progress/steering/README.md#desktop-vulkan-stability) including contrast inversion, reflection, transpose and half turn. The report includes SHA-256 hashes, peak channel changes and counts strictly above each threshold. Compare runs with matching source hashes. The 0.9.0 [corner results](../../docs/progress/color/stability.json) used the same probe with each release's compiled shader. Run `python -m unittest discover -s tools/diagnostics -p test_stability.py` from the repository root for the host checks.

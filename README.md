@@ -1,10 +1,22 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
+
+## Fine lines in Arena 0.10.0
+
+[Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Tools-Windows-x64.zip) · [Compare frames offline](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) · [Measurements and regressions](docs/progress/steering/README.md)
+
+A one-level change in a neighboring pixel used to make Lines 4 switch the direction of a stroke. The new filter blends directions near a tie. In a fixed green-channel test, the largest change at the center fell from 71 to 6 levels. Across ten OpenMW replays, seven improved against the reduced 4K reference. The mean gain was 0.009 dB.
+
+The gap between the wires on Gust shows a remaining problem. The average error in this crop dropped slightly, but the marked pixel in the viewer got darker and moved further from the reference.
+
+0.9.0 | 0.10.0 | Reduced 4K
+:---:|:---:|:---:
+<img src="docs/progress/steering/gust-540-site-8-090.png" width="300" alt="Gust wires at frame 8 in 0.9.0"> | <img src="docs/progress/steering/gust-540-site-8-0100.png" width="300" alt="Gust wires at frame 8 in 0.10.0"> | <img src="docs/progress/steering/gust-540-site-8-truth.png" width="300" alt="Gust wires at frame 8 in the reference">
 
 ## Lines 4 color correction in Arena 0.9.0
 

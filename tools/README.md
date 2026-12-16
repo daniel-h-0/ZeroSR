@@ -1,16 +1,16 @@
 # ZeroSR tools
 
-**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.9.0) · [Arena controls](arena/README.md)
+**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.10.0) · [Arena controls](arena/README.md)
 
 Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **F6** compares the [stock and Sintel models](../direct15/SINTEL.md) in Lines 4, **P** compares Lines 3 and 4, **E** restores the default pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
 
 | Task | Tool or guide |
 |---|---|
-| Check color changes at corners | [Vulkan presentation test](diagnostics/README.md#color-stability) |
+| Check line direction, contrast reversals and color corners | [Vulkan presentation test](diagnostics/README.md#color-stability) |
 | Measure sensitivity to a 0.004-pixel shift | [Sampling boundary test](diagnostics/README.md#sampling-boundaries) |
 | Measure foreground edges and the first three frames of exposed scenery | [Occlusion test](diagnostics/OCCLUSION.md) |
 | Measure thin lines, color boundaries and motion errors | [Diagnostic scripts and replay commands](diagnostics/README.md) |
-| Compare without installing anything | [OpenMW comparisons](../docs/progress/color/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Lines.html) |
+| Compare without installing anything | [OpenMW comparisons](../docs/progress/steering/README.md) or [save the offline viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) |
 | Frame reconstruction | [OpenMW camera turn](../docs/how-it-works.md) |
 | Extract training windows | [Crop full-frame motion and keep reset decisions](../comparison/README.md#motion-for-training-crops) with NumPy |
 | Test model predictions | [Replay a 1080p prediction stream](../docs/experiments.md#spatial-model-evaluation) or [export measured motion](../docs/experiments.md#motion-export-from-the-arena) |
@@ -22,7 +22,7 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 | Check what survives a disappearing HUD | [Paired overlay test](diagnostics/README.md#hud-removal) |
 | Test Vulkan, Android or checked motion | [Portable replay](../vulkan/README.md) and [measurement notes](../docs/results.md) |
 
-ZIP SHA-256 for v0.9.0 is `66438bd17458b0384c69a83b7c31792c737d9a2249dc4fba6611f55b70c18b08`.
+ZIP SHA-256 for v0.10.0 is `7fd30d7c3fa826cde5a1462ca3c98857ca7a23b2a91308afe5c2590dcf8356c3`.
 
 ## Build from source
 

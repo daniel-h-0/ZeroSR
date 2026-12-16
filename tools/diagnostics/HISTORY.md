@@ -4,6 +4,36 @@
 
 The upscaler can start its search with a motion field from Neuron+. The producer sees two real frames and sends one 7,392-byte record at 720p. The record maps **current pixels to previous pixels**. The renderer still refines the search, decides which samples to trust and handles resets. Intermediate frames never enter the history.
 
+## Mode 69 and camera rolls
+
+[Neuron+ mode 69](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-69-clock/docs/algorithm.md#mode-69-source-timing) can move an intermediate image when the camera accelerates. The motion between two real inputs stays the same. Advance the clock once in the producer. Only real endpoints enter ZeroSR history.
+
+[The host test](../../check_neuron_pair.cpp) compares six diagonal steps spaced 16.0 to 17.0 ms apart. It compares complete records from fresh estimates and timed renders reusing the preceding input. It redraws with the correction disabled to verify a difference in generated pixels. Build the adapter and this check with the matching [Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/mode-69-clock/bench/resident/adaptive). With older headers the clock test is skipped and the exporter rejects modes beyond the compiled range.
+
+### Fixed camera rolls
+
+[Rotation scorer](roll_check.py) · [Shared procedural inputs](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-69-clock/bench/resident/adaptive/stack/rolls.py)
+
+In `single`, the other views repeat the central two poses. In `arc`, six successive rotations use 0.12, 0.23, 0.51, 1, 0.68 and 0.29 times the central angle. Frames 3 and 4 are identical across histories. Reset decisions in other pairs can change the result.
+
+The two cases below were selected because sharing motion had previously hurt image quality. The Windows rerun used Arena 0.10.0, D3D11, Lines 4 at 720p to 1080p with Detail off and a GCC 13 WSL producer. The values are mean RGB PSNR over frames 4–6 in dB. Mode 68 and 69 gave matching SHA-256 for the six-record streams and all seven bridged output frames on each row.
+
+| Case | Other pairs | Independent | Mode 68 and 69 | Change |
+|---|---|---:|---:|---:|
+| grid 421 | single | 48.7464 | 48.6480 | -0.0984 |
+| grid 421 | arc | 49.2010 | 48.3597 | -0.8413 |
+| random 303 | single | 42.1244 | 42.1547 | +0.0303 |
+| random 303 | arc | 43.0528 | 42.0222 | -1.0306 |
+
+Run from the repository root with NumPy, the extracted Windows tools and a [built producer](../../vulkan/README.md#motion-diagnostics). Use a sibling checkout named `zerofg-neuron-plus` or set `ZEROFG_ROOT` to its root. In PowerShell set `$live` to the Windows executable and `$producer` to the absolute WSL executable path.
+
+```powershell
+python tools/diagnostics/roll_check.py $live $producer --wsl --suite grid --case 421 --modes 68 69 --coverage
+python tools/diagnostics/roll_check.py $live $producer --wsl --suite random --case 303 --modes 68 69 --coverage
+```
+
+The output includes hashes of the real inputs, reference, records and predictions. Check those before comparing runs. NumPy on different platforms can rasterize slightly different images.
+
 ## Modes 66 to 68
 
 [Scores and hashes](motion-68.json) · [Motion adapter](../../neuron_motion.cpp) · [Camera fixtures](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack)

@@ -10,10 +10,12 @@ static_assert(W==mp::width && H==mp::height && nx==mp::columns && ny==mp::rows);
 
 // Match the host Work::run prefix through the endpoint and cut decision.
 // Draw plans and phase rendering cannot change the fields we export.
-// Modes 60 through 68 can use plan storage for a display overlay. In
-// modes 64 through 68 the full path can also cache screen-edge votes there. The
+// Modes 60 through 69 can use plan storage for a display overlay. In
+// modes 64 through 69 the full path can also cache screen-edge votes there. The
 // estimator recomputes those votes without plans. check_neuron_pair
 // compares the endpoint records against a full render with plans.
+// Mode 69 uses the pair interval for synthesis only. Do not advance
+// the producer clock a second time when consuming the same endpoints.
 inline void estimate(Work& w) {
     for (int j=0; j<eh; ++j) w.prepare_row(j);
     w.prepared();

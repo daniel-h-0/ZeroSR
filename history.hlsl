@@ -1810,15 +1810,24 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
     float correction = 1.008*along + normal*4*t*(1-t)*.053;
     float regular = lerp(delta,clamp(delta+correction,-.32*contrast,.32*contrast),active);
 #ifdef ZSR_LINES
-    regular += .43*(lineGap(v,y)*repair);
 #ifdef ZSR_LINES4
-    // The existing gate excludes stationary regions and unreliable motion.
-    // Reuse the tangent and all 25 taps. This path never writes history.
+    // Fade in from the early return so a one-level change at the
+    // contrast threshold cannot switch on the entire gap correction.
+    regular += .43*(lineGap(v,y)*repair)*smoothstep(.015,.043,contrast);
+    // Steer with the full tensor. The signed correction does not pick a
+    // foreground or flip the patch at an axis tie. No history writes.
     [branch] if (repair>.001) {
+#ifdef ZSR_STROKE_TENSOR
+        float offset=restoreStroke(v,tensor,control,certainty);
+#else
+        // Replays with the original 509-parameter checkpoint.
         float offset=restoreStroke(v,vert,neg,control,certainty);
+#endif
         float opacity=repair*smoothstep(.017,.05,contrast);
         regular=lerp(regular,(knob>1?delta:0.)+offset,opacity);
     }
+#else
+    regular += .43*(lineGap(v,y)*repair);
 #endif
 #endif
     return regular;
@@ -1841,6 +1850,8 @@ float3 colorCoverage(int2 p, int2 n, float3 base, float3 gx, float3 gy, float ed
     float3 axis=(gap+abs(pair.x))*(xx>yy ? gx : gy)+pair.y*(xx>yy ? gy : gx);
     float3 hue=axis-dot(axis,K709);
     float power=dot(hue,hue), norm=dot(axis,axis);
+    // For RGBA8 neighbors a nonzero trace is at least (1/255)^2.
+    // If both differences vanish, gap is zero and the test fails.
     [branch] if (gap>.34*trace && power>.65*.65*norm) {
         // Opposite neighbors can agree across a thin stripe. A corner can
         // have two good directions. Fade the correction in both cases.

@@ -1,6 +1,7 @@
 """Compare independent SR and ZeroFG motion on reproducible turns and rolls."""
 
 import argparse
+import hashlib
 import json
 import math
 import subprocess
@@ -10,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 RECORD = 7392
-MODES = (48, *range(52, 69))
+MODES = (48, *range(52, 70))
 COUNT = 7
 TURNS = ((185, 35), (290, 45), (406, 45), (445, 56))
 # (central displacement, perspective curvature, direction in degrees).
@@ -461,6 +462,12 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
     if both_bridges:
         # Adjacent replays need only one extra clip in memory, even if the
         # caller requests every version. Include each stream's own resets.
+        result["sha256"] = {
+            "input": hashlib.sha256(raw).hexdigest(),
+            "reference": hashlib.sha256(truth.astype("u1", order="C")).hexdigest(),
+            "records": {k: hashlib.sha256(v).hexdigest() for k, v in variants.items()},
+            "outputs": {},
+        }
         old = variants[f"mode{modes[0]}"]
         new = controls["bridge"]
         result["changed_pairs"] = [
@@ -477,6 +484,8 @@ def compare(live, producer, turn, *, cables=True, detail=False, method="pivot2",
     for name, data in {**controls, **variants}.items():
         profile = profiles.get(name, method + "-checked") + ("+" if detail else "")
         rgb = replay(live, raw, data, profile)
+        if both_bridges:
+            result["sha256"]["outputs"][name] = hashlib.sha256(np.ascontiguousarray(rgb)).hexdigest()
         if both_bridges and name.endswith("_old"):
             previous = rgb
         elif previous is not None:
@@ -529,7 +538,7 @@ def main():
     series.add_argument("--rolling", action="store_true", help="add roll or rotate about the optical axis")
     series.add_argument("--changing", action="store_true", help="vary speed and direction during the turn")
     parser.add_argument("--modes", type=int, nargs=2, metavar=("OLD", "NEW"),
-                        choices=MODES, help="override the default producer pair, e.g. 67 68")
+                        choices=MODES, help="override the default producer pair, e.g. 68 69")
     parser.add_argument("--method", choices=("pivot2", "lines"), default="pivot2")
     parser.add_argument("--wide-search", action="store_true",
                         help="also run Lines with wide independent search on the same frames")

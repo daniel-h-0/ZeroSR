@@ -29,6 +29,14 @@ class MovingForeground(unittest.TestCase):
         with mock.patch.dict("sys.modules", {"stack_check": cls.turns}):
             cls.lab = module("occlusion_check")
 
+    def test_latest_producer_takes_only_real_endpoints(self):
+        args = ["occlusion_check", "live", "--producer", "producer", "--mode", "69"]
+        with mock.patch("sys.argv", args), mock.patch("builtins.print"), \
+                mock.patch.object(self.lab, "compare", return_value={}) as call:
+            self.lab.main()
+        call.assert_called_once_with(Path("live").resolve(), 0, sharp=True, detail=False,
+                                     producer=["producer"], mode=69)
+
     def test_registration_and_release(self):
         for t in range(5):
             small, large = list(self.lab.boxes(t)), list(self.lab.boxes(t, 1.5))

@@ -4,6 +4,12 @@
 
 This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock and Sintel models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
 
+## Lines 4 in Arena 0.10.0
+
+Press **P** for Lines 3 and 4. Press **V** to cycle through scenes, then **F** to pause on a fine wire or a diagonal edge. Hold the right mouse button to magnify it. Lines 4 now blends possible stroke directions where the evidence is close. The change affects the displayed image only.
+
+Use the [offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) for a direct comparison with 0.9.0. On Gust select **4× zoom** and step through frames 7–9 to see a gap the new version still darkens. On Gale compare the marked edge in frame 8. Extract each Arena release into its own folder to keep the matching weights and shaders together.
+
 ## Lines 4 in Arena 0.9.0
 
 At a corner, two neighbors can compete to set the color of a pixel. Lines 4 now uses both directions and reduces the correction when the directions disagree. This affects the displayed picture only. Press **P** for Lines 3 and 4, then **F** to pause. Hold the right mouse button to magnify a color boundary.

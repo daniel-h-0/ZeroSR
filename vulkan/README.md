@@ -190,7 +190,7 @@ In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan 
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For modes 67 and 68, build both tools with headers that define `latest_mode` at least as high as the requested mode. [Lines 4 replays](../tools/diagnostics/HISTORY.md#modes-66-to-68) use the standalone producer and the unchanged Arena 0.9.0 build. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For modes 67 through 69, build both tools with headers that define `latest_mode` at least as high as the requested mode. [Lines 4 replays](../tools/diagnostics/HISTORY.md#modes-66-to-68) use the standalone producer and the unchanged Arena 0.9.0 build. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). Mode 69 keeps the [same motion record between real endpoints](../tools/diagnostics/HISTORY.md#mode-69-and-camera-rolls) even when the generated frames use camera acceleration. The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
 c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
@@ -234,3 +234,7 @@ OPENBLAS_NUM_THREADS=1 python3 -I direct15/quantize.py build/plan540 --height 54
 These commands create calibration plans, weights and manifests for a separate context build. Both models process four luma samples per input cell, using six convolutions and 16 hidden channels. ZeroSR15 produces nine correction channels for each 3 × 3 output block. ZeroSR20 produces sixteen for 4 × 4. The experimental HTP boundary handles the spatial correction. Vulkan still handles motion, history and presentation. Supply `--input 540` before the shader directory for a 540p HTP context or prerecorded correction stream.
 
 Keep [the model notice](../direct15/NOTICE.txt) with the weights. See the [checked results](../docs/results.md) for the scope of the desktop and Android checks.
+
+## Stroke direction in Arena 0.10.0
+
+The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone in a 69-module comparison with 0.9.0. Two cold offline compilations per version for Adreno 740 put the full shader at 1,873 and 2,108 instructions, respectively. Both reported 24 registers, eight waves per core and no STP or LDP. Flat or inactive pixels can skip parts of the shader. The instruction count cannot predict elapsed time or energy on the handheld. See [desktop stability and replay results](../docs/progress/steering/README.md).

@@ -122,14 +122,37 @@ def corners(seed):
     return pack(np.stack((original, other), axis=1))
 
 
+def symmetry(seed, transform):
+    """Compare the same patch under an exact grid transform or contrast reversal."""
+    original = patterns(seed)
+    if transform == "invert":
+        other = original.copy()
+        other[..., :3] = 255 - other[..., :3]
+    elif transform == "transpose":
+        other = original.transpose(0, 2, 1, 3)
+    elif transform == "mirror":
+        other = original[:, :, ::-1]
+    elif transform == "half-turn":
+        other = original[:, ::-1, ::-1]
+    else:
+        raise ValueError("unknown symmetry")
+    return pack(np.stack((original, other), axis=1))
+
+
 def centers(rgba):
     if rgba.shape != (HEIGHT, WIDTH, 4) or rgba.dtype != np.uint8:
         raise ValueError("expected a full RGBA8 plate")
     return rgba[2::5, 2::5].reshape(-1, 2, 4)
 
 
-def measure(inputs, output, labels=CASES):
+def measure(inputs, output, labels=CASES, *, invert=False):
     a, b = centers(inputs), centers(output)
+    if invert:
+        # Compare in the first patch's polarity. Keep digests over the
+        # original images including alpha, which is never complemented.
+        a, b = a.copy(), b.copy()
+        for samples in (a, b):
+            samples[:, 1, :3] = 255 - samples[:, 1, :3]
     if not np.array_equal(a[:, 0], a[:, 1]):
         raise ValueError("input centers differ")
     if not (output[..., 3] == 255).all():
@@ -165,7 +188,7 @@ def render(exe, shaders, inputs, mode, repair):
         return np.fromfile(dst, np.uint8).reshape(inputs.shape)
 
 
-def evaluate(exe, shaders, seed):
+def evaluate(exe, shaders, seed, *, check_symmetry=False):
     def digest(data):
         return hashlib.sha256(data).hexdigest()
 
@@ -189,6 +212,13 @@ def evaluate(exe, shaders, seed):
     row = measure(src, out, ("south", "east"))
     result["tests"]["corners"] = {"src": digest(src), "out": digest(out), "scores": row}
     print("corners", row["all"]["peak"], row["all"]["above"], flush=True)
+    if check_symmetry:
+        for kind in ("invert", "transpose", "mirror", "half-turn"):
+            src = symmetry(seed, kind)
+            out = render(exe, shaders, src, "normal", 1)
+            row = measure(src, out, invert=(kind == "invert"))
+            result["tests"][kind] = {"src": digest(src), "out": digest(out), "scores": row}
+            print(kind, row["all"]["peak"], row["all"]["above"], flush=True)
     return result
 
 
@@ -198,10 +228,11 @@ def main():
     parser.add_argument("shaders", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--seed", type=int, default=8431)
+    parser.add_argument("--symmetry", action="store_true", help="also check polarity and grid transforms")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("use a fresh output")
-    result = evaluate(args.exe, args.shaders, args.seed)
+    result = evaluate(args.exe, args.shaders, args.seed, check_symmetry=args.symmetry)
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(result, out, indent=2, allow_nan=False)
         out.write("\n")

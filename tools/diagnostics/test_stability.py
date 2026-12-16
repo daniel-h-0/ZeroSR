@@ -1,5 +1,6 @@
 """Check the inputs and scorekeeping for the Lines 4 presentation probe."""
 
+import hashlib
 import importlib.util
 import sys
 import unittest
@@ -50,6 +51,34 @@ class StrokeStability(unittest.TestCase):
             self.assertTrue((delta.max(axis=3).sum(axis=(1, 2)) == 1).all())
             if kind == "green":
                 self.assertFalse(delta[..., (0, 2)].any())
+
+    def test_symmetries_leave_center_and_controls_intact(self):
+        s = self.s
+        for kind in ("transpose", "mirror", "half-turn", "invert"):
+            src = s.symmetry(4789, kind)
+            original = src.copy()
+            pairs = src.reshape(s.HEIGHT // 5, 5, s.WIDTH // 5, 5, 4)
+            pairs = pairs.transpose(0, 2, 1, 3, 4).reshape(-1, 2, 5, 5, 4)
+            before, after = pairs[:, 0], pairs[:, 1]
+            if kind == "invert":
+                np.testing.assert_array_equal(before[..., :3], 255 - after[..., :3])
+                np.testing.assert_array_equal(before[..., 3], after[..., 3])
+            else:
+                self.patches(src)
+                if kind == "transpose":
+                    np.testing.assert_array_equal(after, before.transpose(0, 2, 1, 3))
+                else:
+                    rows = -1 if kind == "half-turn" else 1
+                    np.testing.assert_array_equal(after, before[:, ::rows, ::-1])
+            out = src.copy()
+            out[..., 3] = 255
+            digest = hashlib.sha256(out).digest()
+            report = s.measure(src, out, invert=(kind == "invert"))
+            self.assertEqual(report["all"]["peak"], 0)
+            np.testing.assert_array_equal(src, original)
+            self.assertEqual(hashlib.sha256(out).digest(), digest)
+        with self.assertRaisesRegex(ValueError, "unknown symmetry"):
+            s.symmetry(4789, "scale")
 
     def test_one_side_of_color_tie(self):
         pairs = self.patches(self.s.corners(3299)).astype(np.int32)

@@ -1,6 +1,6 @@
 # OpenMW reconstruction quality
 
-[**Arena 0.9.0 color correction**](color/README.md) · [Arena 0.8.0 short histories](history/README.md) · [Download the latest comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.9.0/ZeroSR-Lines.html) · [Arena 0.7.0 fast camera turns](camera/README.md)
+[**Arena 0.10.0 fine lines**](steering/README.md) · [Arena 0.9.0 color correction](color/README.md) · [Arena 0.8.0 short histories](history/README.md) · [Download the latest comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) · [Arena 0.7.0 fast camera turns](camera/README.md)
 
 [Gale foliage comparison](gale/README.md) shows frames 6–8 with independent and shared motion. [Background recovery](../../tools/diagnostics/OCCLUSION.md) measures errors after moving objects disappear.
 

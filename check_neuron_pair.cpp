@@ -105,6 +105,46 @@ void same_as_full_render(int mode) {
         }
     }
 }
+#if __has_include("bench/resident/adaptive/acceleration.h")
+// The timed producer can bend intermediate trajectories. A consumer at
+// the new real frame must still be able to use the untimed endpoint record.
+void timed_sequence() {
+    constexpr float focal=760;
+    std::vector<uint8_t> a(bytes),b(bytes),out(3*bytes),linear(3*bytes);
+    auto plans=std::make_unique<Plans>();
+    auto fast=std::make_unique<State>(),full=std::make_unique<State>();
+    auto levels=std::make_unique<Eighth[]>(4);
+    CameraSequence seq;
+    float angle=-160.f/focal;
+    fixture::diagonal(a,angle,focal);
+    int slot=0,curves=0;
+    for (int step : {40,47,56,66,77,89}) {
+        angle+=step/focal;
+        fixture::diagonal(b,angle,focal);
+        // The adapter always rebuilds both inputs. The full render reuses
+        // the previous real frame and advances its own source ring.
+        Job first{fast.get(),a.data(),b.data(),nullptr,0,69,2,false};
+        Job second{full.get(),a.data(),b.data(),out.data(),slot,69,2,false};
+        Work left{first,levels.get(),3},right{second,levels.get()+2,3,false,plans.get()};
+        estimate(left);
+        right.run(&seq,16000000+slot*200000);
+        auto prev=mp::checksum(a.data()),now=mp::checksum(b.data());
+        auto v=describe(left,slot+1,prev,now),w=describe(right,slot+1,prev,now);
+        assert(v.flags & mp::camera);
+        assert(std::memcmp(&v,&w,sizeof v)==0);
+        if (right.acceleration.active) {
+            right.acceleration.active=false;
+            second.dest=linear.data();
+            for (int j=0; j<draw_tasks; ++j) right.render(j);
+            if (linear!=out) ++curves;
+        }
+        a.swap(b);
+        ++slot;
+    }
+    assert(curves>0);
+}
+#endif
+
 // An isolated roll has no translation at the center. Verify the *exported*
 // inverse at the edges in both directions, independent of producer internals.
 void roll_sequence(int mode) {
@@ -182,9 +222,12 @@ void scroll_sequence(int mode) {
 } // namespace
 
 int main() {
-    for (int mode : {56,57,58,59,60,61,62,63,64,65,66,67,68}) if (mode<=latest_mode) same_as_full_render(mode);
-    for (int mode : {61,62,63,64,65,66,67,68}) if (mode<=latest_mode) scroll_sequence(mode);
-    for (int mode : {62,63,64,65,66,67,68}) if (mode<=latest_mode) roll_sequence(mode);
+#if __has_include("bench/resident/adaptive/acceleration.h")
+    timed_sequence();
+#endif
+    for (int mode : {56,57,58,59,60,61,62,63,64,65,66,67,68,69}) if (mode<=latest_mode) same_as_full_render(mode);
+    for (int mode : {61,62,63,64,65,66,67,68,69}) if (mode<=latest_mode) scroll_sequence(mode);
+    for (int mode : {62,63,64,65,66,67,68,69}) if (mode<=latest_mode) roll_sequence(mode);
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);

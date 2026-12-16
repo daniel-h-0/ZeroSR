@@ -1,19 +1,26 @@
 # Lines 4 stroke filter
 
-[Reconstruction pipeline](../docs/pipeline.md) · [Training set](../docs/experiments.md#thin-stroke-training-data) · [OpenMW results](../docs/progress/README.md#thin-lines-and-gaps)
+[Reconstruction pipeline](../docs/pipeline.md) · [Training set](../docs/experiments.md#thin-stroke-training-data) · [Arena 0.10.0 results](../docs/progress/steering/README.md)
 
-## Inputs and output
+## Direction and contrast
 
-The [display pass](../history.hlsl#L1735-L1808) already has 25 brightness samples around each pixel. A line and a narrow gap can have the same local contrast. The filter uses the samples along the estimated tangent to check whether the center belongs to a continuous stroke. It normalizes brightness around the local midrange, uses a six-level floor for contrast and gives the less common side positive polarity.
+A thin wire and the gap between two wires can look alike within a few pixels. In Arena 0.9.0 a small change could make the filter switch its decision about which direction to follow or which side was foreground. In 0.10.0 the [display pass](../history.hlsl#L1761-L1834) gives the [stroke filter](../stroke_weights.hlsl) the gradient tensor and all 25 brightness samples. The filter can use both directions when the measurements are close.
 
-The [32 → 12 → 8 → 1 network](../stroke_weights.hlsl) receives 12 opposite-pair averages, 12 absolute differences, four measurements along the stroke, center brightness, range and two display controls. The output adjusts brightness by at most 45% of the normalized span. The shader also limits overshoot to 5% of that span beyond the neighborhood extrema. It scales the correction according to local contrast and motion reliability.
+1. Subtract the midpoint of the brightest and darkest samples. Normalize by half the local range with a six-level floor on the full range.
+2. Form 12 pairs of neighbors across the center. Compute their means and absolute differences before blending the horizontal and vertical responses and the two diagonal responses. Compare the peaks and sums on the two arms of each line. When only one arm has a strong peak, the stroke may end here.
+3. Split the 32 inputs into 16 values that change sign when black and white switch places and 16 that stay fixed. Two 12-channel projections produce a signed signal and context that controls its strength. Two eight-channel projections process the result. The final projection subtracts responses to opposite signs so a bright line and its dark inverse get opposite corrections.
 
-The filter reads the current reconstruction and writes the displayed result. A stronger line this frame cannot reinforce itself through saved history. Changes to the current frame can still cause flicker or close a narrow gap.
+The 604 parameters produce one brightness correction. The prediction is limited to 45% of the local span and the result can extend up to 5% beyond the local extrema. The separate gap correction fades in between 0.015 and 0.043 normalized contrast. The display pass reads the saved reconstruction and leaves it untouched. The filter runs even with Detail off.
 
 ## Training and validation
 
-The procedural fit used 2,994,176 individual samples and 592,128 temporal pairs from 76 configurations. Static training examples distinguish lost ink, filled gaps and extended endpoints. Paired examples compare the signed brightness error at the current point with the errors of four neighbors in the preceding frame, aligned with known motion. Only training uses this correspondence.
+Both fits used 2,994,176 samples and 592,128 temporal pairs from 76 procedural configurations, seed 5289 and PyTorch 2.8.0+cu128 on an RTX 5080. The paired loss compares signed brightness errors against four motion-aligned neighbors from the preceding frame. Only training uses the reference and known motion.
 
-The original fit used PyTorch 2.8.0+cu128 on an RTX 5080 with seed 5289. A repeat produced the same parameter archive. Its SHA-256 was `de3485992d57a107388921ebf2f195fffe7d65c6fa2e058614660ceaa5f59d25`. The portable package includes the shader coefficients. The training archive and collector stay outside the package.
+Each repeat produced the same parameter archive as its original run. The repository ships the shader coefficients. The digests below identify the training archives.
 
-Across 16 eligible validation cases, mean absolute brightness error on selected samples fell from 12.05 to 11.67 levels with equal case weights. This test applied only the 45% prediction limit. The [complete display pass](../docs/progress/README.md#thin-lines-and-gaps) includes the overshoot and blending rules and affects only eligible pixels.
+Fit | Parameters | SHA-256
+---|---:|---
+Arena 0.9.0 | 509 | `de3485992d57a107388921ebf2f195fffe7d65c6fa2e058614660ceaa5f59d25`
+Arena 0.10.0 | 604 | `7311305b5c3e2145c71f40950bc9ffff99c5771403a9a1ca9d0e308c30c1c0f3`
+
+Across 16 eligible validation cases with equal weight, mean absolute brightness error on selected samples was 12.05 before correction, 11.67 with the original fit and 11.63 with the new fit. This test used only the prediction limit. The full display pass also limits overshoot and varies the blend with contrast and motion reliability.
