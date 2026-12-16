@@ -40,6 +40,8 @@ The diagram shows data dependencies. The [Vulkan engine](../vulkan/engine.h#L181
 
 The [model reader](../direct15/model.h#L12-L48) checks the header, shape and coefficients. Multiplying the number of coefficients by the grid area gives the dense convolution counts above. They omit packing, RGB sampling, motion, reconstruction, memory traffic and presentation. A MAC is one multiply and accumulate. Counts alone cannot predict frame time.
 
+[Grid and Grid Lite](../direct15/GRID.md) keep eight channels at input resolution and apply the scale change in the last layer. Their RGB output feeds the same Lines 4 history. The [viewer](progress/grid/README.md) compares both variants with the stock core.
+
 ## Motion estimation
 
 The motion vector points **from the current frame into the previous frame**, in low-resolution pixels. For normalized coordinates `uv` and input size `(W,H)`, sample the old frame at `uv + v / (W,H)`. A feature that moved right by three input pixels needs `v.x = -3`. Using output pixels here would move history by the wrong distance.

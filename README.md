@@ -6,6 +6,12 @@ ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
 
+## Grid and Grid Lite
+
+[**Compare the outputs**](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Windows replay kit](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid-Windows-x64.zip) · [Run the kit](tools/grid/README.md) · [Measurements](docs/progress/grid/README.md) · [Training](direct15/GRID.md)
+
+These optional Vulkan models keep eight features per input pixel. They replace the spatial correction before Lines 4. On four OpenMW routes at two sizes, Grid improved average full-frame PSNR by 0.070 dB against native 1080p. Error on the lower compass increased on every input. The Windows replay kit lets you run the models on your own frames. Arena 0.11.0 keeps its existing presets.
+
 ## Compass motion in Arena 0.11.0
 
 [Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip) · [Offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [All ten runs and regressions](docs/progress/compass/README.md)

@@ -26,13 +26,27 @@ cl /std:c++17 /EHsc /O2 /MD /I. /I"%VULKAN_SDK%\Include" vulkan\main.cpp /Fo:bui
 python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 ```
 
-`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 69 validated modules and rebuild them with the executable.
+`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 73 validated modules and rebuild them with the executable.
 
 The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks, build and run `direct15/check_model.cpp`, `vulkan/check_coefficients.cpp` and `vulkan/check_dma.cpp` individually with C++17 and `-I.`.
 
+## Grid and Grid Lite
+
+[Model design, training and desktop results](../direct15/GRID.md) · [Windows binaries](../tools/grid/README.md) · [OpenMW comparison](../docs/progress/grid/README.md)
+
+Use `compact` or `wall-compact` with a Vulkan device that supports `shaderFloat16`. Grid uses two eight-channel feature buffers at input resolution. The four new compute shaders implement the first layer, repeated hidden layers and the two scale-specific output layers. The original 69 shader binaries were unchanged when rebuilt with the same tools.
+
+```sh
+python3 -I vulkan/verify.py build/zsr build/shaders --grid-only
+build/zsr build/shaders direct15/Grid20.g20 clip540 lines4 compact build/grid540.rgba 1
+build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/lite720.rgba 1
+```
+
+`--fast` includes the Grid checks. `--grid-only` limits the run to these four models. For CPU checks, compile [check_grid.cpp](../direct15/check_grid.cpp) with assertions enabled and run `python3 -m unittest discover -s direct15 -p 'test_grid.py'`. A PyTorch installation enables the export check. Start each model with a fresh history.
+
 ## Motion diagnostics
 
-Arena 0.7.0 adds camera and field export to the headless Vulkan runner. Build the executable **and all 69 modules** together. Run these commands from the repository root with two or more consecutive frames in `clip720/input.rgba`. Use the same model, temporal profile and precision as the image run. The output names must be new.
+Arena 0.7.0 adds camera and field export to the headless Vulkan runner. Build the executable **and all 73 current modules** together. Run these commands from the repository root with two or more consecutive frames in `clip720/input.rgba`. Use the same model, temporal profile and precision as the image run. The output names must be new.
 
 ```sh
 build/zsr --sr-camera build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact camera.f32 1

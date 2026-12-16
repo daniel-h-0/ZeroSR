@@ -1,0 +1,2035 @@
+{
+  "commit": "f8688802a6378d70278104e85292cbf40f29d9d9",
+  "platform": "Windows x64 Vulkan, RTX 5080, lines4 compact, default controller, independent motion",
+  "executable": "9969796c90261352203d63038cd901bb3c496b3f67544bc474d8593c36238601",
+  "shaders": {
+    "Cell14_16.spv": "2ee292687d8f4281adff95500a8c4f86493576eefa2472015257b022329c049e",
+    "Cell14_32.spv": "faf66766670e41211cd6ba37c1ed0d0f48740c9b65093918a3442f474f10f743",
+    "Cell41_16.spv": "2a09d92eda4c2daab02f9a2fbd628a98b7eec5e3aef2923a0bfee3cf2a9b2611",
+    "Cell41_32.spv": "e74e879dc028ad93f82a851f087b44becfb35da9e687e3fc0fe614c17540c01b",
+    "Cell41_compact.spv": "0cea30a47cec6940727f9cb4ef4f825bdf11b5e46df80f5761d565ff075e0a0b",
+    "Cell41_fast.spv": "55811b5976c5363ce24d075a7c7d3a73ca79a47f4302f73a6b31a8198f424119",
+    "Cell43_16.spv": "0ce45f288db9e6ea7edffc162282ff13632299ccfd04ac370a60d667fbadbe18",
+    "Cell43_32.spv": "17d10ba49ff48cbd996e3fd3ebdaacd50cb08ab599de836ac48420cc050f5af3",
+    "Cell43_compact.spv": "7108df1cb9b2bf4539c644fe24edc8bc2c33c437df47f079a65b74ed291fd1eb",
+    "Cell43_fast.spv": "78afd65472bf9ee2f72109524ea7dcc6a4141df733416ea16a0254bae71acccc",
+    "Cell44_16.spv": "749c6c14714806b58e4d1e0ff9fb538e80a00d0fb432b8256da40f62d2e92a31",
+    "Cell44_32.spv": "b3513d3a865539cf6797a4f1e3684e5718ba37262af83451b9c4ba096594caeb",
+    "Cell44_compact.spv": "ce39e057d55a205de0e12451543be933130cd805859507ddb31d4d55e260538f",
+    "Cell44_fast.spv": "bdd87f69075179e881f44b1619a46de9a8a3d216da236e3b283454c1f3f244b4",
+    "Direct8.spv": "f79f0f81570038f1b17a2befa80b0bf1348588bcf1dd5188d29da1567ab78d1b",
+    "DirectY.spv": "5d594932255395da7976392f47e9c69ec093421a259088dc2536c466204eee55",
+    "DirectY20.spv": "5a6113183ad833b62eaf18c849e0cea9bd0609d893fd53a2ded9a1084968d419",
+    "Flow.spv": "f126aed0fb4a1783423f2059a63ceb49152d71aa3847c0445a539c30de45ee9e",
+    "FoldY16.spv": "fdd3e9e1df27c9e7652ea1ad948dcfb04da2407d85d8794b0fe1fed74d917867",
+    "FoldY32.spv": "005216a7d6b8459b220d35a306c1f9567528d4413c9d88d77e88913a109ae611",
+    "Gray.spv": "aa1476fd187020d03b4663f5feb3df7fcd4e31ce2ed898a3ae493a2c0b72de0c",
+    "Grid15_compact.spv": "bc37d9641f331984690daf7c797dc3da94f1c2440d190e610924c0b3a1af9d6c",
+    "Grid20_compact.spv": "7367ea03d851a9b8ddfa71474c53a36850526d5da8d5ff9a1debdc44d833fe10",
+    "GridFirst_compact.spv": "277432f6dc2826f84d813ef6c32c41013e23e682ed791543f1e9437d01d6a0c9",
+    "GridHidden_compact.spv": "556532ba1aa7edd67c7d50c51c83776974cb8325ee662a80179581e02191e111",
+    "HistoryCamera.spv": "3158e32228d41789fb1fc0a23e044508dcaa48440bd927c15ea077ddd3c6dc63",
+    "HistoryConsensus.spv": "1d53477d52758bff56a9fde6ad72cf0631b609f557e1ef9f13224e797b7ee109",
+    "HistoryContour.spv": "a2cfcd0eb947cd4337b5509e92769978f014179b2df5d04a884aff81c7713137",
+    "HistoryCut.spv": "37b24e241908a7ddefd2cafa278d6a843b68391c99a80151c17fcd761d5e65a3",
+    "HistoryFinish.spv": "366aa0c193ee84731694319b252766e3b7c0f700cd4b649cea25492627e1781a",
+    "HistoryGradient.spv": "25126c68317e6ed3e7d97117466df556bc439552efce9dcbba0d28e9e1221684",
+    "HistoryRefine.spv": "01c91eb00388008b10f2eb5a55a98ea351f94ce11414a1c130982820d9dbc0f6",
+    "HistoryResolve.spv": "f9f794175f210ac590a32b69f928906eae16a7be0d38cf57dda9c820a58084d9",
+    "Line2HistoryCamera.spv": "eeec63a256908f32cc29fa6a10a5e0038f72575b63a84d8f87a28489d16ffc0c",
+    "Line2HistoryConsensus.spv": "9ba2b0b2228e9dc66697246244cf706eb68592980bb71f738ddacc1ac631a241",
+    "Line2HistoryResolve.spv": "1ffd833fa2086615197b58d1a8ffc43c8af7b4f1ce1cc5a8676395b03d6f22d1",
+    "Line2HistoryResolve16.spv": "88a7370f1e4261f4e2e2fc4f7e183738d1a683364b255b7a189336b12c2dc2bc",
+    "Line3HistoryCamera.spv": "dce19f8eb9b2d9b3e1683b85a7165800ef8f959fb7baf7251d06d769c1a7cae7",
+    "Line3HistoryConsensus.spv": "aabfe29e2d353f1a58c3f4bf49e831098f49c6b845fec46444b3aff6ccb701c9",
+    "Line3HistoryResolve.spv": "cfc91928228713833a5fdbba2ceb6d93e7224b24d0252c80cd66479c2c81adbc",
+    "Line3HistoryResolve16.spv": "fec205c984ac82e71b4247f08796a571eaa5a153c62c6d3f957023ca54232f3b",
+    "Line3PackedHistoryResolve16.spv": "c025431c9691c4191debd186eb6392651103eb92f777e66415e8a224e97a121d",
+    "Line4HistoryCamera.spv": "a4d879614493e67ab77e0ec288e9279336a3ade5477a69165627f29a11b81976",
+    "Line4HistoryConsensus.spv": "62d252073a116c1199bab086794a7b441d5c3c14a5f85ee567dbd62769bb63c7",
+    "Line4HistoryContour.spv": "f98979b19807c50d7e74226dd20cfef8d8980a8cb797394eb00f87319a7b65c5",
+    "Line4HistoryResolve.spv": "9d78a2908862c51b1ebde701bf399aeeef3d8fa9458c90e584e6965e2a2ddaa2",
+    "Line4HistoryResolve16.spv": "7767abc5dd8b5082900ba1fe1c3378fd6ce5fea27bc6b2d94a10f95fbfbd8674",
+    "Line4PackedHistoryResolve16.spv": "91b53b9643acf4a289c7e9181b08987c41b3aa8e97a7b1a91eca705ae6d71646",
+    "LineHistoryBridge.spv": "433067a7b227cbc889bbfe037fc7f2dd6642de9beb082a2cdbcbfdd8f1e40b00",
+    "LineHistoryConsensus.spv": "eaf52d72231a3c68d2a46184bd7f17574ae178c17639888c8486c7a9a1d4b25c",
+    "LineHistoryContour.spv": "1959759ba3da0eefedc964d87e8c81972006cf46b9c363c008e00762d2234ce7",
+    "LineHistoryCut.spv": "7b13d8238d518f9f51f01cdd932b78595c9837ccd3aeee97d0f7e953df222456",
+    "LineHistoryGradient.spv": "33e96b6e39f7d90f363b0816901ede377976fcd6e79c642e2588a3107d8bb9a5",
+    "LineHistoryRefine.spv": "1057a8a599a0624a35384fdae2c965518f1f708e3b2fadd5f77033b68a661106",
+    "LineHistoryResolve.spv": "e7900ffe6e7b3ade983e0bb91b6bb6ef3eaad66e96b5d2ac13aa02636b20558b",
+    "LineHistoryResolve16.spv": "0ae1fbb635a898355f18549bff6b6408ce719e1ae1584b110a10604ed9020239",
+    "LumaY16.spv": "d9ef55a6e0d34c34743f918ff6f7237fae8108a30b1c131bde4f35845e967bba",
+    "LumaY32.spv": "0576a86a42c0cd9c0c278e14dbd3a4c67327cad247959df34b6d25a2125a2678",
+    "Median.spv": "fabb5119cf348abf8b6ea790806e9121a0b07844910440f856d14eda1314a1f0",
+    "NnLast.spv": "d8dc0f37940d31515a46753a4b30d2573491412da264bbf8d49a5152fd3dd301",
+    "P2HistoryCamera.spv": "b00ddc79feaccc4cc2877eb0727a3c36ed35bb8d0ecee8f91081961dafd0caec",
+    "P2HistoryConsensus.spv": "58284fd2feb366f8f2c886b016da8af13888f4956589f050e07dcecbec694f92",
+    "Pack8.spv": "998a7ee4100240f2711fc1ddaaccd72bddeb3a1eff5af7c6db2c31c6e6017456",
+    "PvtHistoryCamera.spv": "08009925c7b5408e7b018c0dd85016b87e8be74780a1029c2da8396abeac9025",
+    "PvtHistoryConsensus.spv": "be37a07673133f423620aca2e1bbd7fe4b2c9053e389029a9ad71f708b4bee22",
+    "R2HistoryConsensus.spv": "0c9405a805d7c1160215bc3efac7e4bb0b756d8b08c7448c55b586ab98b62348",
+    "R2HistoryContour.spv": "81024e22c518e7ea5ec52a610c6601c55c9b74605584ed9b5d8130aa51296dcb",
+    "R2HistoryCut.spv": "ab191c5ce817d2cc6c2d7e340e89386fcf19130ddcbd00818d4c0a3084f68fa4",
+    "R2HistoryResolve.spv": "9c40e5bb0d65888b7190d6cda95910d3f88059975af93e2b4c887f9d4b371427",
+    "R2HistoryResolve16.spv": "294a681146f9b67065c36e504689df9313bddbae918012fba154d5406b605588",
+    "Shrink.spv": "e0eb0e12d767943d8bfb1886078b4c6a23f966dc88509938c8c89ed844085449",
+    "WideFlow.spv": "85b1d25a5f1d39c8e53d9835e9becdbb0c774ff564063c6da0743a8eb37507a9",
+    "WideSeeds.spv": "15f09329abc193844a768df930df02929738a01f7e89eda961bb63d28114901a"
+  },
+  "manifest": "4d6563dab807ed1478606fe08ab0d0577059603d4844829b1186bbf6c85ffa85",
+  "cases": {
+    "hud-540": {
+      "route": "hud",
+      "pattern": "glide-pair",
+      "height": 540,
+      "poses": "4d18afed59c7af607a83606dabd24a23e2c0f7f724ee09e9464408e4e6f6ddef",
+      "input_sha256": "6bb0ed58b4791b1e4adf9281edb5bdab040d180950ddd46b15ecdda0720e17a6",
+      "clean_sha256": "76699446ff9e556e27a2b7609e67d2c743a97f78ddb3d8c860325e049955b0c0",
+      "native_sha256": "1e406c56fb764dcd9c31b122ecbf9b73f9b7d06ef81eec7380a91b4068a6a020",
+      "truth_sha256": "60dc27bd2485c614094f94382531e6e3f3bd612ad1a5fb2261406306fc0a970b",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "output_sha256": "7c8644b31f5f032b42b6343cda8d6409c3ab3c15386fbab3c0f8a2fb6a2e3ba7",
+          "native_sse": 1680451142,
+          "truth_sse": 1791907493,
+          "upper": 19.15459289362196,
+          "lower": 21.89963119473516,
+          "jump": 29.260596835375438,
+          "excluded": 0
+        },
+        "sintel": {
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "output_sha256": "fffa6beffb687aa308d84523857b2e32bddb9183d6a3e6875aad86f576faddce",
+          "native_sse": 1623585829,
+          "truth_sse": 1744835902,
+          "upper": 20.868774754802388,
+          "lower": 23.747937340909747,
+          "jump": 31.203157016647083,
+          "excluded": 0
+        },
+        "grid": {
+          "model": "Grid20.g20",
+          "model_sha256": "d353fc0cb95ca234a5fafcaddecb8accfe0367f68c739491cb86c0586503b9f1",
+          "output_sha256": "d61df4891e6356c4050b4c5e5ff79f0fadcb41d94511b6dd73a562c70c01006d",
+          "native_sse": 1588458801,
+          "truth_sse": 1705006810,
+          "upper": 20.29840542626661,
+          "lower": 23.216027060563007,
+          "jump": 30.78508648854845,
+          "excluded": 0
+        },
+        "lite": {
+          "model": "Grid20Lite.g20",
+          "model_sha256": "b94b8aa386da322b6765f3bb3d37dda4a4a9d61bd57a04dc7e5c687683791d0e",
+          "output_sha256": "cd0a66671e148b9768f42a89cacb13aaab0ebc8c49e0f019fdebd760fab0f0fb",
+          "native_sse": 1591986978,
+          "truth_sse": 1715430349,
+          "upper": 20.30204160524636,
+          "lower": 23.172771562345986,
+          "jump": 30.75514189846956,
+          "excluded": 0
+        }
+      },
+      "box": [
+        844,
+        552,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "hud-540-stock.png",
+          "sha256": "dbb8853a6a947b565a94aa6c476f60670b8d27200acd60b15d6bed5a82a0add4",
+          "frames_rgb": [
+            "44f1295232ce55fb5f7777db4866b6541cfbf6c3b2db83880a5912e84ec1a94b",
+            "f1f8d3bea125a86112785dee6b5dfdaa669fcff5de17b7e186042783558ed494",
+            "b30c5ee2718984dc0d466c835a8496762209ab3e95712a95c2a96f4c93be8996",
+            "4ad941047eb1ef52747bcd5f38944303ef8e7bee84020495229989870bfb9537",
+            "21f518a1e947afad4ea0ad5194d9b599da4a17bb042c7b75f803a445be1e9c3b",
+            "865030855b5d271c3b3b55bab0753dcc864f51981773b9168f3c980668ed4e6a",
+            "52304f8965184cb9cd7e519d0a32ce31aa421c405896d8581fa22d70eb39ad66",
+            "eb34022f269817edea19b2816f54b6de3e2a48990bc42696ba86ec9d99b09c9f",
+            "2b1348feb4cd92ec6e2e718706002ea94646dfec5965acc55b0a610e079227fd",
+            "e321efb52b0cc8dc91cf9ca28ce06409dc67f8a10cde7ce1c402eda05ba52b35",
+            "8fffdfbb8f2fbdb80d91c6f23fdcd0ff18408389afc0e8bcdb98f4f1f35061ae",
+            "f98ab96ed3d73c573f747578d899b0b022e03fc87eab603f6b3f742005d547f3"
+          ]
+        },
+        "grid": {
+          "file": "hud-540-grid.png",
+          "sha256": "69d0c9cd8287641b70aa91066f562dc49d6a1d00e5885383a41283c22336b7c0",
+          "frames_rgb": [
+            "e10ad8b741273e81875bd422f6c2c7ca49bf39c2f185ede24145954628a485d0",
+            "0684f897cde150337349b52528328f11074014161171904ee6767d6472e8ba23",
+            "fdb8dc3ba5ac048fa1e95233a7c543d353e61ae12652bf96b189e069360ca7f4",
+            "4e53b9cae54c45049ffdbd342a02273b4c99d52e1daab68d79bd932309ae2a4b",
+            "d6725a9bb6ad27c89d7ba7fe558e4a8f97d8b79fe9699eef6a31c75c4905d185",
+            "5487b590d8b10000ed49d0ce94cc4985ac495cf699d28c49f0cb99af73d9bb72",
+            "04dcc4e0fe6ecde9e374bdb35f7e3654b899d10400335b28f26438880cb8d9a7",
+            "8a1f7dc4c006c4c73bb393c2a9ac3fba2d77319a482a38174903ca7aff9ea9b4",
+            "44a0ee406563845b759d8f31944955323022c4e97082e84262e66f41a7547062",
+            "b63672f25bfad8aefa7a347ee96db244700a44bc04fd269a4c46c98ba179c17b",
+            "b5b10f1e3c5eb5248a2d276317d84be8e80f1bbdf7a2250871dd6e2459672d7d",
+            "30fac8b6a46ce8de04221d346175f20f4ce85109830015cac01262d37534e14c"
+          ]
+        },
+        "lite": {
+          "file": "hud-540-lite.png",
+          "sha256": "150c06451417726b5de4511e0aea5e04facd6cb0cc260bccbc1fa01e5c2ab591",
+          "frames_rgb": [
+            "c68c1231a4b49401a15ef4edd0f8b8672f84f15a7f54ac69d9c7d821c88e39c2",
+            "508f2e7ba953517e40947f0acdb11ed84e216734796a029efc1d08883e90aa1d",
+            "467485f5f1c5e6ea36c9806b1e61dc6fae19ff7d33f1dd458d1e6b02ba985111",
+            "91c02b623ba32e9413e3017beccb54e906d494cbf419af7f9da6bc43fa9b3804",
+            "692005f972921906ed6fd343751d3d76509e22bfbae6075e0e3d7ebbda68341b",
+            "5f92aa285d48dfa041bc27969cacf4a5cf4420b0f15294243c3b61485ba25c51",
+            "a2eb90284add610a3f99fb6335781de573c0c93e666a776af5a1ca6e824dd314",
+            "2ac71516bc3ab73b5c40ed1d8b2ace7f5f00235762131397a2d144e06f4b9347",
+            "b9e257aac0c3fc1256af7a4fd3d53c7259297474d0ac645311754573c8a78a0a",
+            "7f35aa938da8c41b2ed2c569568b4dbf36d933a4c581ee271a6a6f2bffc24d02",
+            "d75845e6be5d267fedd909170715abf11330c9ba3171f86c5b674feb1ad751d1",
+            "fab800eec0f197f3b158297924afd1594e99b26ada083bf25d460dfd67bc9832"
+          ]
+        },
+        "native": {
+          "file": "hud-540-native.png",
+          "sha256": "bdd31b9fe23fdc9e2452583fb82155d03468b7e5c8124277daed6d11e107ec6c",
+          "frames_rgb": [
+            "369b9c28cfb19b841bdaae9f6074bc59a5d039620cee7d2407afda7f49cd82b8",
+            "f1eea709be31df0c97e9aaaa5fffcdb8932dd70b464b481973bff8b1493840f1",
+            "1ba93ffdc9a355119cef6f651d9d8953c04d59711428f28de3af736b70624b23",
+            "0bbcd76d571c9584b049cee37ae2a93dca21e061a858da3688cd575717341f57",
+            "0a5662e619709ce19e77f044acb119a7b2d12debd7b32d5b6f265ec23135c55f",
+            "912a3d76c4335a7077730bdb4e891197d2ac1001071069dfd4c87677396994d4",
+            "d5c78c624a3011d78561845389f02bb51d909a5fe32ce32b72bc8fa2ca0159ff",
+            "eb531c63846b12b8e832158816772897b14a89f98482cd97989a99a1239d2d97",
+            "35e313ba74047a8f2778e73b23074d2cc113152ae1133fba68dffdacc00e34bd",
+            "f3fe12e0a02e5e19b6ab0743cb56acde1d02aceab8ebdecfe523324b9371f061",
+            "db8919996a78eb915e90e0d3c6ea530f538965d9bb8c6d2c938a4a7b3ae1adf9",
+            "8cf9917eae31c39159e5b7c5442da8f605162c2171f5896553385cadb4b849f4"
+          ]
+        },
+        "truth": {
+          "file": "hud-540-truth.png",
+          "sha256": "a6cf1e9966da7ca7efe918a1d6600d112e30066f26b30c82f306d648c91ec632",
+          "frames_rgb": [
+            "341989ac7325d8485efa77ac55526d483c239a13506a7c689d4d96b663b87e54",
+            "a63825d75bedbc134c3a32a5242f666820baff80fd94ecccaab11ef1db4dbabb",
+            "081c7d512d07c22b9c6099689a862b5735fb98c7ca7064a223fcee7e8731b017",
+            "55ad520e7f57758ba42ebf8685923292a1290617bd543e43bf076251985b66c5",
+            "f4db65ed783b0a98dfba4667016f697a93070ead15621a3c42d097923f518a47",
+            "2f802b650bedc3cfc4912e274bd209a3df6c96d751ea0487d9eea688f85c18c5",
+            "55f858586226549715b64b24505dfe77067c2ac3bd158b1912a15b602f8272a4",
+            "6bff228137b057dc27d396e3bc362b30a99f3ef5b0cb7065bd282bd824155949",
+            "ac7ace24d3e659259ece5c8dd0eada1682765c141ea929745ca88fae8e33761d",
+            "2c11e92e74886adc75607d1a4a5bfa42b0cb6ab0adb5f1d4d44cbb89be33776a",
+            "c4d4c016ec355e9b23545545e5465ef31e316bc1317fb0733e5e0f9a8fc89d6e",
+            "92ebf1011c86846072122726d621d8ebb6cccbcec817a96677e7cafea614ba80"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            211093,
+            221426,
+            218723,
+            210132,
+            208971,
+            211750,
+            199305,
+            208136,
+            205007,
+            193571,
+            198955,
+            203661
+          ],
+          "grid": [
+            217429,
+            224962,
+            223849,
+            213738,
+            215032,
+            213574,
+            203952,
+            210897,
+            210647,
+            197042,
+            202918,
+            206304
+          ],
+          "lite": [
+            216898,
+            224686,
+            224250,
+            213274,
+            215401,
+            213477,
+            203765,
+            211144,
+            210293,
+            196849,
+            203073,
+            206064
+          ]
+        },
+        "truth": {
+          "stock": [
+            209228,
+            213949,
+            214985,
+            203418,
+            205169,
+            207519,
+            198700,
+            198088,
+            195861,
+            188749,
+            191430,
+            194259
+          ],
+          "grid": [
+            215144,
+            217283,
+            219833,
+            206864,
+            209690,
+            209575,
+            202605,
+            200939,
+            200883,
+            192066,
+            195455,
+            196790
+          ],
+          "lite": [
+            214769,
+            217487,
+            220110,
+            206408,
+            210379,
+            209490,
+            202118,
+            201260,
+            200497,
+            191851,
+            195458,
+            196502
+          ]
+        }
+      }
+    },
+    "hud-720": {
+      "route": "hud",
+      "pattern": "glide-pair",
+      "height": 720,
+      "poses": "4d18afed59c7af607a83606dabd24a23e2c0f7f724ee09e9464408e4e6f6ddef",
+      "input_sha256": "fe06ea94fd6c039e456848c03532f7f38c3e7b4bb43b0ebf583be601255ad950",
+      "clean_sha256": "76699446ff9e556e27a2b7609e67d2c743a97f78ddb3d8c860325e049955b0c0",
+      "native_sha256": "1e406c56fb764dcd9c31b122ecbf9b73f9b7d06ef81eec7380a91b4068a6a020",
+      "truth_sha256": "60dc27bd2485c614094f94382531e6e3f3bd612ad1a5fb2261406306fc0a970b",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "output_sha256": "963aa170b883d115f833a278d4c2eb78fbcb2aa013f3d1e855f4860aa8773015",
+          "native_sse": 1105505219,
+          "truth_sse": 1253524386,
+          "upper": 7.223808612384654,
+          "lower": 8.62522101585829,
+          "jump": 11.59142177701146,
+          "excluded": 0
+        },
+        "sintel": {
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "output_sha256": "deb73be268a078ec6bb3ca9f59775fe2e93a69b53346abf093f3c2a38c0f9ae8",
+          "native_sse": 1096438276,
+          "truth_sse": 1245668229,
+          "upper": 8.156769102199524,
+          "lower": 9.573274841272141,
+          "jump": 12.682736301631138,
+          "excluded": 0
+        },
+        "grid": {
+          "model": "Grid15.g15",
+          "model_sha256": "3eaf06f90c6fc2f9e2c945a8238537713723cd62c642654c7717a7f14bddb79f",
+          "output_sha256": "85d856928e88aeb5ed418e1df36be857420624906fa62e309700572d80f8a308",
+          "native_sse": 1061302618,
+          "truth_sse": 1225618825,
+          "upper": 7.620265466310718,
+          "lower": 9.042281057026063,
+          "jump": 12.240555872255367,
+          "excluded": 0
+        },
+        "lite": {
+          "model": "Grid15Lite.g15",
+          "model_sha256": "2499915a0cba3fc195f76740ef3d780ccd4c8a295e88d8a5a1216776b18a9d63",
+          "output_sha256": "815b243122fb2e6c5e8f1fa73a73ff17cf2fb95bf960f8198731df8fef99c136",
+          "native_sse": 1071965143,
+          "truth_sse": 1239783806,
+          "upper": 7.8123260605884735,
+          "lower": 9.26953567100571,
+          "jump": 12.354311652959398,
+          "excluded": 0
+        }
+      },
+      "box": [
+        844,
+        552,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "hud-720-stock.png",
+          "sha256": "801750b8fe532b63470368ff6fbc7ba149bf895da807be9c979f1b8222ec5f52",
+          "frames_rgb": [
+            "62b3212559e5192f50ecf37a67a12cfe0f4809a81282c1a3eea86890f9fd32ae",
+            "256e03f233faef5a98506d415d412d04971a3f5a744e5d33ecd07570ca68255a",
+            "585cefdd3ac13f673412db51d35352a121cc99ee98d01adca59f32746615a334",
+            "aac59a30b0227edfe79898cb88d253ca0dcd1b47f75455fac5a4b23ba9eb4d3e",
+            "1258d2fb28513e7fd882b3e397cf733a42e38bdf53f7488140cb7278155fad90",
+            "acf63ebd81b3d2f2317f5ca15bba2efafa4b9f162e1f4814f14d95a1ce564b47",
+            "9ca3518e25785c65968fcf0b6e5038d764d900e87e25b0dca51dc29f7d8d58bf",
+            "ea66908f4337b7629e9d5f4e315682800fb25ca3c52fe9cf4a3565e92a31c5ff",
+            "60157bf7d94f60af9488409cc003c69c73da77b9ee9a80df84b44c6b5eda8031",
+            "c564a76d6e367ca3c8041fd5332cf23ff610451cee59abfe3dba25878f9c7275",
+            "59339c24f300700fb9a61cec3d4f29bf06ade1812087fcbebc5877bce0637694",
+            "ac84c2415347f223827e5dc5560ccbee8ab62fffc4090445e5b1b09e5e010f8f"
+          ]
+        },
+        "grid": {
+          "file": "hud-720-grid.png",
+          "sha256": "e47a6b15b638a724568e866472a63f69e4b4c7a3e113a8503c615a28d7778dab",
+          "frames_rgb": [
+            "84907f7707375539821111ef2224d9a3f8f76d613f3480be65925b2a1bc81979",
+            "9dbf946325e4d90c64367d0973be963533a5a66234691c6f227d5d7ba6e875c1",
+            "883fd2ee43d470867a923665d5d0cddf105518a3da8eb667ac4a0d94bc84c374",
+            "83f737230abfe9e8beddb6f55885d003abd9be386982a6f231c5913782f4f025",
+            "43bcbd1a1ff89f45f00f387b8548a45996c9578773458383796bd96237188d79",
+            "8677d063eff86bfc8b1b0586f4049fceb109c298d1d3d4c3519b750e1fb6fc09",
+            "b21bff4d18cec9f7db08b24ab9ea6a0831c9adbbbd5aebd43d39faa69ceab951",
+            "16976af3e00734d0ee3b251ee0a30bc99d2a56701f6d48ddce0fb32c10ea12d6",
+            "0b77f97a6cfa7aee675d86f0634aad777ca49a78045971df03af083cd1bbd7c8",
+            "732894faa143a4730247cc7a28c74c7e77b8f3934ba08bc37a967d4ee0b3cc64",
+            "07e3a092e05bba70b76ba0b1b9be608dd894e26437d78a7d7ae580052364e0bc",
+            "1b348dc7d47a14fd4290b41e3fd10afd3aed95117ebb97790fe1a14cf10fa47e"
+          ]
+        },
+        "lite": {
+          "file": "hud-720-lite.png",
+          "sha256": "6c7925895281f59e5f8b03128b504b0ba6cde7b205d82b120d3da837abc41824",
+          "frames_rgb": [
+            "6637b68207c5f6e4ec0e50c45d3f201d053805721a3eedf438aab7eac9b9beb8",
+            "5e9a3594a139a5cfb10ce9366cbed935053880ed7f4b78b086a6e59cc9220c52",
+            "7b750b95aad4a07c038702257278dc4e9ac4d555b0885bac6cfb8deddd632596",
+            "a6644fe3909a9fc503f7f53f3ebcd2352a9241273a565c1354d6e249d37906ac",
+            "cf85f4e0bdfd9a8e5ef1ff6b54e43df2523c396a4b7d749eaea3639c947e3b0f",
+            "8312b0473c2a788a867bcca4026c444a2c9bb4c1aa3fb883d8c7086e69051ca7",
+            "ffd709899b4d94cda58aa68cd59e0ab1ab3ed52bb3eec0ce42eb5fa2c0275676",
+            "3a03daadd888c274b7d5a5f2adcc58bd43bc57cf2f6083bd13b3d5069603e39d",
+            "9385448178265d052cb9338927db2699b3f8343b18ec2e4c1aa733ba388e23b9",
+            "fa188a33f3d7060cad17a3d764dcf68c481d3bac4eb77d70c0e7eb49f4ecd9e1",
+            "bc0c36bb4e788f2901eda71bdefa5df81d8f0a7c00906feb368ce92a3b00874c",
+            "e39ac0ce349fbb126c4fe3aa7b5a6d2572ecc6fb4e4e003f807d428dba6ff960"
+          ]
+        },
+        "native": {
+          "file": "hud-720-native.png",
+          "sha256": "bdd31b9fe23fdc9e2452583fb82155d03468b7e5c8124277daed6d11e107ec6c",
+          "frames_rgb": [
+            "369b9c28cfb19b841bdaae9f6074bc59a5d039620cee7d2407afda7f49cd82b8",
+            "f1eea709be31df0c97e9aaaa5fffcdb8932dd70b464b481973bff8b1493840f1",
+            "1ba93ffdc9a355119cef6f651d9d8953c04d59711428f28de3af736b70624b23",
+            "0bbcd76d571c9584b049cee37ae2a93dca21e061a858da3688cd575717341f57",
+            "0a5662e619709ce19e77f044acb119a7b2d12debd7b32d5b6f265ec23135c55f",
+            "912a3d76c4335a7077730bdb4e891197d2ac1001071069dfd4c87677396994d4",
+            "d5c78c624a3011d78561845389f02bb51d909a5fe32ce32b72bc8fa2ca0159ff",
+            "eb531c63846b12b8e832158816772897b14a89f98482cd97989a99a1239d2d97",
+            "35e313ba74047a8f2778e73b23074d2cc113152ae1133fba68dffdacc00e34bd",
+            "f3fe12e0a02e5e19b6ab0743cb56acde1d02aceab8ebdecfe523324b9371f061",
+            "db8919996a78eb915e90e0d3c6ea530f538965d9bb8c6d2c938a4a7b3ae1adf9",
+            "8cf9917eae31c39159e5b7c5442da8f605162c2171f5896553385cadb4b849f4"
+          ]
+        },
+        "truth": {
+          "file": "hud-720-truth.png",
+          "sha256": "a6cf1e9966da7ca7efe918a1d6600d112e30066f26b30c82f306d648c91ec632",
+          "frames_rgb": [
+            "341989ac7325d8485efa77ac55526d483c239a13506a7c689d4d96b663b87e54",
+            "a63825d75bedbc134c3a32a5242f666820baff80fd94ecccaab11ef1db4dbabb",
+            "081c7d512d07c22b9c6099689a862b5735fb98c7ca7064a223fcee7e8731b017",
+            "55ad520e7f57758ba42ebf8685923292a1290617bd543e43bf076251985b66c5",
+            "f4db65ed783b0a98dfba4667016f697a93070ead15621a3c42d097923f518a47",
+            "2f802b650bedc3cfc4912e274bd209a3df6c96d751ea0487d9eea688f85c18c5",
+            "55f858586226549715b64b24505dfe77067c2ac3bd158b1912a15b602f8272a4",
+            "6bff228137b057dc27d396e3bc362b30a99f3ef5b0cb7065bd282bd824155949",
+            "ac7ace24d3e659259ece5c8dd0eada1682765c141ea929745ca88fae8e33761d",
+            "2c11e92e74886adc75607d1a4a5bfa42b0cb6ab0adb5f1d4d44cbb89be33776a",
+            "c4d4c016ec355e9b23545545e5465ef31e316bc1317fb0733e5e0f9a8fc89d6e",
+            "92ebf1011c86846072122726d621d8ebb6cccbcec817a96677e7cafea614ba80"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            149958,
+            148609,
+            155883,
+            145554,
+            155540,
+            146276,
+            150484,
+            144080,
+            150253,
+            147164,
+            142416,
+            146766
+          ],
+          "grid": [
+            150534,
+            150890,
+            155374,
+            146216,
+            154589,
+            147945,
+            151379,
+            143811,
+            149329,
+            147518,
+            142405,
+            147961
+          ],
+          "lite": [
+            151446,
+            151430,
+            155930,
+            147067,
+            154751,
+            148714,
+            152493,
+            144860,
+            151001,
+            148647,
+            144244,
+            149332
+          ]
+        },
+        "truth": {
+          "stock": [
+            150559,
+            149810,
+            155361,
+            142460,
+            150472,
+            141723,
+            144467,
+            137244,
+            142869,
+            139580,
+            137859,
+            140502
+          ],
+          "grid": [
+            150745,
+            152225,
+            154394,
+            142736,
+            149319,
+            143354,
+            145020,
+            136145,
+            141623,
+            139528,
+            137906,
+            141605
+          ],
+          "lite": [
+            151941,
+            153273,
+            155234,
+            143711,
+            149965,
+            144351,
+            146342,
+            137152,
+            143173,
+            140501,
+            139403,
+            143098
+          ]
+        }
+      }
+    },
+    "strider-540": {
+      "route": "strider",
+      "pattern": "reverse-pair",
+      "height": 540,
+      "poses": "0e1fc54f36c80b2a9344a92797a089642ddb43760fec6cb69c844fffafdc8b83",
+      "input_sha256": "7cda220efd70199047c0398407f72300c4e10f37ce9ea085ef645cfd103a7d21",
+      "clean_sha256": "bcbba948a69840fdd158a80d7b50cdbc8f2a8819f90908b86b2f09963c2b5360",
+      "native_sha256": "0cba8d06fd7eea7c8645db369657ef997d29323a80b7e831ab45575d6bfb7489",
+      "truth_sha256": "9f1df33ce99951ddc3b2e73971b2cd717192ce072707643ffcc68d1a5fdc6c68",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "output_sha256": "e45f75757ae9c8faf2e71d0ecb9b008aa017c36a1c9080cb5080426389688fb7",
+          "native_sse": 1492101482,
+          "truth_sse": 1620630005,
+          "upper": 16.941308436152333,
+          "lower": 16.836678305814793,
+          "jump": 18.85789314850179,
+          "excluded": 922
+        },
+        "sintel": {
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "output_sha256": "44307c1b0d303dde02b68c9022a69a2622bece257cc40306b6c929da9fb7b1ae",
+          "native_sse": 1578491522,
+          "truth_sse": 1716921711,
+          "upper": 18.37704706526129,
+          "lower": 18.129058510735497,
+          "jump": 20.041912440408318,
+          "excluded": 922
+        },
+        "grid": {
+          "model": "Grid20.g20",
+          "model_sha256": "d353fc0cb95ca234a5fafcaddecb8accfe0367f68c739491cb86c0586503b9f1",
+          "output_sha256": "6563360e3649b9a1871537391b1b475b0127fafeee68baa76dc4e27093ea025a",
+          "native_sse": 1534097269,
+          "truth_sse": 1666921418,
+          "upper": 17.897657256393884,
+          "lower": 17.6792392246949,
+          "jump": 19.589229788286367,
+          "excluded": 922
+        },
+        "lite": {
+          "model": "Grid20Lite.g20",
+          "model_sha256": "b94b8aa386da322b6765f3bb3d37dda4a4a9d61bd57a04dc7e5c687683791d0e",
+          "output_sha256": "d006f2a9976ba2a1b5d58b1a029b611ce13e5535f116455a601eb6dd0415b101",
+          "native_sse": 1534400642,
+          "truth_sse": 1673014401,
+          "upper": 17.801655789350253,
+          "lower": 17.611716314037718,
+          "jump": 19.576452583565747,
+          "excluded": 922
+        }
+      },
+      "box": [
+        844,
+        552,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "strider-540-stock.png",
+          "sha256": "8256b3c63312724fb9c96ada6df08fce5792662d8e9411f56f0d48d24b688515",
+          "frames_rgb": [
+            "7aee414786499c384aa6b6352e3567a42bc2454b211ecbaac2886fd46eb3c0ed",
+            "f6e701d35b5aa9aa2368374d2e52956c7f3b0999cf90f7606fbb6f5cd9250ebb",
+            "3c285ce2b5240ea134dca5a557e2e11e1742dbc0fb512fea8ee36ba966c51b68",
+            "ffe1fad4450ab5e6c0ec7824de0838ccfb839e3a1cfec6f82d2cdf46b6b99f5f",
+            "143ce781ea73f760a8a7d91535a11ce0d6ed2b38f84146be121e86831485e0a4",
+            "4c5166083e33f824713135c7a1a860a620ddc0f605aa19fe3f470c37d4338780",
+            "e21dee9578f544e817d6aa632fd34f84f063852924c7169f23f4fc588802263b",
+            "7ab91505a8b8128461d18c9e975c41afd7e937e01ac74743ba5b5a4484f0cac5",
+            "50f528acd9b451a726eac1fc967dd210248c5efdb64969df3b211c9505fdd10c",
+            "eec4ebd8bc7cb18dfd3086ecb92a0070f728af30a3f032cc74a82a361eb71b38",
+            "2b2987a652328dbd59d78fcc90d6d2a16c7702754ff5b8e7c597b470978e8eb7",
+            "2b08f4bfb4be1c1427744177976fd6affa7c73e09722bda9461a2630484beb57"
+          ]
+        },
+        "grid": {
+          "file": "strider-540-grid.png",
+          "sha256": "6d14b8bcd11ee822262838e3be5a6b64f337e8ee31daa4d2290e0977a42ad1ab",
+          "frames_rgb": [
+            "cc058a9cd50328e2abc47cc9e100ff05d39bdfe70359d08ec4a94be15b69fffe",
+            "b4086d26f2c5472133421db351eb02713d33011e077e67dc269da6db4907ae6f",
+            "3d995d5918d173305edb8d82ec9371b7087c5e4f6498cd3114653153f92e1f10",
+            "09fd9f912aa3a2710063791b73dedc9af4994a83d1a1d982fff6275d2841c925",
+            "826157f9497b329c220fbb198f1488e24fa141ed2ec3ee829e1020597b2ca81d",
+            "f174b93c23de18a9b2b655c8cd54e03e09ed223638e13d351c65f78505ec008c",
+            "eca65736604e1f5fd6cf4079a9b01a25329cd744278a9da676b5d770392675c8",
+            "f80d30a94588b631ca9ae688a4c8e208e0a015b450a3425af5cb56f2e7d1ec37",
+            "858abc449eefdce4d0d6427f44f5faca41986d3359401f15829907b55a446222",
+            "0d8173610293c3283f25a1c9ec2c2dc54f8e16a0b8038d8767275d4305209ea3",
+            "bb9a58e042bfe6502ed02bde200a76efdf1ec1b79d0ae030ef4750046f5b0166",
+            "c7a3d76068a35a78b3ceeb64ea117297c0e42722feb8f208e9d7aca45138c4c1"
+          ]
+        },
+        "lite": {
+          "file": "strider-540-lite.png",
+          "sha256": "977f5537e25abd9c408c1f3c8a74a6b1bf919dfeeb7a303a4fa2472c371c495b",
+          "frames_rgb": [
+            "f1a8a20ddf5c626294f50ded38c93f534e989860229b27b0a954cc5d51790f57",
+            "0b654acf16086f1c7d6d93771a33d6a7a2243196268eb3d2b5fc3aee73a2d3ef",
+            "dbd57a44e68947d805cd0501c214fc0446c05042790af009d5f5d7ff4d4f4ef1",
+            "d05b53682270badafe043e89a2159cb582065076cd5e3f048672e82ce9d709cd",
+            "66077df02907f726a7f28970943088522a387fde16891b115e0d87e6871058c5",
+            "33287b9f049ccf7f3febc5fbdc08c8d1fee426e2f9d3f70640c04a3bf81e0eb5",
+            "57ce2cf6e6344fe13b99ad2594f3ac6d20feac00acfdca79cbe6d78aa46cd3bf",
+            "ea91323155a668eba85e32db5cd80577a40d3e1b7272d2f098235bb753e5a512",
+            "c846a719ec59f41b0d63e6ed518db9b81b19ccfd620ac62849097c9b3db0af6a",
+            "4af6e4ea0ffc38f84268aaf4997f0e2394ae857b2b20a9d9e22a51000267f0c8",
+            "606fa9203899cb96cff0b0fd751239b375ee620831bde2df05600d5c2391d7b0",
+            "3519b83f3500088dc46f474e2549fb751787e1b20b1d87b2f0cd34eced5000e9"
+          ]
+        },
+        "native": {
+          "file": "strider-540-native.png",
+          "sha256": "f9aacce8d2672f0593ddfd77805b7f55059c9e42a649b533e2c5e4a156db9f5e",
+          "frames_rgb": [
+            "f7c6238a8421af9aea127ec281668072d15c82eeeb43e4827b7c12fc5ae88098",
+            "8ee4e774f555fe1c7591d63160ebb7a17bfbe0be67b4fd42a4813cb0a8b19699",
+            "1b73bff32626731536a2578c6de6afd32e319d4ec2e21d82a0ba9582b4303ad4",
+            "397721198bfdb32a6440935d237fbbdb4562e26f4236ae3f601f747baa2c8ea7",
+            "d75214a79b96913cf260e31d18ebd0bd97a9cb9608eb0ab5fabde0d7db84139d",
+            "d9486e47b42c3cf4467c0eeb3ee228e6421f6c9ca7897d7ec0730592cac73aeb",
+            "4312ce57a78b7201e351e8380023343ca65ce6f6556a307808546b059a463c26",
+            "0b8e91e3ddd13949ae559892eae6ec44650f6ae2ea3b67f0faa3295ade3f2064",
+            "2702c2f36a664332dcc502365b463e180adbfc7062124a67cc5caaf38511e201",
+            "8d05b0710325f9fbab8736c6544567661c90906c1bc82526c1fc931798fb332d",
+            "421fe7c0d5db74f4e65cf83863f143d9151614b5cb0470cfcec23e90d737fdb9",
+            "a28fe5a89f672fedcddda60cb9aab9a463f8b8434dbdaba599003fbd909c8735"
+          ]
+        },
+        "truth": {
+          "file": "strider-540-truth.png",
+          "sha256": "4509b8ce78ab3ebbe3f3686caf7e323a9a290a9af5d0f5982e8e28fc0c9a0107",
+          "frames_rgb": [
+            "a8cfc2c4147da1f362e914dc24eea41fe22d98418a3a8b4ca1776c7f24f80253",
+            "a06f92cd33957e97900a2f8a5b6dc21700259be0173f581695a0a49192518c0f",
+            "4b2c0f9ed0153e70fc6c84c88f8d2f5ab499ceeb07690becd3eafaecb2def253",
+            "c64f93e5f9c9d4fb361a34fb763f66b8984c55f6a9d83d4be7376b6b45bc675e",
+            "f9e7c2ef24eae53e6831ce46bb8ffb112bce777da21419bb70b069266471d3c5",
+            "9ff7f280b8abba5f7d34c35aab6542ed4d1d68fcf6d4b5dc69e005ecce798d4c",
+            "207646548a3b554c994ff16da4961c5da6a0439f65792881413dfead0a313475",
+            "aa7dbecc8cd7907c10d66f012d3e5127983e9be1c659f5e4c0b828efef90e218",
+            "9e367636494b612b81c86141ebfee2341489436e3b554892f4bd0071738769db",
+            "a02fe85ca377def7aab4f7e0c90d861f34661abb553b5d3bd22255eb3a39cbb6",
+            "a8b7a47b5850d1372ed1e0d3e70c58783833a6d1ec7ffefac78abe124f84bd8b",
+            "114bae5003d39c107e3d8ee16f23ebe83f20be9aed4a2391957648daf2ea58de"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            156790,
+            156638,
+            156179,
+            170449,
+            153412,
+            148830,
+            159031,
+            160057,
+            162984,
+            148340,
+            140853,
+            136917
+          ],
+          "grid": [
+            157394,
+            156409,
+            156201,
+            171313,
+            154348,
+            152681,
+            162765,
+            161747,
+            164696,
+            150635,
+            142959,
+            138209
+          ],
+          "lite": [
+            157147,
+            156595,
+            155955,
+            171119,
+            153800,
+            152134,
+            162162,
+            161803,
+            164256,
+            149535,
+            141471,
+            137649
+          ]
+        },
+        "truth": {
+          "stock": [
+            158783,
+            158101,
+            157588,
+            171647,
+            155098,
+            154807,
+            167021,
+            162909,
+            166187,
+            151938,
+            144401,
+            137840
+          ],
+          "grid": [
+            159639,
+            158358,
+            158206,
+            173217,
+            156390,
+            158978,
+            170515,
+            165013,
+            168241,
+            154561,
+            146965,
+            139484
+          ],
+          "lite": [
+            159680,
+            158708,
+            158034,
+            173119,
+            156298,
+            158865,
+            170474,
+            165371,
+            168189,
+            153967,
+            146005,
+            139762
+          ]
+        }
+      }
+    },
+    "strider-720": {
+      "route": "strider",
+      "pattern": "reverse-pair",
+      "height": 720,
+      "poses": "0e1fc54f36c80b2a9344a92797a089642ddb43760fec6cb69c844fffafdc8b83",
+      "input_sha256": "e060654e2650e70a0be1875c9cfb85ffd57b38459905418b31930b5ade0d4970",
+      "clean_sha256": "bcbba948a69840fdd158a80d7b50cdbc8f2a8819f90908b86b2f09963c2b5360",
+      "native_sha256": "0cba8d06fd7eea7c8645db369657ef997d29323a80b7e831ab45575d6bfb7489",
+      "truth_sha256": "9f1df33ce99951ddc3b2e73971b2cd717192ce072707643ffcc68d1a5fdc6c68",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "output_sha256": "45515f28eaf93d4a5afc49ca456482eae2dd8ab00e890b74e14b9d9a7fe99043",
+          "native_sse": 1158759430,
+          "truth_sse": 1366919577,
+          "upper": 6.889538855810196,
+          "lower": 7.244706096717352,
+          "jump": 8.300046969925948,
+          "excluded": 922
+        },
+        "sintel": {
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "output_sha256": "c4ad056bbbea441bc5a16491213235f78169fb41814aeef00e2cc30f3fa5e08a",
+          "native_sse": 1157839851,
+          "truth_sse": 1366648516,
+          "upper": 7.498647148645654,
+          "lower": 7.794061066370816,
+          "jump": 8.876725648810911,
+          "excluded": 922
+        },
+        "grid": {
+          "model": "Grid15.g15",
+          "model_sha256": "3eaf06f90c6fc2f9e2c945a8238537713723cd62c642654c7717a7f14bddb79f",
+          "output_sha256": "5bd59c7f81191a975667effb2b9f0cc343dc5463a83d0359fa3a9224e50aad8f",
+          "native_sse": 1134310603,
+          "truth_sse": 1356890942,
+          "upper": 7.307006863575364,
+          "lower": 7.617598590354369,
+          "jump": 8.723593768117933,
+          "excluded": 922
+        },
+        "lite": {
+          "model": "Grid15Lite.g15",
+          "model_sha256": "2499915a0cba3fc195f76740ef3d780ccd4c8a295e88d8a5a1216776b18a9d63",
+          "output_sha256": "b6808f29f3c95694042b9be373a5781f488bec97a886bf4207df317fc8d075b1",
+          "native_sse": 1145824368,
+          "truth_sse": 1370884231,
+          "upper": 7.304868893724024,
+          "lower": 7.62329047053449,
+          "jump": 8.768504463709178,
+          "excluded": 922
+        }
+      },
+      "box": [
+        844,
+        552,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "strider-720-stock.png",
+          "sha256": "6e3bdab7d536e2ff140dd37be4d10257cf077419d328c93a45e676889aa0723c",
+          "frames_rgb": [
+            "1a1645cb091b4219f96c38a3741e64111ecfac1221bcb2d42a79ec83b0f12d85",
+            "4e9ca05796566ffd885f164be03e316c60f52ec7930e272684c02df8b0d1e5b0",
+            "bde8160b8ebb110f9abdadcc371a0a71af414065b97d68dbae8746e1e35dab99",
+            "e31feed3d73f21223f820382f16b080593d87d205d3965d819eb6d34639e805c",
+            "8f92a58b74a2b81254ee66d7d6ba64f0d2213d89e5237ca7ef512ff9705c96cd",
+            "b13092f893709c1a98e61d84459f5e21a7aee0bac4103352e0b7335b33deda8f",
+            "866f95ceac137f0b2b7c3f79d0acb67090c7cbd7c6d4a50801fd09a9d011c261",
+            "b9c71e817abb18bcd50c83a534f597f3e20964963905d4d8228ae56f56bd1bb4",
+            "a7adb1b59c9052ce8a6754de79377eedf0fd062d35113df2efc0dc0736759264",
+            "1845a67a21044ef6dddc9b0ef93f449c7535fa612f3730305fc9ceb4ec45af8d",
+            "29968fe02fb90eb6afa9bd3640b4ffc268c83881b431fc3926ff4d523747d29e",
+            "74bba4c8894e2cab80dbb4eefe60e78bf42afdf1b6322fa617f5216478f67f70"
+          ]
+        },
+        "grid": {
+          "file": "strider-720-grid.png",
+          "sha256": "4a1ec4c19518707a003b84ab56458dcd1b24e7a2226ca8d304fa4997cbcf0260",
+          "frames_rgb": [
+            "79c85a0d6686cf62cd4eef126417dcf862d350c4cfce58dfc7f6caf41795ed6f",
+            "c2573f17faedeed3edd63e84a24c29860d64c62e281dd53cafd1e50cb3d838e1",
+            "b509b26757e7510b1b4c6f6a0c2d3ebb9099fde3f9a683162cd444e535e955d0",
+            "c9563ef69a96da232ec6f2b7095414a459d9dc998ac3ed42e26beb7afb1b297c",
+            "caf0c7008853514645614652576208db3217a1de6e887a8ffba2d5081d207f6f",
+            "32ca95ac185202d4458e71cbf95daf89c3b18765b85b7f24ae8cd90e436cf993",
+            "2498e7ea592d976f37e2dca2824d8244806feee39fc93bc7d836689550cb1ec0",
+            "91b7d4f379ec3d65ff06b82ee3b31101b7b2a51c31721fbf295526aadf75c7df",
+            "749af4cda0becd24df309c15a6a542807a2288d5fbef6dc431ebce7d8f3a78f1",
+            "5e9d9ff3a917adda50c8d7c7cd8bda287697b8ab823da4c55cff3e51c483df6f",
+            "ec3f71c2394eb5b70b291b52d601789ae0885b772dd8960c61df5b7fc88a309c",
+            "e79189f5083299fa366c365df54e372bbf0b30b36ca6055f31d6d32d643a4f15"
+          ]
+        },
+        "lite": {
+          "file": "strider-720-lite.png",
+          "sha256": "1a685c43f1a728feb0e86941235fd7c03befe07ae52efae0c04b1132a6fe577d",
+          "frames_rgb": [
+            "2d1ae735d1633a8d188978fb9a0d407ac46bda9f7345006d22692a129a045140",
+            "053552b2a869ace149b3bea301bb5cb39524844a05beae705a50e7eefa01c9dc",
+            "9f16e0af21a7db7954468e149c75e8e4b504528626bec629ca6d0bb041e1ae5d",
+            "fcc58d409b6d84e14a1e2e4453184c11b36cb255ebe46057c719530fdc34d4f9",
+            "df3d83aed97c9574406a37db4a48793f6a0e20dd0451164c1fe110235c002b7b",
+            "a8f6174f37b3bff74c7a5d6eb3dbc381ea165111de8aed100a0c51a7fd887c1c",
+            "f79cd9189b57740cb5ae529ddaebe2f653211eb478786ad9c4ba62ab4b35a021",
+            "4a2db025acca0f91d9b1a7ac407c4bf50433485013219fcef5b0dbbae0cb4a78",
+            "faf7cc5740b501818e1e2b9fb7f3949635a0adbf799bb3e379d8f133c9fe4528",
+            "78c45182667bde30937fb71ca8022bf8fb0da189be009df8e7c0c57cb0e7e4c1",
+            "ab0aad51118f2d71f0bd3d6882dae1559f8dd1ce01b2d366d01598b8552f61e2",
+            "504d45f91bc2eaa275cfad2b5b0153cb4ffc8cd44e8c4ba648ce54fa329b7326"
+          ]
+        },
+        "native": {
+          "file": "strider-720-native.png",
+          "sha256": "f9aacce8d2672f0593ddfd77805b7f55059c9e42a649b533e2c5e4a156db9f5e",
+          "frames_rgb": [
+            "f7c6238a8421af9aea127ec281668072d15c82eeeb43e4827b7c12fc5ae88098",
+            "8ee4e774f555fe1c7591d63160ebb7a17bfbe0be67b4fd42a4813cb0a8b19699",
+            "1b73bff32626731536a2578c6de6afd32e319d4ec2e21d82a0ba9582b4303ad4",
+            "397721198bfdb32a6440935d237fbbdb4562e26f4236ae3f601f747baa2c8ea7",
+            "d75214a79b96913cf260e31d18ebd0bd97a9cb9608eb0ab5fabde0d7db84139d",
+            "d9486e47b42c3cf4467c0eeb3ee228e6421f6c9ca7897d7ec0730592cac73aeb",
+            "4312ce57a78b7201e351e8380023343ca65ce6f6556a307808546b059a463c26",
+            "0b8e91e3ddd13949ae559892eae6ec44650f6ae2ea3b67f0faa3295ade3f2064",
+            "2702c2f36a664332dcc502365b463e180adbfc7062124a67cc5caaf38511e201",
+            "8d05b0710325f9fbab8736c6544567661c90906c1bc82526c1fc931798fb332d",
+            "421fe7c0d5db74f4e65cf83863f143d9151614b5cb0470cfcec23e90d737fdb9",
+            "a28fe5a89f672fedcddda60cb9aab9a463f8b8434dbdaba599003fbd909c8735"
+          ]
+        },
+        "truth": {
+          "file": "strider-720-truth.png",
+          "sha256": "4509b8ce78ab3ebbe3f3686caf7e323a9a290a9af5d0f5982e8e28fc0c9a0107",
+          "frames_rgb": [
+            "a8cfc2c4147da1f362e914dc24eea41fe22d98418a3a8b4ca1776c7f24f80253",
+            "a06f92cd33957e97900a2f8a5b6dc21700259be0173f581695a0a49192518c0f",
+            "4b2c0f9ed0153e70fc6c84c88f8d2f5ab499ceeb07690becd3eafaecb2def253",
+            "c64f93e5f9c9d4fb361a34fb763f66b8984c55f6a9d83d4be7376b6b45bc675e",
+            "f9e7c2ef24eae53e6831ce46bb8ffb112bce777da21419bb70b069266471d3c5",
+            "9ff7f280b8abba5f7d34c35aab6542ed4d1d68fcf6d4b5dc69e005ecce798d4c",
+            "207646548a3b554c994ff16da4961c5da6a0439f65792881413dfead0a313475",
+            "aa7dbecc8cd7907c10d66f012d3e5127983e9be1c659f5e4c0b828efef90e218",
+            "9e367636494b612b81c86141ebfee2341489436e3b554892f4bd0071738769db",
+            "a02fe85ca377def7aab4f7e0c90d861f34661abb553b5d3bd22255eb3a39cbb6",
+            "a8b7a47b5850d1372ed1e0d3e70c58783833a6d1ec7ffefac78abe124f84bd8b",
+            "114bae5003d39c107e3d8ee16f23ebe83f20be9aed4a2391957648daf2ea58de"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            108218,
+            102443,
+            99328,
+            109426,
+            99390,
+            93962,
+            95433,
+            91778,
+            92301,
+            84760,
+            81456,
+            83005
+          ],
+          "grid": [
+            107941,
+            103241,
+            100091,
+            109817,
+            100060,
+            96935,
+            97285,
+            93659,
+            94010,
+            84305,
+            81649,
+            83803
+          ],
+          "lite": [
+            108535,
+            102932,
+            99851,
+            109928,
+            100103,
+            96514,
+            96793,
+            92864,
+            93164,
+            84474,
+            81537,
+            83419
+          ]
+        },
+        "truth": {
+          "stock": [
+            123091,
+            119310,
+            115987,
+            125928,
+            114166,
+            114707,
+            120151,
+            110696,
+            111702,
+            104272,
+            101070,
+            101340
+          ],
+          "grid": [
+            122994,
+            119990,
+            117076,
+            126725,
+            114902,
+            116526,
+            121019,
+            111565,
+            112537,
+            104039,
+            101399,
+            102312
+          ],
+          "lite": [
+            123818,
+            119933,
+            116716,
+            126826,
+            115189,
+            116873,
+            121553,
+            111722,
+            113055,
+            103700,
+            100707,
+            101848
+          ]
+        }
+      }
+    },
+    "dive-540": {
+      "route": "dive",
+      "pattern": "glide-pair",
+      "height": 540,
+      "poses": "068004c99103e6c0218aa84925761e35e62d5125946cbd5f600da83ab366f2fe",
+      "input_sha256": "6df1dadbbc463a343a5c6ff745ab3f82ac22c85727bf47c637222f0807921106",
+      "clean_sha256": "1762b3f3b5ead97d35219e716d42ea1bb851ada52de93be9d2e8ddfaa4537200",
+      "native_sha256": "8ac2fd647377a719ce22c5ddc72c2760c13e5c03bf0fa6ecb57bdb6bf528c084",
+      "truth_sha256": "8399a6ea83146310344a611a10d60eb1449266c3c2cbdb5a1488beb352dd035c",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "output_sha256": "00f79c6d7a024128619f04593ab02ea3643300f6848f325c1a7855b2ac2c3876",
+          "native_sse": 1474636446,
+          "truth_sse": 1621244807,
+          "upper": 17.646672493289806,
+          "lower": 18.40792708657072,
+          "jump": 24.70502627717142,
+          "excluded": 92
+        },
+        "sintel": {
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "output_sha256": "3af4a87b98f4bc7080b5efd7ccb1598ac806f06c4e3f0a1bd0fbdc5c7afe1732",
+          "native_sse": 1551050234,
+          "truth_sse": 1705598233,
+          "upper": 19.09592930866884,
+          "lower": 19.762702057888085,
+          "jump": 26.231098055581032,
+          "excluded": 92
+        },
+        "grid": {
+          "model": "Grid20.g20",
+          "model_sha256": "d353fc0cb95ca234a5fafcaddecb8accfe0367f68c739491cb86c0586503b9f1",
+          "output_sha256": "51ae9e7b0270fd2af0b191cc06c98330900073cb67f1d0bb33df7f8a4328cccc",
+          "native_sse": 1509119288,
+          "truth_sse": 1661065031,
+          "upper": 18.711406433079432,
+          "lower": 19.383550915665797,
+          "jump": 25.8256043076829,
+          "excluded": 92
+        },
+        "lite": {
+          "model": "Grid20Lite.g20",
+          "model_sha256": "b94b8aa386da322b6765f3bb3d37dda4a4a9d61bd57a04dc7e5c687683791d0e",
+          "output_sha256": "8fd41f79198c4fd26eadda4c9285632c91b5b7a5caf234addf591cfdc20a92d9",
+          "native_sse": 1513796321,
+          "truth_sse": 1669409568,
+          "upper": 18.731480641276747,
+          "lower": 19.41508386365947,
+          "jump": 25.88954205570332,
+          "excluded": 92
+        }
+      },
+      "box": [
+        928,
+        448,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "dive-540-stock.png",
+          "sha256": "7d83df9505e1282f5ae8fbf10aa91be1c5876627db7331ecc923c88781ec299f",
+          "frames_rgb": [
+            "bca12357f7017116416b1e95d85352865417fc7de18fd0c7096ea99a75bdb8c0",
+            "da7f8fd05ce0a743b9fc63f397a00ef8d6a8557cca29b06aa9bf1e7daed5377f",
+            "e2bf0267b5237817d0e4915b1e9a11bad3f33e8308b2491fb5bb6f18794c7b0c",
+            "1cac03a8b3c1f1de2e844fd2a9e5e95f64456ad0375e2d6ac7836fa1535e7392",
+            "a1553b11d439bd22aee6fcfd27e18fde0418e6c17ef03de423960b19f50d9ae9",
+            "3eb4f38ed4f921012693004561ab0b2d1bdb36b5d4dfbf9a4e4fdc7984c34906",
+            "b4972ed742b536f5c779af97734e8ad5b57188cb73169c18a959c1c3002d54ae",
+            "8dabec8ff854173664d4e196965aa5c3934b2bb9d20c9da158295924ffc425fc",
+            "735172184b52ce10cebc1ba94a258931b4b1a79814439940d6aa16da74a512eb",
+            "b607923187819ffa3b6b96e5ec1488d7211ab0b208fe6c1fbc52ede5c06344d1",
+            "3bf13a6341eb96e7be9c35c8567369f3138800e3dedd65385271fd31ba55546d",
+            "f21235d97355db7ae8a3b60b573672bf99d898182ed8614eb8d69fba50062cbd"
+          ]
+        },
+        "grid": {
+          "file": "dive-540-grid.png",
+          "sha256": "75ac40c515333fa6ed47b543260062283db4c44362f1d672f77a60acedec6a03",
+          "frames_rgb": [
+            "db35095a8f73f6c7bd5d22a60c2f28f173f33e4f6da6709f0c2214eee0340f0b",
+            "000d9db177df528a5d7390ce0a265ae322723d4536dbc46e212685c58186c28a",
+            "83cf29229ad4e29a73c15447bb621e1e792c6a6c9b9e3c98346bf35ec427c852",
+            "79febd59f42b384473b9661671f1f8742d7f62f109d1ba51fd5c851a8b6c6e94",
+            "400f5a426d2fdfe7897e1f140edc0fc2c92fee6e8923c2823c372edeae036f15",
+            "f7ebc8b7f8eb6e1a41a3754432306cc17fd410c204e469e6f53662fe43145933",
+            "190d94485fd923f6db60f3623b1cdd6c8672ae14be20bff5b5d0289beeb7c5fe",
+            "bdda712a85e1e1c2091a1229f524496e9f9184876d5c17e7b999fcbad670cd12",
+            "288b82fd458256fb539bf26bbd96293f08fbcfb577f0f6cf97e0d343d7dabd72",
+            "7260b86b2a1b966bdaac05d7417128b84ae7eced4c4e5cc6b91bbf22b7aa6fed",
+            "d2596327a23c577f424c764cefe7c8368246171355c6aaebe6ea958072e3e23c",
+            "72fade96041bbc52253d8f5e642b6fb796289c9dda3596ca0376fb743f74586e"
+          ]
+        },
+        "lite": {
+          "file": "dive-540-lite.png",
+          "sha256": "721048799528d8311e22d54f3fa57b67313c5eab2f56a82eeabc4bb1ee036b4b",
+          "frames_rgb": [
+            "ffaaca37a8c86699f825100d33cf9ae8b62a090be19894aa1a3ec2dcd55d3403",
+            "cf86b3333c760895dee1632d97662a03d6f62f397aff81f63808a57d2df06c0d",
+            "caaac09e228c0fbd4fd827fc9ec46e00fdea4b1d1258033440c56531bd8a83e1",
+            "7168e4416d073be9046c1d8b436d8be1237fe99669a0d36d9d2883336dd08f60",
+            "0a228b2733bf6eb30da5b50d83e47b7c4d4b2ef64779c42a323749ac14acb1f4",
+            "3582c0719f66302cb559920bacd979a64fca570eb0c5fdb9e46e82ba44af14c0",
+            "22d21e4944379f07d30c3b83321074b7680975b96c6cc4e48951c338694afc87",
+            "6fc8d1ae24df95a3a8263a6217b61ec49a972f67c7541296cc3f8668f309c12e",
+            "43e00e56abc3f793e608bc0b1a33495c3d8c0848a16569c9e2418711f93d85f6",
+            "597dc3f8231cb4816be0390c567e7763de542907e65bf80f2d9e95da378b5bfa",
+            "1657426b77c5932ad463e265a1fdd980b3c173c5f00020c82b29cd572600bf3d",
+            "6fdedf2cbcdb11810971a7c13325b0f008ded3d39ea592a15d1322a4433df7b8"
+          ]
+        },
+        "native": {
+          "file": "dive-540-native.png",
+          "sha256": "3d1f2407a60d08f486b62cbeb092764b41a8c5de9e15013f0cead18cee3d8e42",
+          "frames_rgb": [
+            "2d5e0686c65563cdffce8969d4dbb9cb169ed1669bd83f42c3c3c49edce2dd6b",
+            "96a7888e1f888ebc571f37c3938240dabeb55bace10e475b6ca6d4aea3c84a14",
+            "fb7fc8826691aafef85b5471cdb9e9755b81d37c64bd3e88468fe02571b0c295",
+            "9a22db538fb4e61fe30e54b0b1bb234b8b125323553cd928e78e7119316df45f",
+            "809701ca029b548c7e17e7574deab4dafa32519910fe374e781986798922077e",
+            "20e62dde9d4648dd8f040052632eb60a1f088ff883bb666c1df7517000af37b7",
+            "2ecb621d730bef1e0ac2a5a8996dc986df91f8162b1a8a33e4047c07684e00b5",
+            "3d36cc3976bfaf14931052a62d470a56b4c08e565b234834089ab092bfb60a91",
+            "add2b0ccbc4bfb3893f056d2168526080cffa8f7158d9abe88a844756c619653",
+            "e1b6e7b34360c383686b7e3eb6321e7373a83409ba1c951bc7ec2590c923ada1",
+            "bfdd02cbcba455492e2ad7adf63ff30eeadbaf675ac16f24fa2ce9847b04582c",
+            "b58ce70b8c750270bd18ad7af2fb87e9659a0a0a50534916231907cf4467e177"
+          ]
+        },
+        "truth": {
+          "file": "dive-540-truth.png",
+          "sha256": "045dc3728e0b9104455c6a85e12b86308f176793287ceb16577506249d5dece2",
+          "frames_rgb": [
+            "1bb9a2209f35614c1b2e3ea94fbd1bce1419e9460208dbad46dfe4d8565b0e8f",
+            "e85be765ca2c87dac40679aacbe6369c46973259fe7bb04a3d76ae8bc83d2631",
+            "b6f3e51c15cc5c0f042afd7313b948780f74490d2b5726b7cf8b5cb223b5525d",
+            "c9a560dfd61ebfaf1247c3674c4f4ac680dfd086f9e5a3f1426adde2290c233e",
+            "a8eac58c3abf54757cb53bb8fcfa160d2d83fac707f583ea7f622d79e26bc26e",
+            "2db1d5ae4ddcc4a5f72ab85dfe41f3789ef985a11351019bde00a2953eb87669",
+            "f2fb57ca1613ed56fadaf313c0b281ec5e68c6459616f7850e792e38521656d9",
+            "f32ac6bb36c0d74c924bc01ff685a0bfa789fb015c8bb3741c859fc013b7b90a",
+            "bbd02fb6260f1882ca5df6bf6c60803dd83bd02e24bbb1df70b2fa5fa0bc318d",
+            "7d6187eb187dacd263bb80f192c3c83443354b271c2747662a590bafec647fa4",
+            "f5d4564b7f60910e4cee96dd94f6d3b6dae683eb7df1182844b061c0bd6ea6fa",
+            "3cc06b51f22f285cdbab145106551f53fef2b96d71a4f75f67fd2358e9a8e366"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            29041,
+            23833,
+            20170,
+            20514,
+            21814,
+            49017,
+            82170,
+            88494,
+            90347,
+            91594,
+            79334,
+            65587
+          ],
+          "grid": [
+            30974,
+            25997,
+            22291,
+            22561,
+            24040,
+            50296,
+            82759,
+            89744,
+            91645,
+            92482,
+            79711,
+            66627
+          ],
+          "lite": [
+            28808,
+            23611,
+            19967,
+            20107,
+            21619,
+            48048,
+            80429,
+            86759,
+            88806,
+            90051,
+            77601,
+            64162
+          ]
+        },
+        "truth": {
+          "stock": [
+            29949,
+            24848,
+            21310,
+            21776,
+            22682,
+            48128,
+            81282,
+            88806,
+            91260,
+            93430,
+            80108,
+            62813
+          ],
+          "grid": [
+            31946,
+            26960,
+            23443,
+            23831,
+            24886,
+            49239,
+            81673,
+            90054,
+            92274,
+            94692,
+            80785,
+            63821
+          ],
+          "lite": [
+            29678,
+            24590,
+            21083,
+            21293,
+            22403,
+            46933,
+            79261,
+            86971,
+            89333,
+            92179,
+            78559,
+            61284
+          ]
+        }
+      }
+    },
+    "dive-720": {
+      "route": "dive",
+      "pattern": "glide-pair",
+      "height": 720,
+      "poses": "068004c99103e6c0218aa84925761e35e62d5125946cbd5f600da83ab366f2fe",
+      "input_sha256": "c8972804399864ebe3772f23a3cf167e024b9d88e5e4a6ffe74fadd364e744da",
+      "clean_sha256": "1762b3f3b5ead97d35219e716d42ea1bb851ada52de93be9d2e8ddfaa4537200",
+      "native_sha256": "8ac2fd647377a719ce22c5ddc72c2760c13e5c03bf0fa6ecb57bdb6bf528c084",
+      "truth_sha256": "8399a6ea83146310344a611a10d60eb1449266c3c2cbdb5a1488beb352dd035c",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "output_sha256": "321dd4d1b4c312911aec9855da005a848ab59a811066093eddd69efa42a0d6b7",
+          "native_sse": 1111406025,
+          "truth_sse": 1295641264,
+          "upper": 8.06277106129851,
+          "lower": 8.75420162946396,
+          "jump": 11.460672389862118,
+          "excluded": 92
+        },
+        "sintel": {
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "output_sha256": "f49d9812212270e6737d14a797633cb4e2f0b1d59966f558d769f3362b9c4738",
+          "native_sse": 1108048825,
+          "truth_sse": 1293302870,
+          "upper": 8.500847820094306,
+          "lower": 9.15317558708628,
+          "jump": 11.977744960102724,
+          "excluded": 92
+        },
+        "grid": {
+          "model": "Grid15.g15",
+          "model_sha256": "3eaf06f90c6fc2f9e2c945a8238537713723cd62c642654c7717a7f14bddb79f",
+          "output_sha256": "5d5272510027fd65a455c25795f0f7ece8ff7af2d2b573cccacb22d690324b3b",
+          "native_sse": 1088451792,
+          "truth_sse": 1286961213,
+          "upper": 8.611455663402248,
+          "lower": 9.263214241108383,
+          "jump": 12.245622039805557,
+          "excluded": 92
+        },
+        "lite": {
+          "model": "Grid15Lite.g15",
+          "model_sha256": "2499915a0cba3fc195f76740ef3d780ccd4c8a295e88d8a5a1216776b18a9d63",
+          "output_sha256": "adb35a8592cd690d889fb40e9dd0146198a851163be189734a764d2ee73baf86",
+          "native_sse": 1103081013,
+          "truth_sse": 1305215070,
+          "upper": 8.621481746826259,
+          "lower": 9.273593153927704,
+          "jump": 12.211871524656823,
+          "excluded": 92
+        }
+      },
+      "box": [
+        1648,
+        448,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "dive-720-stock.png",
+          "sha256": "eae104ad2b8200cee913e65a805bdd41c438a38d54fefcdca92a2d22200de8aa",
+          "frames_rgb": [
+            "3dd14a6cd7220acda38c501ccf32e1d585a8131a00a973ce5fa5107787d09433",
+            "6151a0b20ceb8335454c321a7a01777c879c79b3922368b6a450e3da3c965b94",
+            "34b96f22965af5aa7fb8db2cbd52d79f2a10f9f5e8af8fac941828a6dba441ab",
+            "f4901d6baec397ad5abfddba42bda73edb41d7148d1cfa06dfca8f5a16e5ac72",
+            "199dfd58783a918c610c192d77fc6fb0df56fc49e748fd2d783e8d88742ad419",
+            "366c5faf00ba384ba83d22edb09f51f3e88e545ca58518e31affba6e0f89ea99",
+            "6ce60bd01621d6a77ff9e1c6d170293ff11b05f00bee3e05ba7dbd08806a96c6",
+            "7decc8f850075f1806cea3e80ca4aa5f947d58bd1d66341b8aa68958e82c0384",
+            "34e48a45640ca2ce4752f3a479cd7d25bae475143b9938ffafcd4f709d31b900",
+            "84f613c3ca1e4ce4f1475eb84ae049afe76f14d4fe3606e1153fe546c1843d3e",
+            "978975889566873c71b9e8f2a9f1275a88dd33e9d83bca302a914cce10f72c99",
+            "f55a2a0fac58e1cca7693cb8f9134a70e2318d415e6b0297d990a16bfec02d1b"
+          ]
+        },
+        "grid": {
+          "file": "dive-720-grid.png",
+          "sha256": "a3c2255452b94fbe200fb5935be35b06bf7062a38dd9f1293ba3ffe0aab83b7e",
+          "frames_rgb": [
+            "c3d4b5ecb252d869bd09aa1c4b41b68b022ea23dc541745ceab9ffbcb5debf34",
+            "322cc601712455cacad73162e4f0148b436dfd8b06ae4a84e15ad50a13474ff1",
+            "fdd8fffe41f1dd1f914399e16563cba1848fb54b8f457ac392fdb76e43b32af7",
+            "3bdd5bbbbe20278f39b48a2bf7bfa740e42dd1da7aafd62f01cdda47f017e21a",
+            "620952715e105bc602b0402abc9dafc1000b5f1192b371725a8f9bd524a59b79",
+            "ef9fe1899a98a19a50b2137de9dcfe7e8b50f364ca42bf1ba39a28100134dd41",
+            "dfc86aafd251eb0b497dea2ecb57e708d1e3fcbd4ea3ba7b7ee68d240cb2fbb2",
+            "3999a694befc5a43f39129f2b5f4a7ac7c666a43119aa2bbb7c8a570828cefcf",
+            "05791d4b30918827bd4726bc63c3b50d7f0d6a708b8b0318127dd5d333b2ef8a",
+            "b4101afba822a8a43d030eed2884e784a5d37f500ba626f3d3cc295992c8c189",
+            "adf41d8bd29c39c272d92753774cb945a626c070a66ee56a8c2e1b6bd628eb7e",
+            "f95a94a34485a4736ea6825c40147a96a8a1fa658db53f337bf5611790c8d223"
+          ]
+        },
+        "lite": {
+          "file": "dive-720-lite.png",
+          "sha256": "a7fb5858d8a75dccf3c6ff09b28c8f90d9d6c2a05c882433707ec0bf74a878b2",
+          "frames_rgb": [
+            "9ef5e740d6d815cdfad39d988ee48668851a78391988c673a1592c8c6a9cbb04",
+            "df2f94f0a010cd2dfc8647830caab55ad06e0fd21a7afe16d2c46867052828e4",
+            "8bedf5dcb2602c2abe5d538ce746290d136655ffdfe04d96cc3932293d4aaba1",
+            "4a3be752798c5046f66baaefc92edb461af6e0902149aad837e270862ccc7f2f",
+            "4abe9d3354183cdeb9b97d7ca5956ab0af19ba331172d6046aeae045267f9d50",
+            "57574cb01c88e548d026cb224c6e52800334ec658ca90fb715dfc5079eb3cdb2",
+            "d4ec0f95c36482b5aa2b2030fb711f1e86cca07f32db9d212626709da57b257b",
+            "1cc37aec6423276d632291eddf94c1e5c6f43166004473654b26917005178a1d",
+            "10d8652997ff5e9efeb1e35e81dd4da1202e40f2055d531f712e776cf4bcd44b",
+            "dd1b5577d915c4edf60104242ed05d75ebb08225a34c8fed5ace59c6225249cc",
+            "25cc092763c16ad3a23a5510c6d38e1a182b8cf5959bd628d558c256df06aeed",
+            "6eab3fe32cb9ce3b87dc5a5af560557ed5d1d6fd24402ce9ea8feee8426c59d0"
+          ]
+        },
+        "native": {
+          "file": "dive-720-native.png",
+          "sha256": "b9dea4793bfe2bc4cccdba11c3ad76e812878f083950a85e338b36a0cabe97a9",
+          "frames_rgb": [
+            "b127c6b0485060a1141ef1a45bcc4be4a00384d4d84006f4182c27a2335dfe17",
+            "dd23363fd371a4de4fcb2485c60b6c4e85ec8a941e5c8d9dede6e07f163c8baa",
+            "9d6b432c8bfff85b32012f93d1e675cb1a6d99112e16e81fe6611d224cf480d4",
+            "46c60f4235f8e0870d0cabed40d32d71f0c70065893bfc92d0f65e964107fa51",
+            "ec2f2e1126b1cdf70a3f847ba45fc778956733c08b51d4fef82af9fa3951e2c0",
+            "b3a81676fe43dc062c36d2fc7629db391cd153b728a1ae36c0649795a2d2ecac",
+            "abbb15432377c0c4dcc9a7dc753f5a897fa4279971133b7116f16973796d83ce",
+            "41da5ba2feb375a5813c59900d88e26ebb166463af16e3f2152f02c68d59cf23",
+            "c56e5f4c1b0b749b47b73ad1688c64e38a44ad8f84a11110a445751f4b0e5dcb",
+            "644adebeefcf9f913ffa9245d33a4be9bdd34abe5037b2b66b9cbbcc6ff3cd52",
+            "9fc0b8a132d32108da11bdb13decbb7ee92f54bb2bd4f9cadda638fab39969f3",
+            "b76d9e748f379d9f70b972ecc80c8861934afaee75b73457a46a4ceca1117211"
+          ]
+        },
+        "truth": {
+          "file": "dive-720-truth.png",
+          "sha256": "a10f9de6fc4d2c0d9f399fc146f4301405197de2b07a9739fbfef5f73402c84a",
+          "frames_rgb": [
+            "7a2935c1ea9819e6cf870ccfc9498707a156ebca446389f2ab54b782798e4ef0",
+            "aadb1c01cd6340f53e245477666e6816504f797c94fbb16ab214090c170ed796",
+            "6496e165dd8c85617b955e9574cf7bc8fc4380a10bee51f9bae0f8fa96dd3cfb",
+            "8abe6fea6c07df92c0e9b6f07597a344601c80eeeee5bc2f02b8aa9596bd7071",
+            "ffcaa2040d89a1c95dcb9a3cafcec7c080be7e1e7638ba7c3e7974989e6f64c2",
+            "90247989d118156069eb1f033d8628dcbdb93af97034b289776c9103d6163000",
+            "400e1794047fad25a739429a9058d99f69316b3c4054132b2fe4115e420d23d1",
+            "4d18de075b3cddc93c9f1a53ed3a1ea7a52bf47a0983d54a14b0cb929d39e271",
+            "01d8b7c9e108b8d794527eece2b0edb82641ea09bcd7a7340394c6c9adedc178",
+            "a9659075771c78a52ee0a4c3030ebf99209b5b61a84565218c3b109be2a75036",
+            "38b4fff625daccacea8f46d3c149259e5fa7849eaf5b77ec9bc67ac1443f157d",
+            "f6d15d335e681995c6503fdf796932268206f0930e20a89ccc3ce9a4d87f68c1"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            12474,
+            55858,
+            75186,
+            23585,
+            46350,
+            31100,
+            39162,
+            55212,
+            45219,
+            53167,
+            55834,
+            76903
+          ],
+          "grid": [
+            11969,
+            54980,
+            72517,
+            23114,
+            44938,
+            30267,
+            37764,
+            53321,
+            45834,
+            53600,
+            55797,
+            76013
+          ],
+          "lite": [
+            12128,
+            55720,
+            73533,
+            23364,
+            45555,
+            30596,
+            38535,
+            53999,
+            45334,
+            53198,
+            55658,
+            76615
+          ]
+        },
+        "truth": {
+          "stock": [
+            11366,
+            58956,
+            81947,
+            27890,
+            49716,
+            35546,
+            44448,
+            55265,
+            42439,
+            49270,
+            53231,
+            72004
+          ],
+          "grid": [
+            11417,
+            58704,
+            79482,
+            27577,
+            48692,
+            35053,
+            43274,
+            53398,
+            42786,
+            49401,
+            53090,
+            71154
+          ],
+          "lite": [
+            11486,
+            59364,
+            80604,
+            27793,
+            49015,
+            35240,
+            43927,
+            54118,
+            42140,
+            48929,
+            52733,
+            71730
+          ]
+        }
+      }
+    },
+    "squall-540": {
+      "route": "squall",
+      "pattern": "reverse-pair",
+      "height": 540,
+      "poses": "bf4974c323bcdc3e9e22eaa57e9ec9e1a65e029efb88eb330cc0b510e899e50b",
+      "input_sha256": "f1bb64de7cb2579cb2ea6354d6cb7fa7f9a83b5ada4ceb420a9937e1cd577b29",
+      "clean_sha256": "b5129ee14313d7944a13076cbc236cc15344716fef6edc951c9815795ea65b1d",
+      "native_sha256": "a26a8d5e7a92e7c71652da306dc1fea38a5c27332c639f2e6f57960dc07547d4",
+      "truth_sha256": "953a740305fb552f0d9bfcd0ded069a9f5b3971defdbcf2138f1aa903cd3c2e7",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR20.z20",
+          "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+          "output_sha256": "f08316b32d210ca04bdf912e23a9267c184d446206742d8d71c30375a323d84f",
+          "native_sse": 2441318743,
+          "truth_sse": 2290996652,
+          "upper": 5.3367844229925385,
+          "lower": 18.467229696134442,
+          "jump": 21.4555292668244,
+          "excluded": 0
+        },
+        "sintel": {
+          "model": "Sintel20.z20",
+          "model_sha256": "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801",
+          "output_sha256": "d6134bbba0d310c9c5194e48c4edfdf1b526bc712ad1b3c20f8e6962da5c5bd5",
+          "native_sse": 2489818177,
+          "truth_sse": 2350309180,
+          "upper": 5.578244150394908,
+          "lower": 19.75928028419658,
+          "jump": 22.668373310560135,
+          "excluded": 0
+        },
+        "grid": {
+          "model": "Grid20.g20",
+          "model_sha256": "d353fc0cb95ca234a5fafcaddecb8accfe0367f68c739491cb86c0586503b9f1",
+          "output_sha256": "3afe252260d6154ef948ac2803c2708f62ec0ad0c5c5479cf50815535b4229d1",
+          "native_sse": 2438529958,
+          "truth_sse": 2297268133,
+          "upper": 5.498129955572617,
+          "lower": 19.364517631159934,
+          "jump": 22.274704551372693,
+          "excluded": 0
+        },
+        "lite": {
+          "model": "Grid20Lite.g20",
+          "model_sha256": "b94b8aa386da322b6765f3bb3d37dda4a4a9d61bd57a04dc7e5c687683791d0e",
+          "output_sha256": "52b1b97152fd533d1ec8595ebaed8cd47ccad3cd245e192135e7e5366aae1ed5",
+          "native_sse": 2465685827,
+          "truth_sse": 2320738642,
+          "upper": 5.490726033896443,
+          "lower": 19.282094684025314,
+          "jump": 22.246135303588176,
+          "excluded": 0
+        }
+      },
+      "box": [
+        1456,
+        352,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "squall-540-stock.png",
+          "sha256": "c6365c3b4df1b5042c7947a00b85f7b08356356b275c73fb0b46371878b60146",
+          "frames_rgb": [
+            "248b3a3b89c7f383bca29289add2b5e7d650d896e4c7c90f031e09569a79ef09",
+            "0931d0d4b109424c5cdfe842aefead4c41f4fb49d5314a4714552ef5c7288e96",
+            "a623b90aa3e2a059d13411650a0a8edfca0e2309a5a807119580dbdab53a09cf",
+            "634dd30d78ddf4ab2ce5a58138c9a6b3ed0bbe7f859083873a17e728d5c6106a",
+            "3993041ee2d137e1f74e6e29bd8c80e2eb9c30b1d3794ce712fc86cb01d326d2",
+            "f6706e486dae623914140ad53293cf138d31a5ad513ab2412cf2735be0282a00",
+            "49620ae24433117a2dfa38a1d453b639a61cdf131c698135df21e279da406546",
+            "3336bc5fe12111068a7ffea8f2c51904c76ce0b1a0cb396f3790834eb4137e2c",
+            "6570dc626113385b98e59bf4c6833ae3cf9a982370376aaa6aa6f7846330160d",
+            "94c699d61068aebd0e94374f794c0b16bcddb7a4262cc7b0398b3f8aed3c4d11",
+            "e0a1dd8470fad39ee9af4cd8c0c44c642e353d963564aaf4248bce4b41ea5a04",
+            "4396a548596a7bf1e0b5044a1ae36a90836e96e7f9b77efbb2bd49a19af40890"
+          ]
+        },
+        "grid": {
+          "file": "squall-540-grid.png",
+          "sha256": "1de253019346a0efc01d88b9b4d16a5dd526fee68d0e2ead284246ab3e6e1764",
+          "frames_rgb": [
+            "4d2cb75c08fa213e0737ab823fec4398255053bddf0a742299915ef3b91efa91",
+            "61e67d4538fe8b8e06b12f0b4cc6d232c7cbd544502504a3446085b4a1b8bf59",
+            "95321d9dbf64b49d0b4a29f999300340d1ea2c23a78d67f029987e33b679c03e",
+            "15d8c001b13ef48fa84e899c7bee3e28001c3753e9ee42c2f4496580430bda38",
+            "5ea86d5d111fd6da8f48099671788723c025d9252ae2a3b86f7b27a9159171dd",
+            "8a3ea4cecbbc9db7443c5ce354dd623c81c3440ff72b027f3e4b3f3a299d573b",
+            "62117aa04a3e81c3f88c13f16d6fb58cd2ffae8f67062bf80f4ef15b814a3a68",
+            "3c3d15d00a5e47aedd0d4f3b1a7f79effe02967781d9702833842e9aa05cbc14",
+            "db02be61f97ba265145e89763d9a2eab3c4ef67b0a2dd28a76b83db3b8fa3c26",
+            "ae696d42584dff92f2ba86bd2e03c4f3de21c5f80cc9c31b4b859955f937a131",
+            "04eb59be15ac951e3fd47a69a44cc709b9b1b345e5c99252b8e2cd82de658d1c",
+            "23334f9cbc25d03764364805805689a9f0dbf79213018ce8bf764b621ee70793"
+          ]
+        },
+        "lite": {
+          "file": "squall-540-lite.png",
+          "sha256": "71e2cc5750cc08cb3921ab5c4c6c07bb76c378861f58290786cd4ca0e43ab373",
+          "frames_rgb": [
+            "dc0e98c6dfedc82883806b2ae6ad32f5c69d9d585e83cc2f2f601318e9294fba",
+            "f81d5f80e252d119b0b907a1723ec2468f6725933b5398456191f60d8ea55baf",
+            "c78d315deeb124d1f1546294289d598bd2765583efee20ca4607c93e98fe0a84",
+            "866ef6f41f3c0ed14df6b43f64200403c68f1f099ba5704534ae779beb22f945",
+            "dd7833ee5fea0be7c7ca505a8d12161b1f41beb949151e8e1f7bb17359fc850e",
+            "36b266ef7bc5a1ffb032acdce4d3b79777a26b60c8264812478e9ab3c99afc6d",
+            "928db314c2457ae8ce462b0ac068d21e443bed55ca3ff7b6cbb2f9b69f9c437a",
+            "dfe092c2e691f56bf3f4f995f409eba959e7e43dfa5843311fcfdcc0175a7e7e",
+            "e7328e5cc0b23a2db4076c600f0fccf36b32f9f0d110053f177b82c28f9360d3",
+            "0488b696190ee2ec5a0925e49bbd2dea0fa9533b39a89cbb8b8e8aeb6edfe364",
+            "920228c7599d2786eb9c969ea6a3ff55bca29b8ff4b49fb51b918c7af3b97c89",
+            "3ea3ae34695590bca96cbaaa54af4e4d7b5df2a94459022712208cbe03634099"
+          ]
+        },
+        "native": {
+          "file": "squall-540-native.png",
+          "sha256": "95f0f98a357b4b36a9159caf35027162ce7c24c8e99ce03e17382f046db6829f",
+          "frames_rgb": [
+            "49ba5d7b3a9118e57403d27f3e0f251157712e938c1ac1fdf64f64677c4bda6c",
+            "9b47e1d6830ae08804e5c9b4bbd3c2082d8966d43d0c25de89395bfa5a6c00f2",
+            "f1564125f1930d7d087b2edc482fedaa15b3f6e0cd350e38f643550afa1d0c3b",
+            "80d164c378e2348e30e2e5c3cfa8d57f7ebf78997985d8134ab609ec18cd7e67",
+            "4149aa3cc8fdfcda85de799838fcbf09772acfbe8941165823637cdaafa31ed4",
+            "1d3d6da06dd88d76f04815c9dd4ecc5d95696fa852ecff6c83877fe3038cce7f",
+            "67486085d28df8e6673836e430e0e7154acb28be5951ccc1415a33dfa0f5b067",
+            "6fc3d5d3b3bece2995643bffc207fd98ffed644d67774b11748e9888440ffd75",
+            "510f6e69610fffb52294a4df8472d0aca0d094583c767e68fda65fbc5928f100",
+            "e9671690515e3e1665312f2bbd6bc9fe4d913dcad05db2538cd263e5d0fcb334",
+            "45e4578184899295cf09f61a90d2230d9cef1008117e5794b87461d9b407125a",
+            "ac824930dd3518bec350a5a1768d5fdb164161b43a8112a33abf7ac00971bf37"
+          ]
+        },
+        "truth": {
+          "file": "squall-540-truth.png",
+          "sha256": "d88eab0788917fcde0e7101aef0291d1f4d2b813f0a19540cd6062d631524356",
+          "frames_rgb": [
+            "29b1551d5ad7980f36bf3a310b1983aac89a11e35e6e8030fdfc9a46452ab5f0",
+            "76bda1df506fc5d77a465901149eaf1ac335bb55ac801de14202e6bcc624ae21",
+            "df34ae0e3a9b8752a4987749a30786e38d10d4553873b3a7c8e6bdab9f21f598",
+            "2c0f3a8c53d4c310522ecc5ee61c16e097bf5de9592e5a351171f3409daaa7d6",
+            "8533b05fe990e8a820dc552ed686fd34fc635df486d211115045f7da202c1e09",
+            "f2ff4a291e51f27670d3bb2ecb79a68e7f85f1de258750956d44113d9c65aab9",
+            "d811682e5de53023d74d0d4e486b04766220fc7ab484966c2ad727a00eaadd9a",
+            "d8d6eb85c70847fbf65601064b369d33d1161eaaf315b3bf641d5fbb097f32b1",
+            "c35cb107b158425333a2e2fa08f34d317b546b641c5e64134697827f1a68a315",
+            "f278baa5e454adb19416837c357562f13c1eb01647211c8878cb36a1ab08e2ed",
+            "63378fe426d0a49e93bc8923df1dc34573ad15cb568b1329ac24b59a1f12be23",
+            "d4a242eee6b8ad6f6bb36f7aa587720e3a58b5eacfd29b6bbcb580ab287c4e8d"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            202769,
+            167678,
+            193448,
+            291151,
+            156716,
+            127797,
+            166495,
+            161408,
+            141794,
+            161239,
+            191847,
+            210483
+          ],
+          "grid": [
+            198841,
+            163238,
+            187600,
+            280094,
+            150135,
+            119922,
+            156864,
+            154712,
+            136756,
+            156475,
+            187146,
+            206075
+          ],
+          "lite": [
+            201780,
+            164689,
+            188326,
+            282271,
+            152053,
+            121822,
+            158948,
+            156800,
+            138667,
+            158832,
+            188979,
+            208352
+          ]
+        },
+        "truth": {
+          "stock": [
+            219721,
+            184711,
+            214967,
+            299711,
+            160473,
+            122095,
+            158253,
+            155841,
+            136932,
+            158009,
+            185184,
+            194374
+          ],
+          "grid": [
+            216447,
+            180351,
+            210459,
+            288790,
+            153710,
+            113796,
+            149264,
+            149347,
+            131402,
+            153187,
+            179841,
+            188606
+          ],
+          "lite": [
+            219266,
+            182020,
+            211121,
+            290443,
+            155586,
+            115796,
+            151132,
+            151401,
+            133473,
+            155538,
+            182164,
+            191327
+          ]
+        }
+      }
+    },
+    "squall-720": {
+      "route": "squall",
+      "pattern": "reverse-pair",
+      "height": 720,
+      "poses": "bf4974c323bcdc3e9e22eaa57e9ec9e1a65e029efb88eb330cc0b510e899e50b",
+      "input_sha256": "c3a94b55ba837ec29696befbb4d9549e178fa233948e4e053c7f6acabf4507b9",
+      "clean_sha256": "b5129ee14313d7944a13076cbc236cc15344716fef6edc951c9815795ea65b1d",
+      "native_sha256": "a26a8d5e7a92e7c71652da306dc1fea38a5c27332c639f2e6f57960dc07547d4",
+      "truth_sha256": "953a740305fb552f0d9bfcd0ded069a9f5b3971defdbcf2138f1aa903cd3c2e7",
+      "modes": {
+        "stock": {
+          "model": "ZeroSR15.z15",
+          "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+          "output_sha256": "d9e71aa89cd8a0ca79c65ebeaa5cf1d6fa2152285037121272a5b78f7ca3ed0e",
+          "native_sse": 1825869844,
+          "truth_sse": 1719328485,
+          "upper": 2.8135100098727497,
+          "lower": 8.595136433092042,
+          "jump": 10.479340911954527,
+          "excluded": 0
+        },
+        "sintel": {
+          "model": "Sintel15.z15",
+          "model_sha256": "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d",
+          "output_sha256": "6f1d7cd5d9d862afe008381ce3a26652a7b4b70e3422cba262c247370aab8e89",
+          "native_sse": 1776863001,
+          "truth_sse": 1681031308,
+          "upper": 2.8899937362878445,
+          "lower": 9.068641516250318,
+          "jump": 10.973080726315642,
+          "excluded": 0
+        },
+        "grid": {
+          "model": "Grid15.g15",
+          "model_sha256": "3eaf06f90c6fc2f9e2c945a8238537713723cd62c642654c7717a7f14bddb79f",
+          "output_sha256": "7027eef695a4d4adc008b547b0f1d60d915afe70a016911225a9702d3e9e2ecf",
+          "native_sse": 1754757412,
+          "truth_sse": 1670083423,
+          "upper": 2.842653578872311,
+          "lower": 8.940409756880795,
+          "jump": 10.87672010807935,
+          "excluded": 0
+        },
+        "lite": {
+          "model": "Grid15Lite.g15",
+          "model_sha256": "2499915a0cba3fc195f76740ef3d780ccd4c8a295e88d8a5a1216776b18a9d63",
+          "output_sha256": "efe17994559342545a3a7c89649642dd26ee60526311f79ab512088731284643",
+          "native_sse": 1785883601,
+          "truth_sse": 1700379346,
+          "upper": 2.8483179629223327,
+          "lower": 8.921390491991916,
+          "jump": 10.871620490277058,
+          "excluded": 0
+        }
+      },
+      "box": [
+        0,
+        448,
+        256,
+        112
+      ],
+      "sheets": {
+        "stock": {
+          "file": "squall-720-stock.png",
+          "sha256": "6c5819d52af3f3a063590a00bd9d80e8a63342d15a4b0fd8ada6364a826175bf",
+          "frames_rgb": [
+            "236fac1789cd2f81d13f3b15d873bbada50f81b72e7d08a18f9abf6ff7ca0aae",
+            "d8fadb0a6bb9e309e14c58bf08c4e34bdfd01a54f5488521aa8191613965689c",
+            "2c5e048d70ea26a644449d677961ce8da7d813d062869a4832ca33f3fb88f221",
+            "2d487c087ed272b96b509fcdecca47ce8a7f4a4823e64a504e46c6692726f542",
+            "1d2c09cae75242dee8c91988ac31cb1181edb756a499afec674979477366ffa9",
+            "9d7053122fb361992fdd37971a89f8b0a55841b0f395c00ace8e4fe23c19b5e8",
+            "f1a25ba4f9d3a750647e75aa35efdc59e7279f735d452329e0f561da81d00707",
+            "5db01f5f134d383bdd9e1daccba2b20c9bdb6fb25ce9ce66afd369b81e833938",
+            "4b1a7c847e2b9a73d9bfcadffa9e33818f60c1f77c55753e7626fb653a948b29",
+            "00e1f30e6ea95b50d9333947a33c0fa44011361ce144536ac43f5142c35f4742",
+            "e7cb2efc9ce06d778e8de3e29db2f1085891d5bf2f7b1fb4e6dfba78df69aa4f",
+            "d55c7d652d194b246eb8c7928267182f99253ce3056b8719f37c9ea110cc9def"
+          ]
+        },
+        "grid": {
+          "file": "squall-720-grid.png",
+          "sha256": "fd4dbe3ebac439fac34cc99cf1e6d838411287e709bfb7cbede12fd721c1d9b5",
+          "frames_rgb": [
+            "413511f9792035b136cd0e7a06ab59c45efe07b76ed5bdb03d6412ab6d4a2d89",
+            "4b2b6056241d5fa541ac832d71c2f4035c83acd4ab20f984f76b4c4863efddee",
+            "15ad5d98d281d18b576f87776738719bbbd85c65a4301d7865bbd9ad95aa325f",
+            "5019967d9f6f3e910a4d7cbc36b61e3be483134ee87e78112b2bd59142832ca9",
+            "8b927d564af487ebfdf34df30c13b160e20e9990f0b9af837ac7b578c6d391c3",
+            "caf149970457543d60e5bad2645c0b860c10941809174bbdab5c93da4c426e34",
+            "729dcd2e8785d887a43dadbc29b68fa2c9fa6591336cc7073fa4664c1b8c05f8",
+            "ae1c4a60b7f24022d7cb45f4206965c831b10faaf426b466422cc9f5251274cb",
+            "e20e9a2f8004656e55ac94146bb4f22037d5d89976c9ca5e29519ce972184b38",
+            "a989a862ff8e3d19f3b55918ed24c4646908a2405848abcc205e4dc03fc42549",
+            "7d31c2b62661fb7ec918d8b8e7888edeef91de22496bde70a5b3149c2bdd7d9c",
+            "ae772de85b87ae95833f9216b894da94a0746b25015506b4f402928752731e46"
+          ]
+        },
+        "lite": {
+          "file": "squall-720-lite.png",
+          "sha256": "c3cf32aa263b7f69188d8d08a3067c77882d8ae39c24f7f9757cf3bbad5793b6",
+          "frames_rgb": [
+            "a260e30ef9d7f3fdccfbc5ac9aa41fbcb14dce80c030abdceda4fe53dc41984b",
+            "b1705e0490abe8f317b2052fd05269c6ab3089a71889d3d039ea5127c68aefd8",
+            "87f63d9f5eec048ada6586071d2dba2f51248f2adf0784086e2175b299188385",
+            "d35efacab3db53e2d779c7dc995e5f8bc5b333b1eb334b7fa2e6998d14116bef",
+            "b4edd8bfb4c13e886929d061f2b7a2bbeac5e5c17c8b8e4db9d050f9a1b65d93",
+            "81b015972e9999068cdd0df272e2730c7f3d6705f00031a8e35c1201cd10dfca",
+            "4c92ea94642d632c3073d8935d33632dbbd9a5cdb241f2463b0cdfae9c926712",
+            "0d8f8675539688a04c68a05ba17752df5375dce5b7e95d2789db68bd0332a26f",
+            "b006f6e77bb472293b5f41484eb585bb8cf27cdf1dc24d996d2542b07c85599f",
+            "6a03c77d7e99a2efb0a25ad661282499cef2badd8477d0facaac5f42d1eacf93",
+            "456e837141037159d1e6791d74d4360bf4b525ab9932256071818abbfd8e1a22",
+            "c20ad48a0ca564a4c357fb7f79146c6906147d0f7e9ea94d5c4b9334317c6367"
+          ]
+        },
+        "native": {
+          "file": "squall-720-native.png",
+          "sha256": "3892412dbf0707ea72f7afcfd9c57f1a6f5afee2fe2bdebeb97c9d586c9bee54",
+          "frames_rgb": [
+            "bd63d0619dbba3c2b6d14e2e4cbc8ca1b22aac421738ccbe506a2084715980a2",
+            "af4653cb5bf71361f4355841ac4d40d138b31970f70955c20a5b25887f99eeb7",
+            "9a63bc6524926dc33d2c04b7abc4aa93f3cebc78178ed4eaf423b87610a4c85a",
+            "4717b33d39ff0e74ddf2c695d199e7f710634958e9fff03e50d258cfd658a6ee",
+            "94e38d9ab12ef36a0d2235f544094985639cf59228cda441c43a13bd1212301a",
+            "d5bf49c8ce7f6d9b2aff58d11b49d3d8a344439b42afafa843e06d1d99dc2514",
+            "378c249d1bc62b8696aa286f6df8d3ef2f43e466a4b8de2e338f69f564d8453b",
+            "a040812151ba077be0b0190e6f99d7329c42d31851ded2d47c675e5b2620dfc9",
+            "2912228349ce670710db28c3a35c8c2e390fec9fecbc7bcd6ebfefb32db20eff",
+            "ca8a5f647ba863e2e159f9e86dcc0cbd2951ac7258bcfdbd84319fc0e98c5173",
+            "6ab92c75db06dce74f8adfbdba5adfa9bb639c2f14671e74c3ff40fc60a3c571",
+            "564fc6a8241722a0a582d5457db076492f8a3f9b447d784ee8525e17c1d0fd6b"
+          ]
+        },
+        "truth": {
+          "file": "squall-720-truth.png",
+          "sha256": "5abe355a6a13e95b48d5463acba081d51b8268c3c284b453bb37408db39054b8",
+          "frames_rgb": [
+            "184573287eef94af017116e0baef14411ed006172fcd59d1d91c6838f1bfadcc",
+            "d2612a50a3e1be0287cd3b9f48c4132b72ab27d2b914cbf0992c41e1e998b32c",
+            "ba0fded51b8829383d448ec5d164e84d8d4e5625236cbac27d85d636420e1ebc",
+            "869c3222dd7c7fc928c95da490ac4fcb13e11213fc7d03f0607bc300add367c5",
+            "3df28555ed6e901b309329987be3fbd4ea943c440cab4713f9296e250ccb7a5d",
+            "1f1760386f156c84e6fb26986b3d758e059ca03ce0635b0c351807e360a93f2a",
+            "e2fa0241ac5512311869de8d8f38e617305706c8bfa4f777cca57bcdb8d39764",
+            "a30a5420ec66c03e2451ab56b2fcf8f1655e9b2c016814ba50dfb917d3415844",
+            "b0ab125da7a4982480a10167bd685cbbeda44222715733a5d144e09be14a9f2d",
+            "aecbe779196f055e715206c4abfe3e8a1aeeb83b059ff51e47fb3d54347e38c1",
+            "3c44e29ce1cc6ad0f128bfe977790f612e3ce849cd836d30ffa2c1ec5627161b",
+            "c4eb3466c1132451629f0d9b11e9f712bcd2bf3e5ff0c3b7ce736c430c3cbbb5"
+          ]
+        }
+      },
+      "crop_absolute": {
+        "native": {
+          "stock": [
+            220081,
+            161814,
+            131612,
+            119170,
+            149583,
+            137860,
+            78676,
+            47185,
+            105444,
+            223673,
+            222714,
+            160465
+          ],
+          "grid": [
+            218774,
+            159248,
+            127902,
+            115254,
+            141175,
+            131491,
+            74264,
+            46364,
+            102961,
+            220998,
+            221188,
+            161294
+          ],
+          "lite": [
+            222083,
+            161405,
+            128077,
+            116295,
+            144410,
+            134735,
+            75884,
+            45812,
+            104035,
+            223065,
+            223262,
+            162554
+          ]
+        },
+        "truth": {
+          "stock": [
+            237395,
+            170048,
+            103343,
+            91964,
+            117451,
+            111209,
+            64067,
+            32553,
+            94997,
+            227678,
+            270502,
+            214499
+          ],
+          "grid": [
+            236382,
+            167194,
+            99115,
+            87110,
+            106751,
+            102814,
+            58703,
+            32748,
+            91410,
+            224389,
+            269470,
+            216066
+          ],
+          "lite": [
+            239509,
+            169509,
+            99848,
+            88959,
+            111094,
+            106750,
+            60831,
+            32530,
+            92756,
+            226742,
+            271598,
+            216962
+          ]
+        }
+      }
+    }
+  }
+}

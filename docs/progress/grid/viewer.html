@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>ZeroSR · Grid and Grid Lite</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101516;--panel:#192123;--a:#85e3ca;--b:#ffb382;--ink:#edf5f6;--dim:#b2c3c5;--line:#354346}
+body{background:var(--bg);color:var(--ink);margin:auto;max-width:1160px;padding:17px clamp(12px,3vw,40px) 38px;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row,figcaption,fieldset,.transport{display:flex;align-items:center;gap:8px}
+header,.row,figcaption{justify-content:space-between}
+header{padding-bottom:12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
+header strong{font-size:20px;color:var(--a);letter-spacing:-.7px}
+h1,h2,p,fieldset,figure{margin:0}
+h1{font-size:clamp(24px,3.2vw,34px);line-height:1.2;letter-spacing:-1px}
+h2{font-size:18px;line-height:1.2;letter-spacing:-.3px}
+small,footer,.hint,#note{font-size:13px;color:var(--dim)}
+.row,nav{flex-wrap:wrap}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+button,select{background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:6px 12px;min-height:36px;font:inherit;border-radius:7px;cursor:pointer}
+button:hover,select:hover{border-color:var(--a)}
+button[aria-pressed=true],#play{background:var(--a);color:#0b2520;border-color:transparent;font-weight:650}
+:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+select{min-width:0;font-size:15px;max-width:100%}
+#bar{margin:19px 0 7px}
+#route{flex:1;min-width:135px}
+#options{margin:12px 0 9px;border-top:1px solid var(--line);padding-top:12px}
+#options fieldset{flex-wrap:wrap;font-size:14px}
+#options fieldset:first-child button{padding:6px 13px}
+#note{min-height:20px}
+#panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+figcaption{font-size:14px;padding:8px 11px;flex-wrap:wrap}
+figcaption b{font-size:16px;font-weight:600}
+canvas{display:block;width:100%;image-rendering:pixelated}
+#c1,#c2{color:var(--a)}
+.transport{margin-top:13px}
+#play{width:78px}#playhead{flex:1;min-width:45px;accent-color:var(--a)}
+#tick{min-width:78px;text-align:right;font-size:14px}
+.step{padding:4px 12px;font-size:17px}
+#scorebox{margin-top:15px;border-top:1px solid var(--line);padding-top:15px;display:grid;grid-template-columns:1fr 1.38fr;gap:22px;align-items:start}
+#summary{margin-top:9px;margin-bottom:6px;max-width:41em}
+table{font-size:14px;border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);text-align:right;vertical-align:bottom;padding:7px 0 7px 5px}
+th{font-size:13px;color:var(--dim);font-weight:500}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+.best{color:var(--a);font-weight:650}
+#details{padding-top:7px}
+footer{padding-top:16px}
+@media(max-width:800px){#scorebox{grid-template-columns:1fr;gap:8px}#panels{gap:7px}figcaption{font-size:13px;padding:6px 8px;gap:4px}figcaption b{font-size:14px}#bar{gap:12px}button,select{padding:5px 8px}#options fieldset{gap:5px}nav{flex:auto}}
+@media(max-width:570px){body{font-size:14px;padding-top:10px}#panels{gap:6px}#bar{margin:13px 0 7px}nav{width:100%;gap:6px}#route{width:0}figcaption{display:block;line-height:1.4;padding:5px 6px}figcaption span{display:block;font-size:12px}#options{gap:7px;margin-top:9px;padding-top:9px}#options fieldset:first-child button{padding:5px 9px}.transport{gap:5px;margin-top:9px}#play{width:59px}#tick{min-width:56px;font-size:12px}#scorebox{margin-top:12px;padding-top:12px}td,th{font-size:12px}header{font-size:12px}header strong{font-size:17px}#note{font-size:12px}}
+#layout{display:none}
+@media(max-width:800px){
+ #layout{display:block}
+ #panels.single{grid-template-columns:1fr}
+ #panels.single figcaption{display:flex}
+ #panels.single~.transport{position:sticky;bottom:0;background:var(--bg);padding:6px 0}
+}
+</style>
+</head>
+<body>
+<header><strong>ZeroSR</strong><span>OpenMW &nbsp; / &nbsp; Vulkan · Lines 4</span></header>
+<div id="bar" class="row">
+ <h1>Grid and Grid Lite</h1>
+ <nav aria-label="Sequence">
+ <select id="route" aria-label="Scene"><option value="hud">HUD · compass</option><option value="strider">Strider · compass</option><option value="dive">Dive · scenery</option><option value="squall">Squall · scenery</option></select>
+ <fieldset aria-label="Input height"><button data-h="540">540p</button><button data-h="720">720p</button></fieldset>
+ </nav>
+</div>
+<p id="note" role="status">Loading lossless crops…</p>
+<div class="row" id="options">
+ <fieldset aria-label="Image type"><button data-show="color">Color</button><button data-show="error">Error ×4</button><button id="layout" aria-pressed="false">Stack</button></fieldset>
+ <fieldset aria-label="Reference"><span>Compare with</span><button data-ref="native">1080p</button><button data-ref="truth">4K reduced</button></fieldset>
+</div>
+<main hidden>
+ <div id="panels">
+  <figure><figcaption><b>Stock</b><span id="c0"></span></figcaption><canvas id="stock" width="256" height="112" aria-label="Stock Lines 4"></canvas></figure>
+  <figure><figcaption><b>Grid</b><span id="c1"></span></figcaption><canvas id="grid" width="256" height="112" aria-label="Grid with Lines 4"></canvas></figure>
+  <figure><figcaption><b>Grid Lite</b><span id="c2"></span></figcaption><canvas id="lite" width="256" height="112" aria-label="Grid Lite with Lines 4"></canvas></figure>
+  <figure><figcaption><b id="refName">Reference</b><span id="c3"></span></figcaption><canvas id="reference" width="256" height="112" aria-label="Game reference"></canvas></figure>
+ </div>
+ <div class="transport">
+ <button id="play">Play</button><button class="step" id="prev" aria-label="Previous frame">‹</button>
+ <input type="range" id="playhead" min="4" max="15" value="4" step="1" aria-label="Source frame">
+ <button class="step" id="next" aria-label="Next frame">›</button><output id="tick"></output>
+ </div>
+ <div id="scorebox">
+  <div><h2>Full-frame results</h2>
+   <p id="summary"></p>
+   <p class="hint">The labels above each image give mean absolute RGB error in that crop, out of 255. Lower is better. Error ×4 amplifies channel differences and leaves the scores unchanged.</p>
+  </div>
+  <div><table>
+   <thead><tr><th>Core</th><th>Native<br>PSNR ↑</th><th>4K reduced<br>PSNR ↑</th><th>Lower<br>compass ↓</th></tr></thead>
+   <tbody id="table"></tbody>
+  </table>
+  <p class="hint" id="details">Frames 4–23. PSNR in dB excludes four border pixels. Compass error measures native luma around the translucent strokes. Mint marks each column’s best result.</p></div>
+ </div>
+ <footer>Desktop Vulkan · <span id="stamp"></span> · 12 frames at 6 fps for inspection. The 1080p reference was rendered separately. The 4K reference averages 2 × 2 blocks to 1080p. No sharpening pass.</footer>
+</main>
+<script>
+"use strict";
+const meta=/*DATA*/{};
+const $=id=>document.getElementById(id), view=document.querySelector('main');
+const keys=['stock','grid','lite','sintel'],labels=['Stock','Grid','Grid Lite','Sintel'];
+const w=256,h=112;
+let height=540,reference='native',shown='color',frame=4,timer=0,version=0,entry,images={};
+function touch(attr,value){
+ document.querySelectorAll('[data-'+attr+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===String(value))));
+}
+function stop(){
+ clearInterval(timer);timer=0;$('play').textContent='Play';
+}
+function draw(){
+ const n=frame-4, target=reference, ref=images[target], x=(n%4)*w,y=Math.floor(n/4)*h;
+ $('playhead').value=frame;$('tick').textContent='Frame '+frame;
+ const refCtx=$('reference').getContext('2d',{willReadFrequently:true});
+ refCtx.drawImage(ref,x,y,w,h,0,0,w,h);
+ const truth=refCtx.getImageData(0,0,w,h).data;
+ for(const [j,k] of keys.slice(0,3).entries()){
+  const ctx=$(k).getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(images[k],x,y,w,h,0,0,w,h);
+  const pixels=ctx.getImageData(0,0,w,h), a=pixels.data;
+  let error=0;
+  for(let i=0;i<a.length;i+=4)for(let ch=i;ch<i+3;ch++){
+   const delta=Math.abs(truth[ch]-a[ch]);error+=delta;
+   if(shown==='error')a[ch]=4*delta;
+  }
+  if(shown==='error')ctx.putImageData(pixels,0,0);
+  $('c'+j).textContent='MAE '+(error/(3*w*h)).toFixed(3);
+ }
+ $('refName').textContent=target==='native'?'Native 1080p':'Reduced 4K';
+ $('c3').textContent='Reference';
+}
+function step(delta){
+ frame=4+(frame-4+delta+12)%12;draw();
+}
+function table(){
+ const rows=keys.map(key=>{
+  const m=entry.modes[key],psnr=sse=>10*Math.log10(255*255*1912*1072*20*3/sse);
+  return [psnr(m.native_sse),psnr(m.truth_sse),m.lower];
+ });
+ $('table').replaceChildren();
+ for(const [j,row] of rows.entries()){
+  const tr=$('table').insertRow();tr.insertCell().textContent=labels[j];
+  row.forEach((v,c)=>{
+   const td=tr.insertCell();td.textContent=v.toFixed(c===2?2:3);
+   if(v===(c===2?Math.min:Math.max)(...rows.map(r=>r[c])))td.className='best';
+  });
+ }
+ const d=rows[1][0]-rows[0][0],c=rows[1][2]-rows[0][2];
+ $('summary').textContent='Compared with stock, Grid '+(d>=0?'raises':'lowers')+' native PSNR by '+Math.abs(d).toFixed(3)+' dB. Lower compass error '+(c>0?'rises':'falls')+' by '+Math.abs(c).toFixed(2)+' levels.';
+}
+async function load(){
+ stop();const ticket=++version;view.hidden=true;
+ touch('h',height);$('note').textContent='Loading lossless crops…';
+ const current=meta.cases[$('route').value+'-'+height];
+ try{
+  const pics={};
+  await Promise.all(Object.entries(current.sheets).map(async ([key,im])=>{
+   const pic=new Image();pic.src=im.src;await pic.decode();
+   if(pic.naturalWidth!==4*w||pic.naturalHeight!==3*h)throw Error('Unexpected sheet size');
+   pics[key]=pic;
+  }));
+  if(ticket!==version)return;
+  entry=current;images=pics;
+  $('note').textContent=height+'p → 1080p  ·  256 × 112 crop at ('+entry.box.slice(0,2).join(', ')+')  ·  Frames 4–15';
+  $('stamp').textContent=meta.commit.slice(0,8);
+  table();draw();view.hidden=false;
+ }catch(e){if(ticket===version)$('note').textContent='Could not read the selected images. '+e.message;}
+}
+for(const el of document.querySelectorAll('[data-h]'))el.onclick=()=>{height=Number(el.dataset.h);load();};
+for(const el of document.querySelectorAll('[data-show]'))el.onclick=()=>{shown=el.dataset.show;touch('show',shown);if(!view.hidden)draw();};
+for(const el of document.querySelectorAll('[data-ref]'))el.onclick=()=>{reference=el.dataset.ref;touch('ref',reference);if(!view.hidden)draw();};
+$('layout').onclick=()=>{
+ const single=$('panels').classList.toggle('single');
+ $('layout').setAttribute('aria-pressed',String(single));
+ $('layout').textContent=single?'Tiles':'Stack';
+};
+$('route').onchange=load;
+$('play').onclick=()=>{if(timer)stop();else{timer=setInterval(()=>step(1),1000/6);$('play').textContent='Pause';}};
+$('prev').onclick=()=>{stop();step(-1);};$('next').onclick=()=>{stop();step(1);};
+$('playhead').oninput=e=>{stop();frame=Number(e.target.value);draw();};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+touch('show',shown);touch('ref',reference);load();
+</script>
+</body></html>

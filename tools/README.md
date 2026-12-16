@@ -1,5 +1,7 @@
 # ZeroSR tools
 
+[Windows Vulkan replay kit](grid/README.md) includes Grid and Grid Lite at both scales, the stock and Sintel cores and compiled shaders. Use it on raw RGBA8 sequences.
+
 **[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.11.0) · [Arena controls](arena/README.md)
 
 Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **F6** compares the [stock and Sintel models](../direct15/SINTEL.md) in Lines 4, **P** compares Lines 3 and 4, **E** restores the default pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.

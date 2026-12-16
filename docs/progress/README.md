@@ -1,5 +1,9 @@
 # OpenMW reconstruction quality
 
+[**Grid and Grid Lite**](grid/README.md) · [Interactive comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Vulkan replay kit](../../tools/grid/README.md)
+
+Inspect the lower compass over moving scenery on HUD and Strider. Switch to Dive and Squall for background detail. Each sequence includes the native 1080p render and a separate 4K reference reduced to 1080p.
+
 [**Arena 0.11.0 compass motion**](compass/README.md) · [Compare the two shaders offline](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip)
 
 [**Moving text and exposed background**](lettering/README.md) · [Download the text viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/lettering-v1/ZeroSR-Lettering.html) · [Recompute the scores](../../tools/diagnostics/LETTERING.md)
