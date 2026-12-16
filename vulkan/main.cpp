@@ -2,11 +2,16 @@
 #include "handoff.h"
 #include "stats.h"
 #include <memory>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 namespace zsr {
 static constexpr const char *usage =
     "usage: zsr [--input 540|720] [--half-controller|--packed-controller] [--sr-camera|--sr-field]\n"
     "           SHADERS MODEL CLIP MODE BACKEND OUTPUT|- PASSES [ABSOLUTE_DRIVER]\n"
+    "       zsr --stream SHADERS MODEL [lines4|lines4+|spatial] [ABSOLUTE_DRIVER]\n"
     "       zsr --shader-stats SHADERS [--driver ABSOLUTE_DRIVER] KERNEL [KERNEL ...]\n"
     "default: 540 for .z20 and .g20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
     "mode: spatial, resolve, contour, resolve2, pivot, pivot2, lines (append -checked for 720p pair records or + for Detail or both)\n"
@@ -21,7 +26,48 @@ static constexpr const char *usage =
     "Grid .g15/.g20 models require compact or wall-compact.\n"
     "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
     "         replay (correction stream), copy, copy-serial, dma, dma-serial (Android HTP context)";
+// One RGBA8 frame in, one out. Independent real-frame motion, bounded
+// storage and no intermediate files. Leave stdout entirely to the pixels.
+static void stream(int argc, char **argv) {
+    require(argc >= 4 && argc <= 6, usage);
+    const auto ext = fs::path(argv[3]).extension();
+    require(ext == ".g15" || ext == ".g20" || ext == ".z15" || ext == ".z20",
+            "stream requires a scale-specific Grid or direct model");
+    const string mode = argc >= 5 ? argv[4] : "lines4";
+    require(mode == "lines4" || mode == "lines4+" || mode == "spatial", usage);
+#ifdef _WIN32
+    require(_setmode(_fileno(stdin), _O_BINARY) != -1 && _setmode(_fileno(stdout), _O_BINARY) != -1,
+            "cannot open binary pipes");
+#endif
+    const Scale scale(ext == ".g20" || ext == ".z20" ? 540 : 720);
+    Engine e(scale);
+    e.diagnostics = stderr;
+    e.init(argv[2], argc == 6 ? argv[5] : nullptr, false);
+    e.configure(mode, Controller::Full);
+    e.model(argv[3], "compact");
+    Buf out = e.buffer(X * Y * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    const size_t bytes = scale.inputBytes * 4;
+    unsigned t = 0;
+    for (;;) {
+        size_t got = std::fread(e.upload->map, 1, bytes, stdin);
+        if (!got && std::feof(stdin) && !std::ferror(stdin)) break;
+        require(got == bytes, "incomplete input frame or read failure");
+        require(t < 1000000, "split streams longer than one million frames");
+        e.startFrame(t == 0);
+        e.transfer(e.record(t, false), out, false);
+        e.finish(out);
+        require(std::fwrite(out->map, 1, X * Y * 4, stdout) == X * Y * 4 && !std::fflush(stdout),
+                "output write failed");
+        ++t;
+    }
+    require(t != 0, "empty input");
+}
+
 static void replay(int argc, char **argv) {
+    if (argc >= 2 && string(argv[1]) == "--stream") {
+        stream(argc, argv);
+        return;
+    }
     if (argc == 2 && string(argv[1]) == "--help") {
         std::puts(usage);
         return;

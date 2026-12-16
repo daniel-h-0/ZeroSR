@@ -1,5 +1,7 @@
 # ZeroSR Vulkan replay
 
+[Binary streaming](../distribution/windows.md#reconstruct-video) accepts independent RGBA8 pictures using `zsr --stream SHADERS MODEL [lines4|lines4+|spatial] [ABSOLUTE_DRIVER]`. The model suffix sets the input size. Use a single fixed resolution per stream. Each input produces one 1920×1080 RGBA8 picture. Diagnostics go to stderr. The optional driver path is for the [Android Turnip build](../distribution/android.md). Streaming always uses the compact spatial kernels and full controller. Run `python3 -I vulkan/check_stream.py build/zsr build/shaders` to compare with file replay.
+
 For a one-pixel perturbation test of the Lines 4 display pass, see [Color stability](../tools/diagnostics/README.md#color-stability). The standalone [probe](check_contour.cpp) bypasses motion and the spatial network.
 
 Run these commands from the repository root. The headless runner owns its images and submits one frame at a time. It needs no game, frame generator or vendor AI SDK for the default path.
