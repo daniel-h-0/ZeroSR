@@ -4,8 +4,13 @@
 // writes every output phase, including the cubic RGB base, directly.
 Texture2D<float4> src : register(t0);
 Texture2DArray<float4> features : register(t13);
-[[vk::image_format("rgba16f")]] RWTexture2DArray<float4> hidden : register(u6);
-[[vk::image_format("rgba8")]] RWTexture2D<float4> result : register(u0);
+#ifdef ZSR_ARENA
+#define FORMAT(x)
+#else
+#define FORMAT(x) [[vk::image_format(x)]]
+#endif
+FORMAT("rgba16f") RWTexture2DArray<float4> hidden : register(u6);
+FORMAT("rgba8") RWTexture2D<float4> result : register(u0);
 
 #if GRID_FIRST
 #define INPUTS 1
@@ -27,6 +32,13 @@ Texture2DArray<float4> features : register(t13);
 #define OFFSET 2  // two vectors of PReLU slopes precede the filter
 #endif
 
+#ifdef ZSR_ARENA
+// Shader Model 5 uses float arithmetic, with the same RGBA16F layer storage.
+cbuffer GridWeights : register(b2) {
+    float4 kernel[OFFSET + SPAN*SPAN*INPUTS*SLICES];
+};
+float4 coeff(int i) { return kernel[i]; }
+#else
 // Each 32-bit word packs a pair of binary16 weights, low half first.
 // Only the last layer at 3:2 needs padding inside each output vector.
 cbuffer GridWeights : register(b2) {
@@ -37,6 +49,7 @@ half4 coeff(int i) {
     uint4 row = kernel[i/2];
     return castWeights((i & 1) ? row.zw : row.xy);
 }
+#endif
 
 #if GRID_PHASES
 // Catmull-Rom evaluated at pixel centers. Neighboring phases share taps.

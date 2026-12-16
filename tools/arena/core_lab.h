@@ -183,15 +183,18 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
             for (int i=0; i<int(cnns.size()); ++i) if (cnns[i].file == file.string()) index = i;
             if (index < 0) throw Fail("model missing from nets.txt: " + file.string());
             if (!cnns[index].ok) throw Fail(cnns[index].why);
-        } else if (file.extension()==L".z15" || file.extension()==L".z20") {
-            if (direct_side()!=(file.extension()==L".z15" ? 3 : 4))
-                throw Fail("wrong scale for direct core (use .z15 at 720p or .z20 at 540p)");
-            index = direct_network(file == direct_file() ? here/file : dir/"cores"/file);
+        } else if (file.extension()==L".z15" || file.extension()==L".z20" ||
+                   file.extension()==L".g15" || file.extension()==L".g20") {
+            const bool large = file.extension()==L".z15" || file.extension()==L".g15";
+            if (direct_side()!=(large ? 3 : 4))
+                throw Fail("wrong scale for direct core (use 15 at 720p or 20 at 540p)");
+            const bool built_in = file==direct_file() || file==grid_file(false) || file==grid_file(true);
+            index = direct_network(built_in ? here/file : dir/"cores"/file);
         } else if (file.extension()==L".rgba" && !spatial) {
             if (bench) throw Fail("timing needs an in-process model");
             if (fs::file_size(dir/"cores"/file)!=frames*size_t(app.ow)*app.oh*4)
                 throw Fail("wrong number or size of supplied predictions");
-        } else throw Fail("expected .cnn, .z15, .z20 or, for reconstruction, .rgba");
+        } else throw Fail("expected .cnn, .z15, .z20, .g15, .g20 or, for reconstruction, .rgba");
         models.push_back({file,index});
     }
     if (!bench) fs::create_directories(out);

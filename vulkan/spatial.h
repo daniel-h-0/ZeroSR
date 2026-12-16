@@ -81,14 +81,7 @@ struct Spatial : Commands, Scale {
         for (size_t i = 0; i < layers.size(); ++i) {
             const auto &layer = layers[i];
             const bool last = i + 1 == layers.size();
-            const unsigned padded = (layer.outputs + 3) / 4 * 4;
-            auto data = layer.slopes;
-            const size_t start = data.size();
-            const size_t rows = layer.weights.size() / layer.outputs;
-            data.resize(start + rows * padded);
-            for (size_t t = 0; t < rows; ++t)
-                std::copy_n(layer.weights.data() + t * layer.outputs, layer.outputs,
-                            data.data() + start + t * padded);
+            auto data = direct15::gridConstants(layer);
             auto words = packedWeights(data);
             Buf weights = buffer(words.size() * sizeof(uint32_t), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, words.data());
             if (!last && !pair[i % 2]) pair[i % 2] = image(W, H, fmt, 2);
