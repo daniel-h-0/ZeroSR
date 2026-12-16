@@ -178,6 +178,34 @@ class RollReplay(unittest.TestCase):
         cls.suite = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.suite)
 
+    def test_sliding_marks_have_separate_motion_during_turn(self):
+        suite = self.suite
+        height = 540
+        video, (y, x), step = suite.sliding_ticks(height)
+        self.assertEqual(step, 3)
+        np.testing.assert_array_equal(x[1:], x[:-1] - step)
+        self.assertTrue(np.all(video[..., 3] == 255))
+        for frame, cols in zip(video, x):
+            self.assertTrue(np.all(frame[y, cols, :3] == (244, 230, 205)))
+
+        data = np.zeros((4, 16 + 240 * 135 * 4), "<f4")
+        data[:, 14] = 1
+        data[:, 16::4] = step
+        data[:, 19::4] = step**2
+
+        def call(mode, precision, diagnostic):
+            self.assertEqual((mode, precision, diagnostic), ("lines4", "16", "field"))
+            return data
+
+        with tempfile.TemporaryDirectory() as temp:
+            suite.slide_guard(call, Path(temp), height)
+            data[:, 16::4] *= -1
+            with self.assertRaisesRegex(AssertionError, "local displacement"):
+                suite.slide_guard(call, Path(temp), height)
+            data[:, 14] = .25
+            with self.assertRaisesRegex(AssertionError, "turn behind"):
+                suite.slide_guard(call, Path(temp), height)
+
     def test_backward_field_obeys_the_input_grid_and_rotation_direction(self):
         suite = self.suite
         # Construct exact backward flow by rotating complex coordinates.

@@ -1,5 +1,7 @@
 # OpenMW reconstruction quality
 
+[**Arena 0.11.0 compass motion**](compass/README.md) · [Compare the two shaders offline](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip)
+
 [**Moving text and exposed background**](lettering/README.md) · [Download the text viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/lettering-v1/ZeroSR-Lettering.html) · [Recompute the scores](../../tools/diagnostics/LETTERING.md)
 
 [**Arena 0.10.0 fine lines**](steering/README.md) · [Arena 0.9.0 color correction](color/README.md) · [Arena 0.8.0 short histories](history/README.md) · [Download the line comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) · [Arena 0.7.0 fast camera turns](camera/README.md)

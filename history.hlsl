@@ -544,6 +544,18 @@ float2 predictCamera(float2 uv) {
 #endif
 }
 
+#ifdef ZSR_LINES4
+// A disagreement along the direction of travel matters even when both
+// vectors are fast. Limit the sensitivity for shifts under two pixels.
+float alongSlide(float2 local, float2 other) {
+    return abs(dot(local-other,local))/max(4.,dot(local,local));
+}
+
+float movingSlide(float2 v) {
+    return smoothstep(.42,.88,max(abs(v.x),abs(v.y)));
+}
+#endif
+
 // Combine nearby estimates only if they describe a common translation. Preserve
 // an independent foreground whose displacement is outside that neighbourhood.
 [numthreads(8,8,1)]
@@ -764,6 +776,20 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
         float slide=smoothstep(2.13,6.3,sameLayer)*axis*accurate;
         float coherent=smoothstep(5.,12.,sameLayer);
         float keep=rotation>=turnThreshold ? apart*slow*max(coherent,slide) : 0;
+#ifdef ZSR_LINES4
+        // A scrolling stroke can move almost as fast as the camera.
+        // Keep its own fit if there is evidence along its direction of
+        // travel. A long, straight rail has little to say along the rail.
+        if (rotation>=turnThreshold) {
+            float evidence=dot(c.xy,pivotMul(normal,c.xy)) /
+                ((.001+normal.x+normal.z)*max(1.,dot(c.xy,c.xy)));
+            float matchLocal=1.-smoothstep(.011,.024,c.z);
+            float signalStrength=smoothstep(.001,.025,c.w);
+            float distinct=smoothstep(.11,.27,alongSlide(c.xy,camera));
+            float hold=slide*movingSlide(c.xy)*matchLocal*signalStrength*distinct;
+            keep=max(keep,hold*smoothstep(.022,.103,evidence));
+        }
+#endif
         adopt*=1-keep;
         w*=1-keep;
         v=lerp(v,c.xy,keep);
@@ -819,6 +845,21 @@ void HistoryConsensus(uint3 id : SV_DispatchThreadID) {
         energy=max(energy,.93*dominant*detail*(1-smoothstep(.04,.12,abs(bias)/25)));
 #endif
     }
+#ifdef ZSR_LINES4
+    // Without a turn, neighbours can still pull a sharp sliding layer off
+    // its local fit. Require a near-integer axis translation and a small
+    // but material shift along that axis. Preserve subpixel displacement.
+    if (rotation<=0.) {
+        float axis=1.-smoothstep(.106,.31,min(abs(c.x),abs(c.y)));
+        float slide=smoothstep(2.13,6.3,sameLayer)*axis;
+        slide*=1.-smoothstep(.015,.075,length(c.xy-round(c.xy)));
+        float along=alongSlide(c.xy,v);
+        float pull=smoothstep(.016,.058,along)*(1.-smoothstep(.13,.32,along));
+        float matchLocal=1.-smoothstep(.006,.014,c.z);
+        float signalStrength=smoothstep(.025,.084,c.w);
+        v=lerp(v,c.xy,slide*movingSlide(c.xy)*matchLocal*signalStrength*pull);
+    }
+#endif
     out_motion[id.xy]=float2(ambiguity,energy);
 
     historyField[id.xy] = float4(v,c.z,dot(v,v));

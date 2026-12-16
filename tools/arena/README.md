@@ -4,6 +4,10 @@
 
 This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock and Sintel models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
 
+## Moving text in Arena 0.11.0
+
+Lines 4 keeps the local translation of a sliding foreground when its match is strong and the camera moves at a different speed. In the [offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html), select Dial to see a steadily moving compass and Marker to see it reverse. The change can also affect scenery. See the [measurements and regressions](https://github.com/daniel-h-0/ZeroSR/blob/arena-v0.11.0/docs/progress/compass/README.md).
+
 ## Lines 4 in Arena 0.10.0
 
 Press **P** for Lines 3 and 4. Press **V** to cycle through scenes, then **F** to pause on a fine wire or a diagonal edge. Hold the right mouse button to magnify it. Lines 4 now blends possible stroke directions where the evidence is close. The change affects the displayed image only.

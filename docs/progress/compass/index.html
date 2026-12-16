@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ZeroSR · Compass motion in OpenMW</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101516;color:#f1f6f4;font:15px/1.5 system-ui,sans-serif;--a:#81e4cc;--b:#f6ba80;--dim:#b6c7c7;--line:#364546}
+main{max-width:960px;margin:auto;padding:18px 24px 32px}nav,header,.row,.labels,.switch{display:flex;align-items:center;gap:8px}header,.labels,.spread{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:0 0 12px}strong{color:var(--a);font-weight:850;font-size:19px;letter-spacing:-.6px}
+small,.mono,output{font:13px/1.5 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--dim)}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3.6vw,30px);letter-spacing:-.8px;line-height:1.18;margin:15px 0 11px}h2{font-size:16px;letter-spacing:-.3px}p{color:var(--dim)}
+button,select{border-radius:7px;border:1px solid #425354;background:#1c2527;color:inherit;font:inherit;font-weight:600;padding:8px 14px;min-height:42px;cursor:pointer}
+button:hover,select:hover{border-color:var(--a)}button[aria-pressed=true],#play{background:var(--a);color:#102521;border-color:var(--a)}
+select{min-width:0;flex:1}input{accent-color:var(--a);cursor:pointer;min-width:0;margin:0;width:100%;height:26px}
+:focus-visible{outline:3px solid #ffcf84;outline-offset:2px}
+#note{margin:10px 0 14px;max-width:84ch;min-height:2.9em}
+#tools{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+#tools button{font-size:14px;padding:6px 12px}
+.labels{margin:12px 0 6px;line-height:1.2}.labels span{font-size:13px;color:var(--dim)}
+.labels b{font-size:14px;font-weight:650}#c540,#m540{color:var(--b)}#c720,#m720{color:var(--a)}
+canvas{display:block;width:100%;background:#192021;border-radius:4px;image-rendering:pixelated}
+#views{min-height:100px}#views[aria-busy=true]{opacity:.4}
+#cleared{font-size:13px;margin:12px 0}#cleared label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+#mark{width:17px;height:17px}
+#panbox{margin-top:10px}#panbox label{white-space:nowrap}#panbox[hidden]{display:none}
+#transport{margin:16px 0 8px}#transport button{font-size:14px}#play{min-width:80px}
+#frame{color:#f1f6f4;font-size:15px;white-space:nowrap}
+#chart{position:relative;height:74px;margin-top:6px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
+#chart button{border-radius:2px 2px 0 0;min-height:0;height:100%;border:1px solid transparent;display:flex;gap:8%;align-items:end;padding:3px 10% 0;background:#1d2828}
+#chart button:hover,#chart button[aria-current=true]{background:#344748;border-color:#dae8e7}#chart i{display:block;flex:1;background:var(--b)}#chart i+i{background:var(--a)}
+#stats{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+#info{font-size:13px;margin:6px 0 0;color:var(--dim)}
+table{width:100%;margin:8px 0 12px;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 0;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid #2d3a3a}
+th:first-child,td:first-child{text-align:left}th{font-weight:550;color:var(--dim)}
+footer{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;color:var(--dim);font-size:13px}
+@media(max-width:600px){
+main{padding:12px}body{font-size:14px}nav,.row,.switch{gap:5px}
+button,select{padding:8px;font-size:14px}nav button{min-width:41px}
+#tools button{font-size:13px;padding:6px 8px}#tools{gap:7px}#tools .switch:first-child{flex:1;width:100%}#tools .switch:first-child button{flex:1}
+#tools .switch:last-child{flex:1;justify-content:flex-end}#tools button{white-space:nowrap}
+#play{min-width:60px}#transport button{padding:8px}#transport{gap:6px}#frame{font-size:12px}
+#chart{height:54px;gap:1px}#chart button{padding:0;gap:1px}
+#note{margin:9px 0 11px}small,.mono{font-size:11px}.labels b,.labels span{font-size:12px}
+table{font-size:13px}th:first-child{max-width:140px}}
+</style></head>
+<body><main>
+<header><strong>ZeroSR</strong><small>OPENMW · LINES 4 · 1080p</small></header>
+<h1>Compass motion in Lines 4</h1>
+<nav aria-label="Capture"><button id="prev" aria-label="Previous sample">←</button><select id="list" aria-label="Sample"></select><button id="next" aria-label="Next sample">→</button></nav>
+<p id="note" aria-live="polite"></p>
+<div class="row spread" id="tools">
+<div class="switch" role="group" aria-label="Display"><button id="text" aria-pressed="true">Text on</button><button id="clean" aria-pressed="false">Text off</button><button id="diff" aria-pressed="false">Change ×4</button></div>
+<div class="switch" role="group" aria-label="Magnification"><button id="fit" aria-pressed="true">Fit</button><button id="zoom2" aria-pressed="false">2×</button><button id="zoom4" aria-pressed="false">4×</button></div>
+</div>
+<div id="panbox" class="row" hidden><label for="pan">Pan</label><input type="range" id="pan" min="0" max="100" step="1" value="50"></div>
+<div id="views" aria-busy="true">
+<div class="labels"><b id="c540">Previous · b5b8361</b><span id="e540" class="mono"></span></div>
+<canvas id="a" aria-label="Previous Lines 4"></canvas>
+<div class="labels"><b id="c720">Arena 0.11.0</b><span id="e720" class="mono"></span></div>
+<canvas id="b" aria-label="Updated Lines 4"></canvas>
+<div class="labels"><b>Native 1080p</b><span class="mono" id="native"></span></div>
+<canvas id="ref" aria-label="Native reference"></canvas>
+</div>
+<div id="cleared" hidden><p id="counts"></p><label><input type="checkbox" id="mark"> Outline positions above 20 levels</label></div>
+<div class="row" id="transport"><button id="play" aria-pressed="false">Play</button><button id="back" aria-label="Previous frame">−</button><input id="scrub" type="range" min="0" max="23" step="1" aria-label="Frame"><button id="step" aria-label="Next frame">+</button><output id="frame"></output></div>
+<div class="row spread"><h2>Text error by frame</h2><small>Lower is better</small></div>
+<div id="chart" role="group" aria-label="Brightness error by frame"></div>
+<p id="info">Orange is the previous shader. Mint is Arena 0.11.0. Select a bar to inspect that frame. The first four frames warm up history.</p>
+<section id="stats"><div class="row spread"><h2>Sequence measurements</h2><small>Frames 4–23</small></div>
+<table><thead><tr><th>Compass</th><th id="m540">Before</th><th id="m720">After</th></tr></thead><tbody id="scores"></tbody></table>
+<p id="explain"></p></section>
+<footer>Windows D3D11 · RTX 5080 · b5b8361 and Arena 0.11.0 · stock models · independent motion · Detail off. OpenMW drew the test strings over the same camera route at each resolution. “Text off” removes only those strings. Change ×4 amplifies the absolute RGB difference between the paired renders. Scores always use the original full text region, even when zoomed. Playback runs at six frames per second for inspection. Use ← and → to step, or space to play.</footer>
+</main>
+<script>
+const items=[{"title":"Dial · 720p input","note":"The compass moves left steadily. Step through the thin diagonal strokes with 2× zoom and compare their gaps with native 1080p.","start":6,"w":780,"h":54,"files":["dial-720-before-0.png","dial-720-before-1.png","dial-720-after-0.png","dial-720-after-1.png","dial-native.png","dial-clean.png"],"scores":[{"pixels":68949,"mae":11.55510245833877,"links":65503,"jump":15.98269218203746,"vacated":11134,"vacated_mae":0.33247691754984726,"frame_mae":[null,null,null,null,15.647973592571095,14.672652524666278,13.615324550203134,12.97887562391178,12.466115264074288,11.929521496953871,11.450071113689093,11.19515980278422,11.066813515081204,10.708187935034802,10.853085382830626,10.731818097447796,10.561832134570764,10.739826102088166,10.679433410672852,10.905827436194892,10.382354234338745,10.336688515081205,10.201905394431554,9.985423317865427],"vacated_delta":0.41144242859709,"vacated_over20":0},{"pixels":68949,"mae":7.24321671670365,"links":65503,"jump":9.718338949361097,"vacated":11134,"vacated_mae":0.30380824501526854,"frame_mae":[null,null,null,null,10.987595240858965,9.03326395821242,7.636017005223447,7.123020893789901,6.880532385374346,6.795514592399186,6.781707772621809,6.773552610208816,6.824553712296984,6.87955,6.847213399071925,6.792157192575405,6.8634375290023195,6.9062296403712296,6.831804988399071,7.060556438515079,6.909422273781902,6.996284918793504,6.921011600928074,7.023936310904872],"vacated_delta":0.37776181067001974,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,556,556,556,556,556,556,557,557,557,557,557,557,557,557,557,557,557,557,557,557]},{"title":"Marker · 540p input","note":"The compass changes speed and direction. Choose Change ×4 and outline the positions that still differ by over 20 levels after a stroke moves away.","start":12,"w":780,"h":54,"files":["marker-540-before-0.png","marker-540-before-1.png","marker-540-after-0.png","marker-540-after-1.png","marker-native.png","marker-clean.png"],"scores":[{"pixels":76753,"mae":19.55660272823212,"links":72911,"jump":21.894137556747264,"vacated":16305,"vacated_mae":1.5650661146887457,"frame_mae":[null,null,null,null,20.24427761582509,20.698159718969553,22.50573196251952,21.91464761656681,22.583140208333326,19.026618494399578,18.712438385416664,20.082329181865553,19.73060078186083,17.832842209484106,17.726862617309695,17.317889468196036,17.330789517601044,17.289870940839197,19.461591395045627,19.475391188738268,19.525539869621902,19.469030925684482,20.272122242503258,19.92151921773142],"vacated_delta":1.618460594909537,"vacated_over20":113},{"pixels":76753,"mae":17.486518408400972,"links":72911,"jump":19.454787985352002,"vacated":16305,"vacated_mae":0.9049065685372585,"frame_mae":[null,null,null,null,19.55633420093701,19.095200988810824,19.94438204060385,19.713236259442564,19.89369567708333,17.038498827819744,16.966501822916666,18.097561907243353,17.688186343497524,17.836617457008856,17.726788373305528,15.558343222106359,14.923806466753586,14.823428824602553,17.271839426336374,16.57398482794578,16.67165694915254,17.020672646675358,16.567621121251626,16.747284850065185],"vacated_delta":0.9261576203618522,"vacated_over20":54}],"points":[[[],[],[],[],[],[24789,25569],[25859,27141,27142,27921],[18065,20646,22451,24813,25593,26109,26374,26888],[18837,21708,21951,22224,23268,24022,24048,27165,27166,27945],[18096,19656,21187,21973,23016,23284,26379,26382],[18114,22498,22763,23542,24060,25614],[18132,18912,19692,19925,19933,20164,20167,20472,20948,20949,20950,21218,21737,22778,23296,24611,24615,27195,27730,27964,28749],[18150,18930,19795,19950,19951,20490,20730,20731,20966,20967,20968,21239,21247,21270,21756,21779,22016,22018,22136,22798,22805,22809,23068,23070,23576,23848,24093,24119,25405,27212,27747],[],[],[],[],[],[24110],[],[],[25615,27691],[21701,22480,22481,24040,24819,24820,25598,25599,25600,27673],[19860,22468,22990,23248,24028,24808,25588,26371,27655,28436]],[[],[],[],[],[],[],[],[],[20658],[19360,22482,23016,23796,24846,26135,26382,26641,27939,29493],[18895,20697,21475,21479,22794,23544,26672,27957],[17329,18132,18912,19154,19156,19692,19694,19925,20472,21999,22779,23058,27185,27730,27976],[18625,19714,19795,19950,19951,20730,20731,22018,22136,22798,22836,23068,23070,23576,23848,24875,25927,26185,26735,27747],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,956,958,961,960,959,1004,1002,1004,1006,0,0,622,622,620,940,938,939,939,937,938]},{"title":"Dashui · 720p input","note":"The camera and lettering both move. Compare the thin marks above the lettering with the native row.","start":19,"w":780,"h":54,"files":["dashui-720-before-0.png","dashui-720-before-1.png","dashui-720-after-0.png","dashui-720-after-1.png","dashui-native.png","dashui-clean.png"],"scores":[{"pixels":68949,"mae":9.997663148123975,"links":65503,"jump":13.793024881303143,"vacated":11134,"vacated_mae":0.30862056763068074,"frame_mae":[null,null,null,null,10.626172780034821,10.660394254207775,10.412414451538014,10.379520255368542,10.377907196749854,10.292774412532635,10.143066241299302,10.10453932714617,10.077037470997679,9.789242459396752,9.589167807424593,9.520165023201855,9.39519541763341,9.340119837587006,9.296694547563803,10.651553364269141,8.976874013921114,10.194691241299301,10.171534048723897,9.955716009280742],"vacated_delta":0.38377941440632296,"vacated_over20":0},{"pixels":68949,"mae":7.027509193751904,"links":65503,"jump":9.377846275743094,"vacated":11134,"vacated_mae":0.3058875696066104,"frame_mae":[null,null,null,null,6.9891208937899005,7.0608615206035985,7.055253279164248,7.037970052234474,7.067741729541498,7.130185668697418,7.167237819025521,7.216674825986079,7.225668619489559,7.142198143851507,7.105295533642692,7.135566357308584,7.167423201856147,7.112813747099769,7.095054292343387,6.739980568445476,7.1296832946635735,6.798664849187935,6.610328132250579,6.562533700696055],"vacated_delta":0.3815340398778516,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,556,556,556,556,556,556,557,557,557,557,557,557,557,557,557,557,557,557,557,557]},{"title":"Rush · 720p input","note":"The updated shader adds two differences above 20 over the sequence. Switch to Change ×4 and turn on the outline to inspect them.","start":7,"w":780,"h":54,"files":["rush-720-before-0.png","rush-720-before-1.png","rush-720-after-0.png","rush-720-after-1.png","rush-native.png","rush-clean.png"],"scores":[{"pixels":76778,"mae":8.254457498241685,"links":72939,"jump":9.629867407011336,"vacated":16310,"vacated_mae":0.3461987001839362,"frame_mae":[null,null,null,null,8.062276582443344,7.960129880270691,8.326411351210622,8.465783077323612,8.622500026034887,8.352151458333331,7.96336606724003,8.09891834288692,8.056423084940072,6.188666823038832,6.216958769872296,7.254512506513808,8.023970185040396,8.258953830119854,8.575421730067742,8.980425162802812,9.62020890856994,9.500133941130501,9.2719116957541,9.286945624999998],"vacated_delta":0.36560392397302266,"vacated_over20":0},{"pixels":76778,"mae":6.9068436948084075,"links":72939,"jump":8.047438319691796,"vacated":16310,"vacated_mae":0.31115316983445734,"frame_mae":[null,null,null,null,7.304159312320917,6.992613274336283,7.084254360843529,7.240803384535276,7.398628273887008,7.59050484375,7.302487099296324,7.741644293903074,7.841804689942677,6.1894110502997135,6.216958769872296,6.465789161021365,6.917947511076361,7.239360656591974,6.820857582073996,6.781255795780152,6.418587132065642,6.269726126595466,6.209419171659285,6.1099903125],"vacated_delta":0.32630288166768856,"vacated_over20":2}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[29127],[],[],[26701],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,960,959,958,960,960,1006,1006,1002,1001,0,0,619,620,620,940,940,940,939,940,940]},{"title":"Lean · 540p input","note":"Frame 21 has more text error with the updated shader. The average over the 20 scored frames is slightly lower.","start":21,"w":780,"h":54,"files":["lean-540-before-0.png","lean-540-before-1.png","lean-540-after-0.png","lean-540-after-1.png","lean-native.png","lean-clean.png"],"scores":[{"pixels":76759,"mae":16.423947969619196,"links":72918,"jump":18.060454197866093,"vacated":16274,"vacated_mae":0.5383027528573184,"frame_mae":[null,null,null,null,16.048967039833375,15.348149518103671,14.876778160020848,14.801066857887871,15.35399744592129,15.736698853569566,15.363151368256448,15.336500416883792,14.97688219963513,17.696736008337673,17.805647316310573,15.656061422245372,15.32855311278979,15.566287158114092,17.98075170617348,18.927150703491403,17.923782538441486,17.935335209799323,17.848789525794682,17.966730276185512],"vacated_delta":0.5245176354921961,"vacated_over20":1},{"pixels":76759,"mae":16.322873976992923,"links":72918,"jump":17.98005254395348,"vacated":16274,"vacated_mae":0.527740346565073,"frame_mae":[null,null,null,null,15.972744337412133,15.414471372753319,14.912074120406567,14.789645788787482,15.309090435235861,15.681158832725377,15.268209695074276,15.300490828556539,14.95459296325254,17.696437519541426,17.805647316310573,15.406527793696272,14.974543474863243,14.974101484761656,17.638379734305808,18.217870192808753,18.078861506385195,18.28254917904613,17.81054351224596,17.969155184992182],"vacated_delta":0.5131498095121052,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[17599],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,958,958,959,957,955,999,1002,1002,1001,0,0,619,619,619,938,938,938,938,937,937]}]
+const $=id=>document.getElementById(id)
+let index=0,frame=0,mode=0,zoom=1,sheets=[],token=0,timer=null
+const views=['a','b','ref'].map(id=>$(id).getContext('2d',{willReadFrequently:true}))
+const off=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+const buttons=['text','clean','diff'],sizes=['fit','zoom2','zoom4']
+function paint(){
+ if(!sheets.length)return
+ const row=items[index],{w,h}=row,vw=Math.round(w/zoom)
+ const x=frame%4*w+Math.round((w-vw)*Number($('pan').value)/100),y=Math.floor(frame/4)*h
+ for(const [id,ctx] of views.entries()){
+  if(ctx.canvas.width!==vw||ctx.canvas.height!==h){ctx.canvas.width=vw;ctx.canvas.height=h}
+  ctx.drawImage(sheets[2*id+(mode===1?1:0)],x,y,vw,h,0,0,vw,h)
+  if(mode===2){
+   off.canvas.width=vw;off.canvas.height=h
+   off.drawImage(sheets[2*id+1],x,y,vw,h,0,0,vw,h)
+   const above=ctx.getImageData(0,0,vw,h),below=off.getImageData(0,0,vw,h).data
+   for(let j=0;j<above.data.length;j++)if(j%4!==3)above.data[j]=4*Math.abs(above.data[j]-below[j])
+   ctx.putImageData(above,0,0)
+   if($('mark').checked&&id<2){
+    ctx.strokeStyle='#ff6b9b';ctx.lineWidth=1
+    for(const pos of row.points[id][frame])ctx.strokeRect(pos%w-x+frame%4*w-2.5,Math.floor(pos/w)-2.5,6,6)
+   }
+  }
+ }
+ $('cleared').hidden=mode!==2||!row.scores[0].vacated
+ $('counts').textContent='Newly clear sites in this frame · '+row.counts[frame].toLocaleString('en-US')+'. Above 20 levels in the full region · before '+row.points[0][frame].length+' / after '+row.points[1][frame].length+'.'
+ $('frame').textContent=String(frame).padStart(2,'0')+' / 23'
+ $('scrub').value=frame
+ for(const btn of $('chart').children)btn.setAttribute('aria-current',String(Number(btn.dataset.f)===frame))
+ for(const [j,tag] of ['e540','e720'].entries()){
+  const score=row.scores[j].frame_mae[frame]
+  $(tag).textContent=frame<4?'Warm-up':score===null?'No text':'Error '+score.toFixed(2)
+ }
+ $('native').textContent=mode===2?'On vs off':mode===1?'Control':'Reference'
+}
+function pause(){
+ clearInterval(timer);timer=null;$('play').textContent='Play';$('play').setAttribute('aria-pressed','false')
+}
+function jump(n){pause();frame=(n+24)%24;paint()}
+function toggle(){
+ if(timer!==null){pause();return}
+ if(!sheets.length)return
+ timer=setInterval(()=>{frame=(frame+1)%24;paint()},1000/6)
+ $('play').textContent='Pause';$('play').setAttribute('aria-pressed','true')
+}
+function setMode(n){mode=n;buttons.forEach((id,i)=>$(id).setAttribute('aria-pressed',String(n===i)));paint()}
+function setZoom(n){
+ zoom=2**n;sizes.forEach((id,i)=>$(id).setAttribute('aria-pressed',String(n===i)))
+ $('panbox').hidden=zoom===1;paint()
+}
+function describe(row){
+ $('note').textContent=row.note
+ $('scores').replaceChildren()
+ const visible=row.scores[0].vacated>0
+ for(const [key,title] of [['mae','Text error'],['jump','Frame-to-frame change'],['vacated','Newly clear sites'],['vacated_mae','Background error'],['vacated_delta','On / off difference'],['vacated_over20','Differences above 20']]){
+  if(!visible&&key.startsWith('vacated'))continue
+  const tr=$('scores').insertRow()
+  tr.insertCell().textContent=title
+  for(const score of row.scores){
+   const num=score[key]
+   tr.insertCell().textContent=num===null?'—':key==='vacated'||key==='vacated_over20'?num.toLocaleString('en-US'):num.toFixed(2)
+  }
+ }
+ $('explain').textContent='Text error is mean absolute brightness error near the native strokes, out of 255. Frame-to-frame change measures how much the signed error shifts at those screen positions.'+(visible?' Newly clear sites had a stroke one frame earlier and are now more than two pixels from any stroke. On / off compares the largest RGB channel difference there. Motion decisions and scene drift can also cause differences.':'')
+ $('chart').replaceChildren()
+ const top=Math.max(1,...row.scores.flatMap(t=>t.frame_mae))
+ for(let i=0;i<24;i++){
+  const b=document.createElement('button')
+  b.dataset.f=i
+  const pair=row.scores.map(s=>s.frame_mae[i])
+  b.title='Frame '+i+' · '+(i<4?'Warm-up':pair[0]===null?'No text':pair.map(x=>x.toFixed(2)).join(' / '))
+  b.setAttribute('aria-label',b.title)
+  for(const v of pair){
+   const line=document.createElement('i')
+   line.style.height=(v===null?0:100*v/top)+'%';b.append(line)
+  }
+  b.onclick=()=>jump(i);$('chart').append(b)
+ }
+}
+async function choose(n){
+ pause();const ticket=++token
+ index=(n+items.length)%items.length
+ const row=items[index];sheets=[]
+ $('list').selectedIndex=index;$('views').setAttribute('aria-busy','true')
+ $('mark').checked=false;$('pan').value=50;setMode(0);setZoom(0)
+ frame=row.start;describe(row)
+ try{
+  const loaded=await Promise.all(row.files.map(async file=>{const img=new Image();img.src=file;await img.decode();return img}))
+  if(ticket!==token)return
+  sheets=loaded;paint();$('views').setAttribute('aria-busy','false')
+ }catch(error){if(ticket===token)$('note').textContent='The images could not load. Open the complete offline download in a browser.'}
+}
+items.forEach((x,i)=>$('list').add(new Option((i+1)+' / '+items.length+'   '+x.title,String(i))))
+$('prev').onclick=()=>choose(index-1);$('next').onclick=()=>choose(index+1)
+$('list').onchange=()=>choose($('list').selectedIndex)
+buttons.forEach((id,i)=>$(id).onclick=()=>setMode(i))
+sizes.forEach((id,i)=>$(id).onclick=()=>setZoom(i))
+$('scrub').oninput=()=>jump(Number($('scrub').value));$('pan').oninput=paint;$('mark').onchange=paint
+$('back').onclick=()=>jump(frame-1);$('step').onclick=()=>jump(frame+1);$('play').onclick=toggle
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(frame+(e.key==='ArrowLeft'?-1:1))}
+ if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+})
+choose(0)
+</script></body></html>

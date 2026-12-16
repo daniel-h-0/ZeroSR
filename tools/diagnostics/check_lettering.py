@@ -1,5 +1,6 @@
 """Recompute the offline viewer's native-reference scores from the shipped pixels."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -20,7 +21,7 @@ def unpack(pixels, width, height):
     return grid.transpose(0, 2, 1, 3, 4).reshape(24, height, width, 3)
 
 
-def check(folder):
+def check(folder, compass=False):
     results = json.loads((folder / "measurements.json").read_text(encoding="utf-8"))
     checked = set()
     for sample in results["crops"]:
@@ -29,8 +30,18 @@ def check(folder):
         if sample["region"] != [x, y, width, height]:
             raise ValueError("wrong crop coordinates")
         arrays = []
-        order = ["on540", "off540", "on720", "off720", "native", "clean"]
-        if sample["files"] != [f"{route}-{label}-{k}.png" for k in order]:
+        if compass:
+            height_key = str(sample["height"])
+            if height_key not in ("540", "720") or label != "north":
+                raise ValueError("invalid compass sample")
+            variants = ("before", "after")
+            names = [f"{route}-{height_key}-{v}-{i}.png" for v in variants for i in range(2)]
+            names.extend([f"{route}-native.png", f"{route}-clean.png"])
+        else:
+            variants = ("dx540", "dx720")
+            order = ["on540", "off540", "on720", "off720", "native", "clean"]
+            names = [f"{route}-{label}-{k}.png" for k in order]
+        if sample["files"] != names:
             raise ValueError("wrong sheet order")
         for name in sample["files"]:
             path = folder / name
@@ -41,9 +52,12 @@ def check(folder):
                 if image.mode != "RGB":
                     raise ValueError(f"expected RGB in {name}")
                 arrays.append(unpack(np.asarray(image), width, height))
-        for idx, key in enumerate(("dx540", "dx720")):
+        for idx, key in enumerate(variants):
             actual = lettering.window(label, *arrays[4:], *arrays[2*idx:2*idx+2])
-            expected = results["runs"][route][key]["native"]["labels"][label]
+            if compass:
+                expected = results["runs"][route][height_key][key]["native"][label]
+            else:
+                expected = results["runs"][route][key]["native"]["labels"][label]
             if actual.keys() != expected.keys():
                 raise ValueError("incomplete result")
             for field, value in actual.items():
@@ -58,6 +72,10 @@ def check(folder):
 
 
 if __name__ == "__main__":
-    root = Path(__file__).resolve().parents[2] / "docs/progress/lettering"
-    sheets, cases = check(root)
-    print(f"Verified {sheets} sheets, {cases} text regions and both input heights.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compass", action="store_true", help="check the Lines 4 sliding text comparison")
+    args = parser.parse_args()
+    group = "compass" if args.compass else "lettering"
+    root = Path(__file__).resolve().parents[2] / "docs/progress" / group
+    sheets, cases = check(root, args.compass)
+    print(f"Verified {sheets} sheets and {cases} paired text regions in {group}.")

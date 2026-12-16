@@ -241,7 +241,7 @@ The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone i
 
 ## Lines 4 history clipping
 
-Lines 4 now computes the [local color bound](../history.hlsl#L1415-L1434) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
+Lines 4 now computes the [local color bound](../history.hlsl#L1456-L1475) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
 
 ### Desktop output
 
@@ -280,3 +280,9 @@ Only three of the 69 validated SPIR-V modules changed. The offline Adreno 740 co
 | Full | 9,681 → 9,701 | 48 | 4 |
 | Half | 8,964 → 8,982 | 48 | 4 |
 | Packed | 8,509 → 8,554 | 32 | 6 |
+
+## Sliding foreground check
+
+[The test](verify.py) draws a row of marks on a translucent strip over a camera turn. The strip moves left by three input pixels per frame at 540p and four at 720p. For each ink site the test looks up the backward vector in its 4 × 4 input cell. Both components must be within 0.35 input pixels of the known translation. The test requires at least 48% of sites to pass and checks that the camera turn is still present. The known shift goes only to the scorer.
+
+[Field measurements and OpenMW results](../docs/progress/compass/README.md) cover the full controller on desktop Vulkan and separate D3D11 replays. The shared-motion format is unchanged.

@@ -30,9 +30,12 @@ if __name__ == "__main__":
     gallery.add_argument("--color", action="store_true", help="pack the 0.8.0 vs 0.9.0 color comparison")
     gallery.add_argument("--steering", action="store_true", help="pack 0.9.0 versus 0.10.0 line repair")
     gallery.add_argument("--lettering", action="store_true", help="pack moving text and background controls")
+    gallery.add_argument("--compass", action="store_true", help="pack the Lines 4 sliding text comparison")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
-    if args.lettering:
+    if args.compass:
+        root = root / "compass"
+    elif args.lettering:
         root = root / "lettering"
     elif args.steering:
         root = root / "steering"

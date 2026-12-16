@@ -95,6 +95,46 @@ def yaw_frames(height, ambiguous=False, *, focal_ratio=.91, step=.0085, skyline=
     return result
 
 
+def sliding_ticks(height):
+    """Marks moving left during a camera turn, with their visible pixel sites."""
+    video = yaw_frames(height, step=.0098)
+    step = height // 180
+    row = height // 12
+    y, x = np.mgrid[:8, :240]
+    j, u = x // 12, x % 12
+    top = (j * 37 + 3) % 4
+    ink = ((u < 2) & (y >= top)) | ((u < 7) & (y == top))
+    ink |= ((u == 6) & (y < 6) & (y >= top)) | ((u < 7) & (y == 5) & (j % 3 == 0))
+    outline = np.zeros_like(ink)
+    for shift in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+        outline |= np.roll(ink, shift, axis=(0, 1))
+    # A tinted strip still lets the camera motion show through.
+    strip = video[:, row-9:row+18, :, :3]
+    strip[:] = np.rint(.15 * strip + .85 * 76)
+    cols = []
+    for i, frame in enumerate(video):
+        col = (video.shape[2] - ink.shape[1]) // 2 + (2 - i) * step
+        patch = frame[row:row+8, col:col+ink.shape[1], :3]
+        patch[outline] = (16, 12, 6)
+        patch[ink] = (244, 230, 205)
+        cols.append(col)
+    return video, (row + y[ink], np.array(cols)[:, None] + x[ink]), step
+
+
+def slide_guard(call, tmp, height):
+    video, (y, x), step = sliding_ticks(height)
+    video.tofile(tmp / "input.rgba")
+    data = call("lines4", "16", diagnostic="field")
+    if np.any(data[:, 14] < .66):
+        raise AssertionError("lost the turn behind scrolling marks")
+    field = data[:, 16:].reshape(len(data), height // 4, -1, 4)
+    # These are backward vectors at the current sites, in source pixels.
+    motion = field[np.arange(len(data))[:, None], y // 4, x[1:] // 4, :2]
+    error = np.abs(motion - (step, 0)).max(axis=-1)
+    if np.mean(error <= .35) < .48:
+        raise AssertionError("scrolling marks lost their local displacement")
+
+
 def panel_guard(call, tmp, height, mode):
     # The panel stays on the screen as the camera turns, then holds.
     # Alternating saturated bars give every interior 3x3 patch a strong
@@ -340,6 +380,7 @@ def roll_guard(call, tmp, height):
 def rotation_guard(call, tmp, height, test_half=False):
     diagnostic_guard(call, tmp, height)
     roll_guard(call, tmp, height)
+    slide_guard(call, tmp, height)
     texture_cut(call, tmp, height)
     texture_cut(call, tmp, height, "lines-wide")
     texture_cut(call, tmp, height, "lines2")

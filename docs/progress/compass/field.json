@@ -1,0 +1,61 @@
+{
+  "backend": "RTX 5080 Vulkan, Lines 4, 16-bit spatial, full controller",
+  "threshold_input_pixels": 0.35,
+  "minimum_fraction": 0.48,
+  "shader": "Line4HistoryConsensus.spv",
+  "validation_executable_sha256": "de26902a1ae5d8b70b58eb194d3da940a0ec4eb043c0dff4f5d4a4eb5cc2375f",
+  "runs": [
+    {
+      "height": 540,
+      "variant": "before",
+      "expected": [
+        3,
+        0
+      ],
+      "passed": 606,
+      "sites": 1832,
+      "shader_sha256": "e5b754ad4de4fa859ebc82ff3eb4ef32dc5dccc2ed56f2c8125aec92ffceba3b",
+      "input_sha256": "43dac5cd753d8cffbd0a27d95551d27bbdf2b45bb756c2ebf46f0d1103ca4d0e",
+      "field_sha256": "c35e4748b34e64f3d5198129aa1c083ab8a359b14a90686b90d32531ca15fbfe"
+    },
+    {
+      "height": 540,
+      "variant": "after",
+      "expected": [
+        3,
+        0
+      ],
+      "passed": 1173,
+      "sites": 1832,
+      "shader_sha256": "62d252073a116c1199bab086794a7b441d5c3c14a5f85ee567dbd62769bb63c7",
+      "input_sha256": "43dac5cd753d8cffbd0a27d95551d27bbdf2b45bb756c2ebf46f0d1103ca4d0e",
+      "field_sha256": "b4a2d3428a22783d9c73ce5048aa575e5efb483f64ffce0d1a45283215f1a7dc"
+    },
+    {
+      "height": 720,
+      "variant": "before",
+      "expected": [
+        4,
+        0
+      ],
+      "passed": 88,
+      "sites": 1832,
+      "shader_sha256": "e5b754ad4de4fa859ebc82ff3eb4ef32dc5dccc2ed56f2c8125aec92ffceba3b",
+      "input_sha256": "354ed03d4cfecd4e94b02fd88032fd559a619eaf679bb6c141f9454b36678e29",
+      "field_sha256": "c6856da369dfa5384763123f736f56b6d3a8823355d6d6945a3c67f7572c53ef"
+    },
+    {
+      "height": 720,
+      "variant": "after",
+      "expected": [
+        4,
+        0
+      ],
+      "passed": 1785,
+      "sites": 1832,
+      "shader_sha256": "62d252073a116c1199bab086794a7b441d5c3c14a5f85ee567dbd62769bb63c7",
+      "input_sha256": "354ed03d4cfecd4e94b02fd88032fd559a619eaf679bb6c141f9454b36678e29",
+      "field_sha256": "7284896658d13706915410bb46db9471f06dafb3c39d272b7c1aa5b8ed2f4697"
+    }
+  ]
+}

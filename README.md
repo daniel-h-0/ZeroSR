@@ -1,10 +1,30 @@
 # ZeroSR
 
-**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
+**[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
+
+## Compass motion in Arena 0.11.0
+
+[Windows ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip) · [Offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [All ten runs and regressions](docs/progress/compass/README.md)
+
+Lines 4 can now follow a moving row of letters even when the camera moves in the same direction at a different speed. On five OpenMW routes at two input sizes, mean brightness error near the compass fell from 13.54 to 11.74 levels out of 255. These were development cases.
+
+Dial, frame 6, 720p input reconstructed to 1080p
+
+**Previous shader**
+
+![Dial compass before the change](docs/progress/compass/dial-before.png)
+
+**Arena 0.11.0**
+
+![Dial compass with local motion retained](docs/progress/compass/dial-after.png)
+
+**Native 1080p**
+
+![Dial compass in the native reference](docs/progress/compass/dial-native-frame.png)
 
 ## Moving text in OpenMW
 
