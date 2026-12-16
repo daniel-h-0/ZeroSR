@@ -222,7 +222,7 @@ float shortWindow(HistorySample s, PhasePatch q, float reliable) {
 // Use the same projection for each accepted burst. On weak evidence
 // preserve the caller's hold or use a bounded history blend.
 float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,float diversity,
-                      float2 auxiliary,float gate,float fine,float pin) {
+                      float2 auxiliary,float gate,float fine,float pin,int2 id,int2 resolution) {
     // Reject a periodic subpixel pattern on nearly flat input.
     float energy=max(0.,q.scale*q.scale-.0009);
 #ifdef ZSR_LINES4
@@ -258,6 +258,14 @@ float4 recurrentPixel(HistorySample s,PhasePatch q,float measured,float trust,fl
                  (s.b.w>=.15 || s.b.x>=.28) && (s.motion>=.15 || s.b.x>=.27);
     [branch] if (!project || q.l.w==0) {
         float weight=carry*(1.-smoothstep(.06,.45,s.a.z));
+        // Only this fallback reads the clipped residual. Short windows
+        // can blend both paths, so they must still clip here. The learned
+        // projection uses the original prior and ignores q.f.x.
+        s.past=0;
+        [branch] if (weight>0. && gate>0. && s.prior.a>0.) {
+            float3 bounded = boundHistory(id,resolution,s.prior.rgb,auxiliary.y);
+            s.past = (bounded-s.base)*s.prior.a*trust*saturate(1.45-.68*s.a.z);
+        }
 #else
     [branch] if (q.l.w>0 && s.prior.a>0 && trust>.99 && gate*trust>.001 &&
                  (s.b.w>=.15 || s.b.x>=.28) && (s.motion>=.15 || s.b.x>=.27)) {

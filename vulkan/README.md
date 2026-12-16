@@ -238,3 +238,45 @@ Keep [the model notice](../direct15/NOTICE.txt) with the weights. See the [check
 ## Stroke direction in Arena 0.10.0
 
 The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone in a 69-module comparison with 0.9.0. Two cold offline compilations per version for Adreno 740 put the full shader at 1,873 and 2,108 instructions, respectively. Both reported 24 registers, eight waves per core and no STP or LDP. Flat or inactive pixels can skip parts of the shader. The instruction count cannot predict elapsed time or energy on the handheld. See [desktop stability and replay results](../docs/progress/steering/README.md).
+
+## Lines 4 history clipping
+
+Lines 4 now computes the [local color bound](../history.hlsl#L1415-L1434) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
+
+### Desktop output
+
+The [comparison hashes](../docs/progress/clipping.json) pair the shaders in Arena 0.10.0 with this change. The RTX 5080 replay used stock spatial models, independent motion and 24 OpenMW frames per input. Each setting ran on D3D11 and on Vulkan with compact spatial inference and three controller variants. We compared each backend with its own previous output, including the first four frames.
+
+| Input | Detail | Matching 24-frame outputs |
+|---|---|---:|
+| Lee 540p | Off and on | 8 / 8 |
+| Gust 540p | Off | 4 / 4 |
+| Dive 720p | Off | 4 / 4 |
+| Gale 720p with 4× MSAA | Off and on | 8 / 8 |
+
+All four D3D11 runs with Detail off also matched the [published outputs](../docs/progress/steering/measurements.json). The [0.10.0 comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.10.0/ZeroSR-Lines.html) still shows that release. Its ZIP predates the scheduling change. Build from this checkout to test the new shaders.
+
+The original lab comparison covered 20 D3D11 and 60 Vulkan outputs, including 720p shared mode 64 records. Each matched its own baseline. Removing clipping entirely failed a separate test. On frame 2 of Gale at 540p, one blue value moved from 96 to 123 against a reference of 36.
+
+### Desktop timing
+
+An instrumented RTX 5080 build measured the packed Lines 4 resolve on Lee, Drum and Heel with 540p and 720p inputs plus 720p with 4× MSAA. It used compact spatial inference, independent motion and Detail off. The lab rotated four shader variants over 144 replays per clip, discarded 16 warm-up replays and the first four frames, and took the median of 32 samples per variant at each remaining position. The 180 positions had equal weight.
+
+| Mean of frame-position medians | Resolve time |
+|---|---:|
+| Arena 0.10.0 shaders | 417.40 µs |
+| Duplicate baseline | 417.62 µs |
+| Deferred clipping | 414.65 µs |
+| Deferred clipping with explicit center reuse, experimental | 414.50 µs |
+
+The deferred version saved 2.75 µs in the resolve pass. All 180 position medians fell. Total GPU time fell by 2.76 µs in that instrumented run but rose by 3.99 µs in a separate unmodified runner. The latter used eight launches per clip with 19 replays each, discarding the first three passes. The two measurements do not establish a frame-rate gain.
+
+### Offline Adreno compiler
+
+Only three of the 69 validated SPIR-V modules changed. The offline Adreno 740 compiler reported the following estimates. Both revisions had zero STP and LDP instructions. The packed shader's SS / SY stall estimates increased from 13 / 290 to 23 / 356. Actual cost depends on how many lanes skip the neighborhood reads together. Turnip and handheld timings remain open.
+
+| Controller | Instructions before → after | Registers | Maximum waves per core |
+|---|---:|---:|---:|
+| Full | 9,681 → 9,701 | 48 | 4 |
+| Half | 8,964 → 8,982 | 48 | 4 |
+| Packed | 8,509 → 8,554 | 32 | 6 |

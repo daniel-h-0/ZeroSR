@@ -1,0 +1,67 @@
+{
+  "experiment": "Lines 4 history clipping. Desktop RTX 5080. Independent motion. Each output digest matched both revisions of the same backend, all 24 frames in order, tightly packed 1920x1080 RGBA8.",
+  "prior": "arena-v0.10.0",
+  "shader_revision": "ed37d0b7a709dfe3bf6f80323a8f208e4afc9db3",
+  "arena_exe_sha256": "de69e7374bb54f5e746dcbb82f85c5b3b52b7532f3eac74b37532ac80ce2843b",
+  "vulkan_exe_sha256": "de26902a1ae5d8b70b58eb194d3da940a0ec4eb043c0dff4f5d4a4eb5cc2375f",
+  "modules": {
+    "Line4HistoryResolve.spv": {
+      "before": "11dd329fe1b2eeea807eb15c33155d0917e65ba60bbbb77049bb1f32a6f49398",
+      "after": "9d78a2908862c51b1ebde701bf399aeeef3d8fa9458c90e584e6965e2a2ddaa2"
+    },
+    "Line4HistoryResolve16.spv": {
+      "before": "9173895956926c66f466c4f2350e2275cb172a50cf83565d94fdc15360009cef",
+      "after": "7767abc5dd8b5082900ba1fe1c3378fd6ce5fea27bc6b2d94a10f95fbfbd8674"
+    },
+    "Line4PackedHistoryResolve16.spv": {
+      "before": "7597a9dc8669b8392d8ecd55cdf1955f7de80e510e47ba22f55a0519b3a9d82f",
+      "after": "91b53b9643acf4a289c7e9181b08987c41b3aa8e97a7b1a91eca705ae6d71646"
+    }
+  },
+  "runs": {
+    "lee-540": {
+      "model": "ZeroSR20.z20",
+      "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+      "input": "e300adeac3898bf9ad38d303cb8b478e4539a248af52e59468d81623cb09be30",
+      "lines4-D3D11": "8a1e97ebb333ad97917bbf926fe977f06628b21432ec410c88d8b0ec2aece0c9",
+      "lines4-full": "848d04a253ca9b5461c4c1cbba816b9c47420f07c59185d8a9f722a329da406c",
+      "lines4-half": "def6262c5a68306ce5443d69e2d749785ac0e2da70c67965e2f778f29884889b",
+      "lines4-packed": "acbcd62eb5518b86bc8687da7604a422b82e3194a658c69c3665ea1cf835d4fa",
+      "lines4+-D3D11": "d2cc7e4a3eaa1123ea00fb383892e5e89da4430dd1fa6c5ea77280e2db94f837",
+      "lines4+-full": "766b69b5ddd71f62b52d1777081149c227092006a2228e0d90eb3d8847151b90",
+      "lines4+-half": "21774ea9d6686dfd1a8a7a3a5a7264462dd326ff2b948644907e94b0eda8ad29",
+      "lines4+-packed": "280c82bdd887e403eb0b51391e761a8adc138160d02eda11f28b06ce31fbf922"
+    },
+    "gale-720x4": {
+      "model": "ZeroSR15.z15",
+      "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+      "input": "8bcc6cdb2e0170843ec542ab859a12576894813b55f9e1bbd3d3c45b8e81c2c9",
+      "lines4-D3D11": "0244e29e8f5d424c4b9ebb97348b33c7100e26b83cc2213fd066677cec1278fd",
+      "lines4-full": "57af4051e7ed97f86ae3e368829396b4458dd779c63e0e97fe2d741465d57767",
+      "lines4-half": "0c3c2a1f55d0b329e8a556ced7151b7e92a7a85c49e754ee6b7f92f25b91ce72",
+      "lines4-packed": "df3c06d5d42ff1e1c3cf06adb6ae8068d31736d5bc2c4d5daa712c829896768c",
+      "lines4+-D3D11": "295eeaddb74c1a1994beaf66a4eff66317303d7033878d4a64b119df35cc5b65",
+      "lines4+-full": "c4e291eeab7a70763750a167ae5301fdef63b491ef70334b6209fbb60bb0a321",
+      "lines4+-half": "529f9a652db94acf6692881e755e3b5870391b9b628a9017865262d40831166b",
+      "lines4+-packed": "521c66d9711a477ce26b7f5e7720427738a1859db1c4af84ba7e2783d71137b5"
+    },
+    "dive-720": {
+      "model": "ZeroSR15.z15",
+      "model_sha256": "72f34b4de44d965cefe174fd46c173e7bef911e0cfc908d291156b33855428c4",
+      "input": "d20c932fb511d8e6c5757b0e48c7acdc18e4e350ffc659584466546e9925cb3f",
+      "lines4-D3D11": "8baf1239a0e2114bff72f4126fd86dc33b854fa6de8b5a891679340d26c836fa",
+      "lines4-full": "b9b555a146538d5db70f149c58eabdab1d494bab2457f900f52ce2e8f62037e3",
+      "lines4-half": "03e8b1bc61a13b0d832b1636beddcd0fa4eeee6c28879ec232f2867c38abb0cb",
+      "lines4-packed": "288b32d4f01ceb29489cc6fe6336e22abdb9e4e5fd5ad767e3453f4b4ca6a2d7"
+    },
+    "gust-540": {
+      "model": "ZeroSR20.z20",
+      "model_sha256": "b898897e8ab2c97d5fe96864e98ad7a5710ab6fd1d068c46faafadb65ecceeee",
+      "input": "0c46fa0891010958c230b44414298c69a76c0f2a31d198c89c57194e87b86af6",
+      "lines4-D3D11": "38e75691eda4fca5a9ba37b7c6d8e93022041aaebd4f21c0713e2512dc2e677c",
+      "lines4-full": "d4c0838544b21871adacfc25728f5fe32043c4b7a897c4c4e97c4330a17390c9",
+      "lines4-half": "52e881532d82c81750a436cf448c315bd33a6c68a5e040d9f9ad5ed8193b8ba2",
+      "lines4-packed": "de0e6c2de43061fe3bf3420b7008b55788e640eaae282b522a3c6ab56d6ad9cf"
+    }
+  }
+}

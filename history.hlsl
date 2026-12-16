@@ -1632,7 +1632,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     HistorySample s = historySample(id.xy,n,fixedStats.xy);
     if (ZSR_RESOLVE_PHASE) {
         float2 auxGate = ambiguous.SampleLevel(lin,(id.xy+.5)/n,0);
-#ifdef ZSR_RESOLVE
+#if defined(ZSR_RESOLVE) && !defined(ZSR_LINES4)
         float3 bounded = boundHistory(id.xy,n,s.prior.rgb,auxGate.y);
         s.past = (bounded-s.base)*s.prior.a*trust*saturate(1.45-.68*s.a.z);
 #endif
@@ -1658,7 +1658,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         gate *= 1-(1-content)*.4*(1-diversity);
 #ifdef ZSR_LINES3
         float pin=screenPin(panel);
-        float4 fresh=recurrentPixel(s,q,measured,trust,diversity,auxGate,gate,fine,pin);
+        float4 fresh=recurrentPixel(s,q,measured,trust,diversity,auxGate,gate,fine,pin,id.xy,n);
         float activity=s.motion*strokes*(1.-pin);
         out_color[id.xy]=resolvePixel(fresh,src[id.xy],s.hold,activity,measured);
 #else
