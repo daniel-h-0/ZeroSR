@@ -466,7 +466,68 @@ def rotation_guard(call, tmp, height, test_half=False):
         print(height, mode, "turn passed, changed green samples", change, "periodic", periodic)
 
 
-def exercise(exe, shaders, src, tmp, precisions):
+def grid_guard(call, src, tmp, rgb, side):
+    """Check both depths, RGB phases, constant patches, replay and shape failures."""
+    from check import verify_crops
+    import grid
+
+    height = rgb.shape[1]
+    code = "15" if side == 3 else "20"
+    path = tmp / "input.rgba"
+    for suffix in ("", "Lite"):
+        model = src / "direct15" / f"Grid{code}{suffix}.g{code}"
+        weights, slopes = grid.read(model, side)
+        print("checking", model.name, flush=True)
+        rgb.tofile(path)
+        spatial = call("spatial", "compact", network=model)
+        verify_crops(rgb, spatial, side, len(weights),
+                     lambda crop: grid.reference(crop, side, weights, slopes))
+        del spatial
+
+        # A 16x16 mosaic covers all byte levels and a variety of colors.
+        # Check only interiors beyond the model's entire receptive field.
+        y, x = np.mgrid[:height, :rgb.shape[2]]
+        tile = (16 * (16*y//height) + 16*x//rgb.shape[2]).astype("u1")
+        mosaic = np.stack([tile, 255-tile, 73*tile, tile], axis=2)
+        mosaic.tofile(path)
+        flat = call("spatial", "compact", network=model)[0]
+        ys = (np.arange(16)*2+1)*height//32
+        xs = (np.arange(16)*2+1)*rgb.shape[2]//32
+        for dy in range(3):
+            for dx in range(3):
+                want = mosaic[ys[:, None], xs, :3]
+                got = flat[(ys[:, None]*side)//2+dy, (xs*side)//2+dx, :3]
+                np.testing.assert_array_equal(got, want)
+
+        # Whole-texel scrolls can bypass reconstruction. Use a perspective
+        # turn with subpixel displacement to exercise the temporal path.
+        yaw_frames(height).tofile(path)
+        current = call("spatial", "compact", network=model)
+        history = call("lines4", "compact", network=model)
+        if not np.array_equal(history[0], current[0]):
+            raise AssertionError("Grid history affected the first frame")
+        if np.count_nonzero(history[2:, ..., 1] != current[2:, ..., 1]) < 1000:
+            raise AssertionError("Grid history inactive during turn")
+        del current
+        resident = call("lines4", "wall-compact", network=model, height=height)
+        if not np.array_equal(history, resident):
+            raise AssertionError("Grid output changed across submissions")
+        del history, resident
+
+    call("spatial", "16", "Grid requires compact", network=model)
+    bad = tmp / f"invalid.g{code}"
+    text = model.read_text(encoding="ascii")
+    for content, problem in (
+        (text.replace("ZSG", "ZSR", 1), "architecture or scale"),
+        (text.splitlines()[0] + "\n", "invalid Grid coefficient"),
+        (text + "\n0", "trailing data"),
+    ):
+        bad.write_text(content, encoding="ascii")
+        call("spatial", "compact", problem, network=bad)
+    rgb.tofile(path)
+
+
+def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     sys.path.insert(0, str(src / "direct15"))
     from check import patterns, read, verify
 
@@ -532,6 +593,14 @@ def exercise(exe, shaders, src, tmp, precisions):
             changes += np.count_nonzero(diff)
             peak = max(peak, int(diff.max()))
         print(f"{model.name} {mode} fast vs compact: {changes} changed channels, peak {peak}")
+
+    if grid_only or "compact" in precisions:
+        for side in (3, 4):
+            rgb = patterns(side)
+            grid_guard(call, src, tmp, rgb, side)
+            del rgb
+        if grid_only:
+            return
 
     rgb = patterns()
     path = tmp / "input.rgba"
@@ -831,6 +900,7 @@ if __name__ == "__main__":
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--fast", action="store_true")
+    parser.add_argument("--grid-only", action="store_true", help="only run compact Grid checks")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         exercise(
@@ -839,4 +909,5 @@ if __name__ == "__main__":
             args.source.resolve(),
             Path(tmp),
             ["32", "16"] + (["fast", "compact"] if args.fast else []),
+            grid_only=args.grid_only,
         )

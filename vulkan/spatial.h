@@ -1,6 +1,7 @@
 #pragma once
 #include "coefficients.h"
 #include "commands.h"
+#include "direct15/grid.h"
 #include "direct15/model.h"
 
 namespace zsr {
@@ -30,6 +31,7 @@ struct Spatial : Commands, Scale {
     std::vector<Pass> net;
     Im luma = nullptr, mid = nullptr;
     bool direct = false;
+    bool sourceGrid = false;
     string precision;
     string convolution;
     unsigned w = 0, h = 0;
@@ -69,6 +71,33 @@ struct Spatial : Commands, Scale {
         require(bool(in.read(reinterpret_cast<char *>(a.data()), a.size() * 4)), "short CNN1 filter");
         for (float v : a) require(std::isfinite(v), "bad CNN1 coefficient");
     }
+    // One invocation computes all eight channels or all final phases.
+    // The cubic RGB base is reconstructed in the output shader. The
+    // intermediate ping-pong pair stays at the original input size.
+    void loadGrid(std::istream &in, VkFormat fmt) {
+        auto layers = direct15::readGrid(in, side);
+        Im pair[2]{};
+        Im prev = nullptr;
+        for (size_t i = 0; i < layers.size(); ++i) {
+            const auto &layer = layers[i];
+            const bool last = i + 1 == layers.size();
+            const unsigned padded = (layer.outputs + 3) / 4 * 4;
+            auto data = layer.slopes;
+            const size_t start = data.size();
+            const size_t rows = layer.weights.size() / layer.outputs;
+            data.resize(start + rows * padded);
+            for (size_t t = 0; t < rows; ++t)
+                std::copy_n(layer.weights.data() + t * layer.outputs, layer.outputs,
+                            data.data() + start + t * padded);
+            auto words = packedWeights(data);
+            Buf weights = buffer(words.size() * sizeof(uint32_t), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, words.data());
+            if (!last && !pair[i % 2]) pair[i % 2] = image(W, H, fmt, 2);
+            Im target = last ? mid : pair[i % 2];
+            string kernel = !i ? "GridFirst" : !last ? "GridHidden" : side == 3 ? "Grid15" : "Grid20";
+            net.push_back({kernel + "_compact", prev, target, nullptr, weights, Constants()});
+            prev = target;
+        }
+    }
     void model(const fs::path &path, const string &format) {
         const bool fast = format == "fast" || format == "compact";
         require(format == "16" || format == "32" || fast, "precision should be 16, 32, fast or compact");
@@ -84,6 +113,13 @@ struct Spatial : Commands, Scale {
         w = direct ? W / 2 : W;
         h = direct ? H / 2 : H;
         mid = image(X, Y, rgba);
+        sourceGrid = path.extension() == ".g15" || path.extension() == ".g20";
+        if (sourceGrid) {
+            require(path.extension() == (side == 4 ? ".g20" : ".g15"), "model and input scale differ");
+            require(format == "compact", "Grid requires compact");
+            loadGrid(in, fmt);
+            return;
+        }
         luma = image(w, h, fmt, 1);
         Im pair[2] = {image(w, h, fmt, 4), image(w, h, fmt, 4)};
         Im prev = luma;
@@ -117,6 +153,15 @@ struct Spatial : Commands, Scale {
         }
     }
     void spatial(Im input) {
+        if (sourceGrid) {
+            for (auto &p : net) {
+                const bool last = p.dest == mid;
+                const unsigned stride = last && side == 3 ? 2 : 1;
+                dispatch(p.shader, W / stride, H / stride,
+                         {{0, input}, {13, p.source}, {last ? 32u : 38u, p.dest}}, p.constants, p.coeff);
+            }
+            return;
+        }
         dispatch((direct ? "FoldY" : "LumaY") + precision, w, h, {{0, input}, {38, luma}});
         for (auto &p : net)
             dispatch(p.shader, w / 2, h, {{13, p.source}, {14, p.skip}, {38, p.dest}}, p.constants, p.coeff);

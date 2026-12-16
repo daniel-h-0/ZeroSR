@@ -118,15 +118,19 @@ def test(exe, path, side=3, candidate=None):
 
 
 def verify(xx, yy, weights):
+    side = {9: 3, 16: 4}[weights[-1].shape[0]]
+    verify_crops(xx, yy, side, len(weights), lambda crop: reference(crop, weights))
+
+
+def verify_crops(xx, yy, side, depth, predict):
     if np.any(yy[..., 3] != 255) or not np.all(yy[:4, :, :, :3] == xx[:4, :1, :1, :3]):
         raise AssertionError("flat color or alpha mismatch")
-    side = {9: 3, 16: 4}[weights[-1].shape[0]]
-    margin = side * (len(weights) + 1)
+    margin = side * (depth + 1)
     end_y, end_x = xx.shape[1] - 96, xx.shape[2] - 96
     for i in (4, 5, 6, 7):
         sums = []
         for y, x in [(0, 0), (0, end_x), (end_y, 0), (end_y, end_x), (120, 440)]:
-            p = reference(xx[i, y : y + 96, x : x + 96, :3].astype("f") / 255, weights)
+            p = predict(xx[i, y : y + 96, x : x + 96, :3].astype("f") / 255)
             ys, xs = y * side // 2, x * side // 2
             u = yy[i, ys : ys + 48 * side, xs : xs + 48 * side, :3]
             valid = (

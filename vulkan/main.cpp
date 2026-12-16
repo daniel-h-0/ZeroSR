@@ -8,7 +8,7 @@ static constexpr const char *usage =
     "usage: zsr [--input 540|720] [--half-controller|--packed-controller] [--sr-camera|--sr-field]\n"
     "           SHADERS MODEL CLIP MODE BACKEND OUTPUT|- PASSES [ABSOLUTE_DRIVER]\n"
     "       zsr --shader-stats SHADERS [--driver ABSOLUTE_DRIVER] KERNEL [KERNEL ...]\n"
-    "default: 540 for .z20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
+    "default: 540 for .z20 and .g20 files, 720 otherwise. Specify 540 for 2x CNN1, replay or HTP.\n"
     "mode: spatial, resolve, contour, resolve2, pivot, pivot2, lines (append -checked for 720p pair records or + for Detail or both)\n"
     "       lines-wide uses an independent wide search at either scale, with optional +\n"
     "       lines-bridge checks 720p motion pairs on two grids, with optional +\n"
@@ -18,6 +18,7 @@ static constexpr const char *usage =
     "--sr-camera or --sr-field writes the fitted camera or the camera and field per pair instead of RGBA\n"
     "--half-controller uses shaderFloat16 for the resolve2, pivot, pivot2 or lines networks\n"
     "--packed-controller uses shaderFloat16 for the lines3 or lines4 network and selected measurements\n"
+    "Grid .g15/.g20 models require compact or wall-compact.\n"
     "backend: 16, 32, fast, compact (GPU timestamps). Prefix with wall- for resident wall clock.\n"
     "         replay (correction stream), copy, copy-serial, dma, dma-serial (Android HTP context)";
 static void replay(int argc, char **argv) {
@@ -55,7 +56,8 @@ static void replay(int argc, char **argv) {
         }
     }
     require(argc == 8 || argc == 9, usage);
-    const Scale scale(height ? height : fs::path(argv[2]).extension() == ".z20" ? 540 : 720);
+    const auto extension = fs::path(argv[2]).extension();
+    const Scale scale(height ? height : (extension == ".z20" || extension == ".g20") ? 540 : 720);
     fs::path clip = argv[3];
     auto path = clip / "input.rgba";
     const size_t bytes = scale.inputBytes * 4;

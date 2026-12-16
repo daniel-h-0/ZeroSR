@@ -530,7 +530,7 @@ def main():
     parser.add_argument("--smooth", action="store_true", help="remove the sharp silhouettes and cables")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--all", action="store_true", help="run all turns in the selected set")
-    selection.add_argument("--case", type=int, default=0, metavar="INDEX",
+    selection.add_argument("--case", type=int, metavar="INDEX",
                            help="run one turn by its zero-based index within the selected set")
     series = parser.add_mutually_exclusive_group()
     series.add_argument("--diagonal", action="store_true", help="compare 59 and 60 on mixed-axis turns")
@@ -559,6 +559,10 @@ def main():
     parser.add_argument("--regions", action="store_true",
                         help="score RGB by geometrically visible history, including startup")
     args = parser.parse_args()
+    # Older argparse versions can treat explicit --case 0 as omitted
+    # when the default is also 0, bypassing the conflict with --all.
+    if args.case is None:
+        args.case = 0
     if (args.wide_search or args.bridge or args.both_bridges or args.lines2 or
             args.lines3 or args.lines4) and args.method != "lines":
         parser.error("wide search, bridges and --lines2 through --lines4 require --method lines")

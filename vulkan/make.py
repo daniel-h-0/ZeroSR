@@ -241,6 +241,10 @@ def build(src, out, dxc, validator):
         for backend in ("fast", "compact"):
             jobs.append((f"Cell4{b}_{backend}", "Cell", 4, b, 16))
 
+    # Grid jobs specialize by first-layer flag and square output phase count.
+    for tag, first, phases in [("First", 1, 0), ("Hidden", 0, 0), ("15", 0, 3), ("20", 0, 2)]:
+        jobs.append((f"Grid{tag}_compact", "Grid", first, phases, 16))
+
     def compile_one(job):
         name, entry, a, b, prec = job
         compact = name.endswith("_compact")
@@ -295,7 +299,11 @@ def build(src, out, dxc, validator):
             common.append("-enable-16bit-types")
         for prefix, start in [("t", 0), ("b", 24), ("u", 32), ("s", 48)]:
             common += [f"-fvk-{prefix}-shift", str(start), "0"]
-        cmd = common + [f"-D{k}={v}" for k, v in spec.items()] + ["-Fo", str(dest), str(half_file if controller else file)]
+        shader = half_file if controller else file
+        if entry == "Grid":
+            shader = Path(__file__).with_name("grid.hlsl")
+            spec = {"GRID_FIRST": a, "GRID_PHASES": b}
+        cmd = common + [f"-D{k}={v}" for k, v in spec.items()] + ["-Fo", str(dest), str(shader)]
         p = sp.run(cmd, check=False, capture_output=True, text=True)
         if p.returncode:
             raise RuntimeError(name + " " + (p.stderr + p.stdout)[:1200])

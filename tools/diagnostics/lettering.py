@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 COUNT = 24
+LABELS = ("glide", "reverse", "glide-pair", "reverse-pair")
 
 
 def hash_raw(path):
@@ -39,8 +40,12 @@ BOX = {
 }
 
 
+# The same compass, at the same x, with translucent strokes over scenery.
+STREET = (285, 291, 390, 27)
+
+
 def check_pair(on, off):
-    if on.get("labels") not in ("glide", "reverse") or off.get("labels") != "none":
+    if on.get("labels") not in LABELS or off.get("labels") != "none":
         raise ValueError("expected labelled capture first and clean capture second")
     if on.get("frames") != COUNT or not isinstance(on.get("route"), str) or not on["route"]:
         raise ValueError("missing capture identity")
@@ -62,12 +67,44 @@ def expand(mask):
     return np.logical_or.reduce([mid[:, :, i:i+w] for i in range(5)])
 
 
-def masks(label, painted, clean):
+def companion(painted, clean, pattern):
+    """Validate the lower glyph locations from the aligned upper reference alone."""
+    # The clouds on Squall can hide part of an ivory letter. Use other
+    # views of the same stroke, in reference space only. labels.lua moves
+    # by integral GUI units. Both scoring targets have two pixels per unit.
+    f = np.arange(COUNT)
+    if pattern == "glide-pair":
+        shift = -3*f
+    elif pattern == "reverse-pair":
+        shift = (6*(f-3).clip(0, 5) + 9*(f-8).clip(0, 4)
+                 - 3*(f-14).clip(0, 3) - 9*(f-17).clip(0, 6))
+    else:
+        raise ValueError("expected a paired compass pattern")
+    mask = np.abs(painted.astype(np.int16) - clean).max(axis=-1) > 2
+    offsets = 2*(shift.max() - shift)
+    width = mask.shape[2]
+    # Pad instead of wrapping edges. A single tick of incidental drift
+    # in the upper image cannot create an extra stroke in the lower one.
+    votes = np.zeros((mask.shape[1], width + offsets.max()), dtype=np.uint8)
+    for start, ink in zip(offsets, mask, strict=True):
+        votes[:, start:start+width] += ink
+    return np.stack([votes[:, start:start+width] >= 3 for start in offsets])
+
+
+def masks(label, painted, clean, *, upper=None):
     difference = np.abs(painted.astype(np.int16) - clean).max(axis=-1)
     visible = np.ones(COUNT, dtype=bool)
     if label == "caption":
         visible[8:12] = visible[20:] = False
     ink = difference > 9
+    if label == "street":
+        # A swinging lamp on Strider can change between the two runs.
+        # The capture places the glyphs on exactly the same pixel lattice.
+        if upper is None or upper.shape != ink.shape or upper.dtype != np.bool_:
+            raise ValueError("expected the matching upper compass mask")
+        ink &= upper
+    elif upper is not None:
+        raise ValueError("only the lower compass uses a companion mask")
     if label in ("dark", "small", "faint"):
         # These three strings never move. A swinging sign in Rush can
         # disagree across captures for a tick even with identical poses.
@@ -89,13 +126,12 @@ def masks(label, painted, clean):
     return region, lost
 
 
-def window(label, painted, clean, output, control=None):
-    region, lost = masks(label, painted, clean)
+def window(label, painted, clean, output, control=None, *, upper=None):
+    region, lost = masks(label, painted, clean, upper=upper)
     error = luma(output) - luma(painted)
     jump = np.abs(np.diff(error, axis=0))
     # Only links with two warm endpoints. The support follows the current
     # lettering, so an arriving edge counts even after a complete translation.
-
     def mae(values, support):
         return float(np.abs(values[support]).mean()) if np.any(support) else None
 
@@ -103,6 +139,9 @@ def window(label, painted, clean, output, control=None):
                links=int(region[5:].sum()), jump=mae(jump[4:], region[5:]),
                vacated=int(lost.sum()), vacated_mae=mae(error, lost),
                frame_mae=[mae(e, m) for e, m in zip(error, region, strict=True)])
+    if upper is not None:
+        raw = np.abs(painted.astype(np.int16) - clean).max(axis=-1) > 9
+        row["excluded"] = int((raw & ~upper).sum())
     if control is not None:
         # Differences can include changed camera decisions and incidental
         # capture drift. Compare them with the reference error above.
@@ -112,12 +151,21 @@ def window(label, painted, clean, output, control=None):
     return row
 
 
-def measure(painted, clean, output, control=None):
+def measure(painted, clean, output, control=None, *, pattern=None):
+    def crop(box):
+        x, y, w, h = box
+        return np.s_[:, 2*y:2*(y+h), 2*x:2*(x+w), :3]
+
     rows = {}
-    for tag, (x, y, w, h) in BOX.items():
-        key = np.s_[:, 2*y:2*(y+h), 2*x:2*(x+w), :3]
+    boxes = {**BOX, "street": STREET} if pattern is not None else BOX
+    for tag, box in boxes.items():
+        key = crop(box)
+        upper = None
+        if tag == "street":
+            top = crop(BOX["north"])
+            upper = companion(painted[top], clean[top], pattern)
         rows[tag] = window(tag, painted[key], clean[key], output[key],
-                           None if control is None else control[key])
+                           None if control is None else control[key], upper=upper)
     # Equal weight per kind of lettering, irrespective of its width.
     means = {field: float(np.mean([row[field] for row in rows.values()]))
              for field in ("mae", "jump")}
@@ -151,7 +199,8 @@ def main():
     for pred in (args.output, args.control):
         if pred is not None and any(pred.samefile(sources[side]) for side in ("painted", "clean")):
             raise ValueError("prediction must be separate from the reference")
-    result = measure(**{k: video(p) for k, p in sources.items()})
+    result = measure(**{k: video(p) for k, p in sources.items()},
+                     pattern=on["labels"] if on["labels"].endswith("-pair") else None)
     print(json.dumps(dict(route=on["route"], height=height, pattern=on["labels"], reference=args.reference,
                           sha256={k: hash_raw(p) for k, p in sources.items()}, **result),
                      indent=2, allow_nan=False))
