@@ -1,5 +1,9 @@
 # ZeroSR
 
+[**RC1 packages and checks**](distribution/README.md) · [Windows playback and streaming](distribution/windows.md) · [Android and Turnip](distribution/android.md) · [87 game cases](docs/progress/rc1/README.md)
+
+The RC1 window opens with stock and Grid on the same Lines 4 reconstruction. Press **F7** to restore the comparison or **F8** for Grid Lite. The Vulkan runner also reads and writes raw video through pipes. The earlier versioned downloads below keep their original controls.
+
 **[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.

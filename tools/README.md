@@ -1,5 +1,7 @@
 # ZeroSR tools
 
+[RC1](../distribution/README.md) combines the Windows viewer and Vulkan runner. **F7** selects stock and Grid, **F8** selects stock and Grid Lite. The earlier 0.11.0 download below has the older shortcuts.
+
 [Windows Vulkan replay kit](grid/README.md) includes Grid and Grid Lite at both scales, the stock and Sintel cores and compiled shaders. Use it on raw RGBA8 sequences.
 
 **[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.11.0) · [Arena controls](arena/README.md)
@@ -38,7 +40,7 @@ Use Windows x64 with Visual Studio C++ desktop tools and a Windows SDK. From the
 .\build\arena\live.exe
 ```
 
-To rebuild a portable archive, choose a new destination. The script builds from source and selects the executable, two launchers, guide, model notice, both models and required shaders. It excludes local add-ons, cache, screenshots, dumps, video paths and recordings.
+To rebuild a portable archive, choose a new destination. The script builds from source and selects the executable, two launchers, guide, model notice, eight model files and required shaders. It excludes local add-ons, cache, screenshots, dumps, video paths and recordings.
 
 ```powershell
 .\tools\arena\package.ps1 -Destination .\build\ZeroSR-Tools-Windows-x64.zip
