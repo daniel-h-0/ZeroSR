@@ -1,6 +1,8 @@
 """Independent spatial training inputs and integer-lattice checks. No movies or device needed."""
 
+import errno
 import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -60,6 +62,35 @@ class SintelSamples(unittest.TestCase):
             np.testing.assert_array_equal(one, two)
         with self.assertRaises(ValueError):
             list(sintel.patches(rgb[:, :180], np.random.default_rng(7)))
+
+    def test_retry_a_partly_consumed_read_on_a_mounted_volume(self):
+        class Busy(io.BytesIO):
+            requests = []
+
+            def readinto(self, block):
+                self.requests.append((self.tell(), len(block)))
+                if len(self.requests) == 1:
+                    return super().readinto(block[:137])
+                if len(block) > 4096:
+                    super().readinto(block[:11])
+                    raise OSError(errno.ENOMEM, "busy mount")
+                return super().readinto(block)
+
+        data = bytes(range(251)) * 4300
+        view = memoryview(bytearray(len(data)))
+        stream = Busy(data)
+        sintel.read_luma(stream, view, "train")
+        self.assertEqual(stream.requests[:4], [(0, 1 << 20), (137, 1 << 20), (137, 65536), (137, 4096)])
+        self.assertEqual(view.tobytes(), data)
+
+    def test_luma_read_errors_are_bounded(self):
+        for code, attempts in ((errno.EIO, 1), (errno.ENOMEM, 3)):
+            stream = io.BytesIO()
+            with patch.object(stream, "readinto", side_effect=OSError(code, "unavailable")) as read:
+                with self.assertRaises(OSError) as error:
+                    sintel.read_luma(stream, memoryview(bytearray(50)), "val")
+                self.assertEqual(error.exception.errno, code)
+                self.assertEqual(read.call_count, attempts)
 
     def test_sample_and_split_integrity(self):
         with tempfile.TemporaryDirectory() as folder:

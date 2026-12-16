@@ -5,6 +5,7 @@ keeps patches, receipts and weights in separate local output directories.
 """
 
 import argparse
+import errno
 import json
 from hashlib import sha256
 from io import BytesIO
@@ -97,6 +98,26 @@ def collect(root, destination, split):
     print(split, count, patch_hash)
 
 
+def read_luma(stream, view, split):
+    # On a busy mounted volume even a 1 MiB request can raise ENOMEM.
+    # Retry from the last confirmed byte with 64 KiB, then 4 KiB reads.
+    offset, step = 0, 1 << 20
+    while offset < len(view):
+        try:
+            size = stream.readinto(view[offset : offset + step])
+        except OSError as error:
+            if error.errno != errno.ENOMEM or step == 4096:
+                raise
+            stream.seek(offset)
+            step //= 16
+            continue
+        if not size:
+            raise ValueError(f"short {split} luma data")
+        offset += size
+    if stream.read(1):
+        raise ValueError(f"extra {split} luma data")
+
+
 def load(folder, split):
     """Verify the actual samples as well as the release and split recorded next to them."""
     _, count, source_hash, patch_hash = SPLITS[split]
@@ -108,18 +129,10 @@ def load(folder, split):
         raise ValueError(f"{split} source list or crop count changed")
     if sha256(b"".join(bytes.fromhex(records[name][0]) for name in names)).hexdigest() != source_hash:
         raise ValueError(f"{split} release digest changed")
-    # Bound reads on mounted volumes. A single 329 MiB read can fail under
-    # concurrent replays even when both the file and free memory look fine.
     data = np.empty((count, 1, SIZE, SIZE), np.uint8)
     view = memoryview(data).cast("B")
-    step = 1 << 20
     with path.open("rb") as stream:
-        for offset in range(0, len(view), step):
-            block = view[offset : offset + step]
-            if stream.readinto(block) != len(block):
-                raise ValueError(f"short {split} luma data")
-        if stream.read(1):
-            raise ValueError(f"extra {split} luma data")
+        read_luma(stream, view, split)
     if sha256(view).hexdigest() != patch_hash or receipt["sha256"] != patch_hash:
         raise ValueError(f"{split} luma data changed")
     return data
