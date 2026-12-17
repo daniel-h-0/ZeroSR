@@ -1,5 +1,9 @@
 # ZeroSR
 
+**[DroidDeck Zero 02 for Android](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-02)** · [No-root test](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/dd-zero-02/integration/droiddeck/TESTING.md) · [Android source and measurements](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/dd-zero-02/integration/droiddeck)
+
+Use **Lite + GPU** to try Grid Lite with ZeroFG. To isolate upscaling, switch frame generation off. The game integration uses injected sample positions for temporal reconstruction. On supported phones, **Zero Lab → Status** tests NPU upscaling and Neuron+ together before launching a game.
+
 **[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
