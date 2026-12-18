@@ -4,6 +4,10 @@
 
 Use **Lite + GPU** to try Grid Lite with ZeroFG. To isolate upscaling, switch frame generation off. The game integration uses injected sample positions for temporal reconstruction. On supported phones, **Zero Lab → Status** tests NPU upscaling and Neuron+ together before launching a game.
 
+**Development since Zero 02:** [status and known issues](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/5f6e75e2dcc44e1e12befd4f3f015631b49169bc/integration/droiddeck-dev/README.md) · [faster HTP contexts](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/5f6e75e2dcc44e1e12befd4f3f015631b49169bc/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/HTP.md) · [resolve tests and shader timings](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/5f6e75e2dcc44e1e12befd4f3f015631b49169bc/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/resolve_tests/README.md) · [Temporal Detail](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/5f6e75e2dcc44e1e12befd4f3f015631b49169bc/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/DETAIL.md). No newer build has been released. In that source the game layer switches itself off in at least one DXVK game, so no sample positions reach the temporal resolve there. The status note has the details.
+
+Branch [`codex/standalone-rc1`](https://github.com/daniel-h-0/ZeroSR/tree/codex/standalone-rc1) holds Grid and Grid Lite in Arena, a resident Vulkan upscaler for RGBA streams and packaging scripts for Windows and Android. Nothing built from it has been published.
+
 **[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
 ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
