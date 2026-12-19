@@ -212,3 +212,7 @@ Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.
 - [Android and Hexagon builds](vulkan/README.md#android-and-hexagon). The system, Turnip and Turnip plus HTP builds compiled. The optional [packed controller](vulkan/README.md#packed-controller) reduced register use in the offline Turnip compiler. End-to-end handheld timing is unverified.
 
 The gallery and PDF use OpenMW renders of *The Elder Scrolls III: Morrowind* and measured model outputs. Training data, full game recordings, drivers and vendor SDKs are separate.
+
+## License
+
+The project's own source is under [Apache-2.0 OR GPL-2.0-or-later](LICENSE.md), the dual license that ZeroFG and ZeroFG Neuron+ use. The model weights, the pictures, the PDF and the release downloads are outside that license.
