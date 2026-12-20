@@ -34,9 +34,9 @@ Start at **540p → 1080p** for a 2× network. At 720p that network outputs 1440
 .\live.exe --sr-lab .\clip 540 lines ZeroSR20.z20 candidate.rgba
 ```
 
-Compare `spatial\ZeroSR20.rgba` with `cores\candidate.rgba` for single-frame quality. Then compare `lines\ZeroSR20.rgba` with `lines\candidate.rgba` for the effect of the same temporal pipeline on each. All four paths are under `clip`. Use a unique filename stem per candidate. The [reader](../tools/arena/core_lab.h#L166-L201) takes a bare filename and checks size. Verify frame order separately.
+Compare `spatial\ZeroSR20.rgba` with `cores\candidate.rgba` for single-frame quality. Then compare `lines\ZeroSR20.rgba` with `lines\candidate.rgba` for the effect of the same temporal pipeline on each. All four paths are under `clip`. Use a unique filename stem per candidate. The [reader](../tools/arena/core_lab.h#L166-L199) takes a bare filename and checks size. Verify frame order separately.
 
-**Sanity check.** Copy the spatial ZeroSR20 stream to `cores\candidate.rgba` before the second command. On the 24-frame `gust-540` replay, the in-process and [external prediction](../tools/arena/core_lab.h#L241-L258) routes through Lines returned identical 199,065,600-byte streams. Both had SHA-256 `e6c9e4f2c873e919302f56e341a29b9e2dac5a564f871764c8763c8cd14dfc6f`. This validates the comparison path on that run. File replay excludes the candidate's inference cost, and `--sr-bench` requires an in-process model.
+**Sanity check.** Copy the spatial ZeroSR20 stream to `cores\candidate.rgba` before the second command. On the 24-frame `gust-540` replay, the in-process and [external prediction](../tools/arena/core_lab.h#L248-L260) routes through Lines returned identical 199,065,600-byte streams. Both had SHA-256 `e6c9e4f2c873e919302f56e341a29b9e2dac5a564f871764c8763c8cd14dfc6f`. This validates the comparison path on that run. File replay excludes the candidate's inference cost, and `--sr-bench` requires an in-process model.
 
 ## Recurrent model evaluation
 
@@ -46,13 +46,13 @@ Keep a spatial checkpoint and its recurrent counterpart. Measure both with the s
 
 ### Motion export from the arena
 
-The [field export](../tools/arena/core_lab.h#L273-L300) can supply a second motion source alongside any offline optical flow used for training. For a continuous 540p clip run
+The [field export](../tools/arena/core_lab.h#L277-L304) can supply a second motion source alongside any offline optical flow used for training. For a continuous 540p clip run
 
 ```powershell
 .\live.exe --sr-field .\clip 540 lines ZeroSR20.z20
 ```
 
-`clip\lines\ZeroSR20.field.f32` contains one record per adjacent pair, starting with frame 1 looking into frame 0. Each record has 16 little-endian float32 camera values followed by a row-major grid of four float32 values per 4 × 4 input cell. At 540p that's 240 × 135 cells and 518,464 bytes per pair. [The shader](../history.hlsl#L874-L881) stores backward X and Y in input pixels, a local matching error and the squared length of the final vector. The last two values are diagnostics. Neither is an occlusion mask.
+`clip\lines\ZeroSR20.field.f32` contains one record per adjacent pair, starting with frame 1 looking into frame 0. Each record has 16 little-endian float32 camera values followed by a row-major grid of four float32 values per 4 × 4 input cell. At 540p that's 240 × 135 cells and 518,464 bytes per pair. [The shader](../history.hlsl#L887-L890) stores backward X and Y in input pixels, a local matching error and the squared length of the final vector. The last two values are diagnostics. Neither is an occlusion mask.
 
 For a 2× prediction, interpolate the field at the corresponding pixel centers and double both displacement components before sampling the previous 1080p prediction. Test a known horizontal shift to check sign and units. This is the **refined ZeroSR field**. The optional [coarse ZeroFG records](pipeline.md#zerofg-motion-records) have a different layout and resolution.
 

@@ -914,7 +914,7 @@ The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone i
 
 ## Lines 4 history clipping
 
-Lines 4 now computes the [local color bound](../history.hlsl#L1456-L1475) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
+Lines 4 now computes the [local color bound](../history.hlsl#L1612-L1624) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
 
 ### Desktop output
 
