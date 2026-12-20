@@ -289,6 +289,14 @@ with a translating checker pattern behind the smooth oval, exposed error
 decreased but whole-frame error increased slightly (56.83 to 56.86
 for Bridge, 54.85 to 54.88 for Checked). Keep sharing opt-in.
 
+Add `--color` to include six color sequences held out during development.
+They cover a fixed camera, opposite pitch, a thin oval, and motion from
+3 to 42 pixels per frame along the horizontal axis. Both shared modes
+beat independent Lines 4 on exposed pixels in all six on the laptop.
+That result does not extend to every region. On the slow clip, Checked
+improved exposed MSE from 90.23 (independent) to 59.43, but its whole
+moving-frame MSE was 5.12 against 1.56 for independent Lines 4.
+
 ### Thor shared-motion results, 20 December 2026
 
 These measurements cover the first guard at `080806b`, before the

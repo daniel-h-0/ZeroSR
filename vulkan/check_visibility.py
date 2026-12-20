@@ -8,14 +8,29 @@ import tempfile
 import numpy as np
 
 
+# Held out while developing the search. Each tuple gives pitch in radians
+# per frame, horizontal and vertical displacement in 720p pixels per frame,
+# the oval's height/width ratio, and whether the foreground is striped.
+COLOR_SCENES = {
+    "diagonal": (-.008, -12.5, 22.3, 1.4, True),
+    "thin": (.009, -21.7, -2.5, 5., False),
+    "fast": (-.015, 42., 3.5, 1., True),
+    "slow": (.004, -3., 2.3, 1.6, False),
+    "up": (-.012, 0., -25., 1.2, True),
+    "fixed-camera": (0., 13.8, 0., 1.25, True),
+}
+
+
 def scene(height, shape):
     """Sample at pixel centers on each grid. Coordinates use source pixels."""
     y, x = np.ogrid[:height, :height*16//9]
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
+    pitch, dx, dy, aspect, stripes = COLOR_SCENES.get(
+        shape, (.0125, 20.25, -12., .91, shape == "striped"))
     frames, masks = [], []
     for i in range(6):
-        angle = (i-2.5)*.0125
+        angle = (i-2.5)*pitch
         sn, cs = np.sin(angle), np.cos(angle)
         depth = 755*cs - y*sn
         u, v = x*755/depth, (y*cs + 755*sn)*755/depth
@@ -29,14 +44,19 @@ def scene(height, shape):
             mask = (abs(a)<112.7) & (abs(b)<127.6)
             foreground = 132 + 74*np.sign(np.cos(a*.224)+.45*np.sin(b*.073))
         else:
-            a, b = x-(i-2)*20.25, y+(i-2.5)*12
-            mask = (a*.91)**2 + b**2 < 142**2
+            a, b = x-(i-2)*dx, y-(i-2.5)*dy
+            mask = (a*aspect)**2 + b**2 < 142**2
             foreground = 161 + 25*np.cos(a*.019) + 18*np.sin(b*.023)
-            if shape == "striped":
+            if stripes:
                 foreground += 36*np.sign(np.cos(.11*a-.13*b))
         light = np.where(mask, foreground, background)
         frame = np.empty((height, height*16//9, 4), dtype="u1")
-        frame[..., :3] = np.clip(np.rint(light), 0, 255)[..., None]
+        if shape in COLOR_SCENES:
+            chroma = np.where(mask, 29*np.cos(.02*a), 19*np.sin(.05*v+.07*u))
+            for c in range(3):
+                frame[..., c] = np.clip(np.rint(light + (c-1)*chroma), 0, 255)
+        else:
+            frame[..., :3] = np.clip(np.rint(light), 0, 255)[..., None]
         frame[..., 3] = 255
         frames.append(frame)
         masks.append(mask)
@@ -80,10 +100,14 @@ def main():
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both sides against controls")
+    parser.add_argument("--color", action="store_true", help="include six additional color scenes")
     args = parser.parse_args()
     failures = []
     print("shape profile exposed_MSE covered_MSE moving_MSE")
-    for shape in ("left", "right", "down", "smooth", "striped"):
+    shapes = ["left", "right", "down", "smooth", "striped"]
+    if args.color:
+        shapes.extend(COLOR_SCENES)
+    for shape in shapes:
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
         for profile in ("lines4-bridge", "lines-checked"):
