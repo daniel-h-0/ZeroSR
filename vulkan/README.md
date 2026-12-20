@@ -328,22 +328,24 @@ Build the host publisher from the [shared motion bench](https://github.com/danie
 and use its output directory as `$out`. From this repository run
 
 ```sh
-python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --check
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --color --stress --variants --check
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --color --stress --variants --transfer --temporal
 ```
 
-The five six-frame clips show a sliding rectangle or oval against a
-moving background. Only the scorer sees the 1080p mask. For every
-selected clip, `--check` requires Bridge and Checked to beat independent
-Lines 4 on exposed pixels, covered pixels and whole moving frames. Covered
-pixels must also beat spatial. Omit `--check` to print scores alone.
+Both commands start with five six-frame clips of rectangles or ovals.
+`--color` adds ten speeds and directions, `--stress` adds eight textured
+scenes and `--variants` adds eight recolored or softened versions.
+The second command adds 18 grayscale or filtered clips with `--transfer`.
+Only the 720p input gets softened. Only the scorer sees the 1080p mask.
 
-Add `--color` for ten more speeds, shapes and directions. Add `--stress`
-for eight independently moving objects on finely textured backgrounds.
-Add `--variants` for eight recolored or softened stress clips. The soft
-clips filter only the 720p input and keep the sharp 1080p reference.
-Use `--color --stress --variants` for all 31 or `--variants` alone for
-the five originals plus eight variants. See the
-[host results](#color-coverage-on-newly-visible-edges).
+`--check` requires Bridge and Checked to beat independent Lines 4 on exposed
+pixels, covered pixels and whole moving frames. Covered pixels must also
+beat spatial. Omit it to print scores alone. `--temporal` also reports
+mean squared changes in RGB error between consecutive warm frames,
+using the later frame’s exposed and covered regions. These columns do
+not affect `--check`. Add `--detail` to compare the three Detail (+)
+profiles against one another and plain spatial.
+See the [host results](#shared-motion-on-fine-and-soft-edges).
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
 exposed RGB MSE using the host mode 70 publisher. Arrows compare the
@@ -591,13 +593,50 @@ and softened inputs. Both modes improved over `36375d5` on all eight
 whole-frame scores. Independent Lines 4 still won on both grayscale
 clips and against Checked on one softened clip. It won on covered pixels
 in both softened clips. At `19f771e`, `--variants --check` reproduced
-these nine losses on the RTX.
+these nine losses on the RTX. [Fine and soft edges](#shared-motion-on-fine-and-soft-edges)
+reports the follow-up.
 
 In two RTX runs with the ABBA then BAAB protocol, median sign time
 changed by −0.01 and +0.05 ms for Bridge and rose by 0.06 ms for Checked.
 On the slow oval both modes added 0.03–0.04 ms, while independent Lines 4
 added 0.07–0.20 ms. In one turning panel run, Bridge rose from 4.18 to
 4.39 ms and Checked from 2.25 to 2.33 ms. Keep sharing opt-in.
+
+### Shared motion on fine and soft edges
+
+`133d58d` keeps contour smoothing when a shared hint loses a surface
+outside a fitted turn. It reduces the influence of changed taps on
+ambiguous textures and protects smooth pans above half a source pixel.
+
+On an RTX 3080 Laptop GPU and llvmpipe, both profiles passed all 31
+[generated clips](#checking-more-than-one-silhouette) and a separate
+sign replay using captured mode 70 records. These results use compact
+Grid15Lite, 720p → 1080p, without Detail. The commands above generate
+host records. Repeating the sign result requires the recorded pairs.
+
+| RTX RGB MSE | Independent Lines 4 | Bridge, `19f771e` → `133d58d` | Checked, `19f771e` → `133d58d` |
+| --- | ---: | ---: | ---: |
+| Gray patch, whole | 2.426 | 2.565 → 2.363 | 2.582 → 2.346 |
+| Gray patch, exposed | 78.50 | 52.49 → 70.36 | 48.66 → 69.16 |
+| Gray rising patch, whole | 2.333 | 2.431 → 2.325 | 2.432 → 2.325 |
+| Soft fast triangle, whole | 44.226 | 34.209 → 33.836 | 45.188 → 34.223 |
+| Soft triangle, covered | 212.43 | 212.72 → 200.70 | 213.03 → 202.46 |
+
+On the 18 extra clips both modes won whole-frame MSE. `--transfer --check`
+reports five losses to independent Lines 4 on both drivers. Both modes
+lost exposed pixels on `gray-slow-triangle` and `gray-spin-triangle`.
+Checked also lost covered pixels on `soft-roll-triangle`. Against
+`19f771e`, exposed MSE rose most on `gray-spin-patch` (+38.04 for Bridge,
++35.70 for Checked on RTX).
+
+Across all 50 RTX clips Bridge improved 44 whole-frame scores over
+`19f771e` and Checked improved 45. The rest tied. Both beat independent
+Lines 4 on whole-frame temporal error but lost on exposed temporal error
+in 25 clips each. With Detail enabled, whole-frame MSE rose over
+`19f771e` on six softened clips for Bridge and three for Checked.
+With Detail off, the RTX median rose by 0.01 ms for Bridge and 0.06 ms
+for Checked on the sign. Changes on the slow oval stayed within 0.02 ms
+(ABBA then BAAB).
 
 ## Compiled shader statistics
 
