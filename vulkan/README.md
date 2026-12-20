@@ -339,8 +339,11 @@ pixels must also beat spatial. Omit `--check` to print scores alone.
 
 Add `--color` for ten more speeds, shapes and directions. Add `--stress`
 for eight independently moving objects on finely textured backgrounds.
-Use `--check --color --stress` for all 23. See the
-[current host results](#color-coverage-on-newly-visible-edges).
+Add `--variants` for eight recolored or softened stress clips. The soft
+clips filter only the 720p input and keep the sharp 1080p reference.
+Use `--color --stress --variants` for all 31 or `--variants` alone for
+the five originals plus eight variants. See the
+[host results](#color-coverage-on-newly-visible-edges).
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
 exposed RGB MSE using the host mode 70 publisher. Arrows compare the
@@ -587,7 +590,8 @@ Eight extra RTX variants tested grayscale, green edges, channel rotation
 and softened inputs. Both modes improved over `36375d5` on all eight
 whole-frame scores. Independent Lines 4 still won on both grayscale
 clips and against Checked on one softened clip. It won on covered pixels
-in both softened clips. These variants are separate from `--stress`.
+in both softened clips. At `19f771e`, `--variants --check` reproduced
+these nine losses on the RTX.
 
 In two RTX runs with the ABBA then BAAB protocol, median sign time
 changed by −0.01 and +0.05 ms for Bridge and rose by 0.06 ms for Checked.

@@ -40,6 +40,39 @@ STRESS_SCENES = {
 }
 
 
+# Stress clips with the same geometry but different color or input sampling.
+VARIANTS = {
+    "gray-patch":           ("patch", "gray"),
+    "gray-rising-patch":    ("rising-patch", "gray"),
+    "green-patch":          ("patch", "green"),
+    "green-fast-panel":     ("fast-panel", "green"),
+    "rotate-slow-triangle": ("slow-triangle", "rotate"),
+    "rotate-turning-panel": ("turning-panel", "rotate"),
+    "soft-fast-triangle":   ("fast-triangle", "soft"),
+    "soft-triangle":        ("triangle", "soft"),
+}
+
+
+def transform(frame, kind):
+    """Transform one quantized RGB frame, preserving the silhouette and alpha."""
+    rgb = frame[..., :3].astype("f")
+    if kind == "rotate":
+        rgb = rgb[..., [1, 2, 0]]
+    elif kind == "soft":
+        # A five-tap low-pass filter with periodic borders, on the input only.
+        neighbors = sum(np.roll(rgb, k, axis=a) for k in (-1, 1) for a in (0, 1))
+        rgb = .6*rgb + .1*neighbors
+    elif kind in ("gray", "green"):
+        y = (rgb*np.array([.2126, .7152, .0722], dtype="f")).sum(-1, keepdims=True)
+        if kind == "green":
+            # Move red-blue contrast onto a green-magenta axis at fixed luma.
+            y = y + (rgb[..., 0:1]-rgb[..., 2:3])*np.array([-.7152, .2848, -.7152], dtype="f")
+        rgb = y
+    else:
+        raise ValueError(kind)
+    frame[..., :3] = np.clip(np.rint(rgb), 0, 255)
+
+
 def stress_frame(x, y, t, shape):
     """A finely textured background behind a separately moving object."""
     roll, px, py, dx, dy, kind, spin = STRESS_SCENES[shape]
@@ -77,8 +110,12 @@ def scene(height, shape):
     y, x = np.ogrid[:height, :height*16//9]
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
+    shape, variant = VARIANTS.get(shape, (shape, None))
     if shape in STRESS_SCENES:
         frames, masks = zip(*(stress_frame(x, y, i-2.5, shape) for i in range(6)))
+        if variant and (variant != "soft" or height == 720):
+            for frame in frames:
+                transform(frame, variant)
         return np.stack(frames), np.stack(masks)
     pitch, dx, dy, aspect, stripes = COLOR_SCENES.get(
         shape, (.0125, 20.25, -12., .91, shape == "striped"))
@@ -156,6 +193,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
     parser.add_argument("--stress", action="store_true", help="include eight finely textured backgrounds")
+    parser.add_argument("--variants", action="store_true", help="include eight recolored or softened stress clips")
     args = parser.parse_args()
     failures = []
     print("shape profile exposed_MSE covered_MSE moving_MSE")
@@ -164,6 +202,8 @@ def main():
         shapes.extend(COLOR_SCENES)
     if args.stress:
         shapes.extend(STRESS_SCENES)
+    if args.variants:
+        shapes.extend(VARIANTS)
     for shape in shapes:
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
