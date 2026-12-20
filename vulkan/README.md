@@ -291,7 +291,8 @@ mismatched endpoint checksums. For [paired comparisons](../tools/diagnostics/HIS
 keep the model and controller fixed and reset history on both sides.
 
 The [Thor comparison](#thor-coverage-on-fifty-clips) reports where
-sharing still loses to independent motion. The [timing replay](#thor-replay-with-deferred-color-fitting-20-december-2026)
+sharing still loses to independent motion. The [integrated replay](#combined-thor-replay-with-detail) checks
+Detail and the [isolated timing replay](#thor-replay-with-deferred-color-fitting-20-december-2026)
 measures the cost of color fitting on three clips.
 The [host tests](#color-coverage-on-newly-visible-edges) include additional
 color cases. The sections below follow the implementation history.
@@ -712,6 +713,29 @@ Independent Lines 4 occasionally varied on `thin` under concurrent
 Vulkan load. One comparison differed by one level in four channels.
 Eight isolated RTX runs per build with and without Detail gave one
 hash per profile.
+
+### Combined Thor replay with Detail
+
+The integrated `d473feb` includes both the Detail change and deferred
+color fitting. We compared it with `133d58d` in 122 launches on Adreno
+740 with DD-Turnip 1.7.0. Each of the following comparisons used compact
+Grid15Lite at 720p → 1080p with the same saved motion on both sides.
+
+* On all ten softened clips, both shared profiles with Detail beat the
+  earlier build and independent Lines 4+ on whole-frame RGB and temporal
+  error. On the soft triangle, whole-frame MSE fell from 32.44 to 15.44
+  for Bridge+ and 32.94 to 15.91 for Checked+.
+* Each lost exposed temporal error to Lines 4+ on five of ten. Checked+
+  also lost covered RGB error by 6.00 on the rolling soft triangle.
+  Against the earlier build, covered RGB error rose on seven clips for
+  Bridge+ and six for Checked+, by at most 0.30.
+* RGBA bytes matched across revisions for all 14 independent Detail
+  controls and both shared profiles on four low-contrast Detail controls
+  and six clips with Detail off.
+* With Detail off, the sign's median GPU time fell from 20.25 to 18.89 ms
+  for Bridge and 18.54 to 17.06 ms for Checked. Each result used 48 warm
+  frames per build and profile, excluding resets. The isolated test below
+  separates the timing change from the Detail update.
 
 ### Thor replay with deferred color fitting, 20 December 2026
 
