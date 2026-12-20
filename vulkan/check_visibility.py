@@ -53,15 +53,49 @@ VARIANTS = {
 }
 
 
-def transform(frame, kind):
+# Extra geometry and sampling checks. Reuse ten motions and add eight
+# combinations of camera roll, pan, object velocity and spin.
+GRAY_TRANSFER = {
+    "gray-turning-panel": STRESS_SCENES["turning-panel"],
+    "gray-fast-panel":    STRESS_SCENES["fast-panel"],
+    "gray-triangle":      STRESS_SCENES["triangle"],
+    "gray-fast-triangle": STRESS_SCENES["fast-triangle"],
+    "gray-slow-triangle": STRESS_SCENES["slow-triangle"],
+    "gray-panel":         STRESS_SCENES["panel"],
+    "gray-spin-patch":    (.006,  -3.2, 3.1, -1.85,  -.7, "patch",    -.011),
+    "gray-roll-patch":    (-.001, -3.2, 1.3,   3.8, 10.,  "patch",     .019),
+    "gray-spin-panel":    (-.012,  2.,  1.,   12.,   3.8, "panel",    -.03),
+    "gray-spin-triangle": (.0017, -1.3,  .8,  -7.,  20.,  "triangle",  .013),
+}
+
+# Each of the four adjacent samples has the specified weight. Clamp at
+# the image boundary to test a different prefilter from the periodic one.
+SOFT_TRANSFER = {
+    "soft-rising-patch":  (.13, STRESS_SCENES["rising-patch"]),
+    "soft-turning-panel": (.07, STRESS_SCENES["turning-panel"]),
+    "soft-slow-triangle": (.13, STRESS_SCENES["slow-triangle"]),
+    "soft-fast-panel":    (.07, STRESS_SCENES["fast-panel"]),
+    "soft-spin-triangle": (.09, (.0025,   .5, -1.,   -3.1,   9.5, "triangle",  .02)),
+    "soft-spin-panel":    (.11, (.0002,  1.7,  2.9,  18.,   -3.,  "panel",    -.04)),
+    "soft-spin-patch":    (.08, (-.001,  1.,   1.,   -4.5,  -3.3, "patch",     .005)),
+    "soft-roll-triangle": (.11, (-.0041,-4.,   3.1,  -1.85,  -.7, "triangle", -.011)),
+}
+
+
+def transform(frame, kind, weight=None):
     """Transform one quantized RGB frame, preserving the silhouette and alpha."""
     rgb = frame[..., :3].astype("f")
     if kind == "rotate":
         rgb = rgb[..., [1, 2, 0]]
     elif kind == "soft":
-        # A five-tap low-pass filter with periodic borders, on the input only.
-        neighbors = sum(np.roll(rgb, k, axis=a) for k in (-1, 1) for a in (0, 1))
-        rgb = .6*rgb + .1*neighbors
+        if weight is None:
+            # Original periodic five-tap filter.
+            neighbors = sum(np.roll(rgb, k, axis=a) for k in (-1, 1) for a in (0, 1))
+            weight = .1
+        else:
+            padded = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), mode="edge")
+            neighbors = padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]
+        rgb = (1-4*weight)*rgb + weight*neighbors
     elif kind in ("gray", "green"):
         y = (rgb*np.array([.2126, .7152, .0722], dtype="f")).sum(-1, keepdims=True)
         if kind == "green":
@@ -73,9 +107,9 @@ def transform(frame, kind):
     frame[..., :3] = np.clip(np.rint(rgb), 0, 255)
 
 
-def stress_frame(x, y, t, shape):
+def stress_frame(x, y, t, motion):
     """A finely textured background behind a separately moving object."""
-    roll, px, py, dx, dy, kind, spin = STRESS_SCENES[shape]
+    roll, px, py, dx, dy, kind, spin = motion
     sn, cs = np.float32(np.sin(t*roll)), np.float32(np.cos(t*roll))
     u, v = x*cs-y*sn-t*px, x*sn+y*cs-t*py
     grid = 10*np.tanh(3*np.sin(.042*u+.065*v)*np.cos(.125*v))
@@ -111,11 +145,17 @@ def scene(height, shape):
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
     shape, variant = VARIANTS.get(shape, (shape, None))
-    if shape in STRESS_SCENES:
-        frames, masks = zip(*(stress_frame(x, y, i-2.5, shape) for i in range(6)))
+    motion, weight = STRESS_SCENES.get(shape), None
+    if shape in GRAY_TRANSFER:
+        motion, variant = GRAY_TRANSFER[shape], "gray"
+    elif shape in SOFT_TRANSFER:
+        weight, motion = SOFT_TRANSFER[shape]
+        variant = "soft"
+    if motion is not None:
+        frames, masks = zip(*(stress_frame(x, y, i-2.5, motion) for i in range(6)))
         if variant and (variant != "soft" or height == 720):
             for frame in frames:
-                transform(frame, variant)
+                transform(frame, variant, weight)
         return np.stack(frames), np.stack(masks)
     pitch, dx, dy, aspect, stripes = COLOR_SCENES.get(
         shape, (.0125, 20.25, -12., .91, shape == "striped"))
@@ -154,6 +194,23 @@ def scene(height, shape):
     return np.stack(frames), np.stack(masks)
 
 
+def error_scores(image, truth, mask, temporal=False):
+    """RGB reconstruction error on warm frames, optionally its first difference."""
+    revealed = mask[:-1] & ~mask[1:]
+    covered = ~mask[:-1] & mask[1:]
+
+    def mse(residual, exposed, hidden):
+        error = np.mean(residual**2, axis=-1)
+        return error[exposed].mean(), error[hidden].mean(), error.mean()
+
+    residual = image[1:, ..., :3].astype("f") - truth[1:, ..., :3]
+    scores = mse(residual, revealed, covered)
+    if temporal:
+        # Both endpoints must be warm. Use the later frame's region.
+        scores += mse(np.diff(residual, axis=0), revealed[1:], covered[1:])
+    return scores
+
+
 def measure(args, root, shape):
     path = root / "input.rgba"
     scene(720, shape)[0].tofile(path)
@@ -165,22 +222,22 @@ def measure(args, root, shape):
     if motion.stat().st_size != 5*7392:
         raise RuntimeError("incomplete publication")
     truth, mask = scene(1080, shape)
-    revealed = mask[:-1] & ~mask[1:]
-    covered = ~mask[:-1] & mask[1:]
     model = Path(__file__).resolve().parents[1] / "direct15/Grid15Lite.g15"
     scores = {}
-    for name in ("spatial", "lines4", "lines4-bridge", "lines-checked"):
+    for profile in ("spatial", "lines4", "lines4-bridge", "lines-checked"):
+        name = profile + "+" if args.detail and profile != "spatial" else profile
         out = root / (name + ".rgba")
         subprocess.run([args.zsr, args.shaders, model, root, name, "compact", out, "1"],
                        check=True, stdout=subprocess.DEVNULL)
         image = np.fromfile(out, dtype="u1").reshape(truth.shape)
-        if name == "spatial":
+        # The spatial baseline has no Detail pass. With Detail enabled
+        # compare the shared startup frames to independent Lines 4+.
+        if name in ("spatial", "lines4+"):
             cold = image[0].copy()
         if not np.array_equal(cold, image[0]) or not np.all(image[..., 3] == 255):
             raise AssertionError((shape, name, "invalid startup or alpha"))
-        error = np.mean((image[1:, ..., :3].astype("f")-truth[1:, ..., :3])**2, axis=-1)
-        scores[name] = (error[revealed].mean(), error[covered].mean(), error.mean())
-        print(shape, name, *np.round(scores[name], 4), flush=True)
+        scores[profile] = error_scores(image, truth, mask, args.temporal)
+        print(shape, name, *np.round(scores[profile], 4), flush=True)
         out.unlink()
     return scores
 
@@ -194,9 +251,15 @@ def main():
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
     parser.add_argument("--stress", action="store_true", help="include eight finely textured backgrounds")
     parser.add_argument("--variants", action="store_true", help="include eight recolored or softened stress clips")
+    parser.add_argument("--transfer", action="store_true", help="include 18 additional grayscale and prefiltered clips")
+    parser.add_argument("--temporal", action="store_true", help="also report changes in error between warm frames")
+    parser.add_argument("--detail", action="store_true", help="enable Detail (+) on the three temporal profiles")
     args = parser.parse_args()
     failures = []
-    print("shape profile exposed_MSE covered_MSE moving_MSE")
+    header = "shape profile exposed_MSE covered_MSE moving_MSE"
+    if args.temporal:
+        header += " delta_exposed_MSE delta_covered_MSE delta_moving_MSE"
+    print(header)
     shapes = ["left", "right", "down", "smooth", "striped"]
     if args.color:
         shapes.extend(COLOR_SCENES)
@@ -204,15 +267,19 @@ def main():
         shapes.extend(STRESS_SCENES)
     if args.variants:
         shapes.extend(VARIANTS)
+    if args.transfer:
+        shapes.extend(GRAY_TRANSFER)
+        shapes.extend(SOFT_TRANSFER)
     for shape in shapes:
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
         for profile in ("lines4-bridge", "lines-checked"):
+            name = profile + "+" if args.detail else profile
             for column, region in enumerate(("exposed", "covered", "moving frames")):
                 if scores[profile][column] >= scores["lines4"][column]:
-                    failures.append((shape, profile, region + " vs independent Lines 4"))
+                    failures.append((shape, name, region + " vs independent Lines 4"))
             if scores[profile][1] >= scores["spatial"][1]:
-                failures.append((shape, profile, "covered vs spatial"))
+                failures.append((shape, name, "covered vs spatial"))
     if args.check and failures:
         raise AssertionError(failures)
 
