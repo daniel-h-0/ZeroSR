@@ -1177,11 +1177,39 @@ struct HistorySample {
 #define ZSR_COLOR 1
 #endif
 
+struct EdgeFit {
+    float2 luma;
+    float4 color; // RGB slope times confidence, then the predicted color component
+    bool green;
+};
+
+#ifdef ZSR_LINES
+// Project a two-tone step in the 3x3 patch onto the output pixel. The
+// bright fraction locates the step along the dominant axis. Return the
+// coverage, support for a single step, and its departure from an axis.
+float3 edgeCoverage(float2 moment, float fraction, float span, float2 offset) {
+    float major=max(abs(moment.x),abs(moment.y));
+    float minor=min(abs(moment.x),abs(moment.y));
+    float inv=rcp(max(.0001,major));
+    float distance=3.*(fraction-.5)+dot(moment,offset)*inv;
+    return float3(saturate(.5+1.45*distance),smoothstep(1.2,2.25,major/span),
+                  smoothstep(.08,.30,minor*inv));
+}
+
+float3 colorAxis(bool green) {
+    return green ? float3(-.5,1,-.5) : float3(1,0,-1);
+}
+#endif
+
 // The screen-space test needs only two low-resolution frames. A full
 // repeat can keep the reconstructed pixel without flow lookups or inference.
-float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 diagonal) {
-    diagonal=0;
-    float2 moment=0;
+float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
+    edge=(EdgeFit)0;
+#ifdef ZSR_LINES
+    float2 moment=0, low=1, high=-1;
+    float4 chromaMoment=0;
+    float3 colors=0, redBlue=0, greenMagenta=0;
+#endif
     float oldLow=1, oldHigh=-1;
     float neutral = 0;
 #ifdef ZSR_COLOR
@@ -1218,6 +1246,17 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 diagonal) {
 #endif
 #ifdef ZSR_LINES
         moment+=float2(i,j)*k;
+        // A moving color edge can disappear in luma. Reuse the same taps
+        // for two opponent axes, both insensitive to gray texture.
+        [branch] if (knob>0) {
+            float2 hue=float2(rgb.r-rgb.b,rgb.g-.5*(rgb.r+rgb.b));
+            low=min(low,hue);
+            high=max(high,hue);
+            chromaMoment+=float4(i,j,i,j)*hue.xxyy;
+            colors+=rgb;
+            redBlue+=rgb*hue.x;
+            greenMagenta+=rgb*hue.y;
+        }
 #endif
 #ifdef ZSR_COLOR
         dim=max(dim,min(k,other));
@@ -1258,28 +1297,42 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 diagonal) {
     panel = float4(span,(hi+first)-neutral,0,0);
 #endif
 #ifdef ZSR_LINES
-    // A coarse motion cell may straddle a diagonal stroke. Reuse the nine
-    // current samples to estimate its two-tone coverage at this output
-    // pixel. Three times the bright fraction minus half the box width
-    // estimates the offset of the step in source pixels.
-    // Project the subpixel phase on the same (major-axis) scale.
-    [branch] if (knob>0 && fixedMax>.06 && span>.15 && separation>.5) {
-        float major=max(abs(moment.x),abs(moment.y));
-        float minor=min(abs(moment.x),abs(moment.y));
-        float inv=rcp(max(.0001,major));
-        float phase=dot(moment,(p+.5)*size/n-cell-.5)*inv;
-        float distance=3.*((sum/9.-lo)/span-.5)+phase;
-        // A clean two-tone edge has its own support even when it moves
-        // onto a flat patch. For a mixed footprint keep the old contrast
-        // test so revealed texture and overlapping edges stay protected.
-        float oldSpan=oldHigh-oldLow;
-        float evidence=max(smoothstep(.90,.98,separation),
-            smoothstep(.04,.09,oldSpan)*(1.-smoothstep(.18,.30,oldSpan)));
-        float strength=smoothstep(.15,.27,span)*smoothstep(.5,.7,separation);
-        strength*=smoothstep(1.2,2.25,major/span)*smoothstep(.08,.30,minor*inv);
-        // Bound the luma step used for the correction at very high contrast.
-        strength*=min(1.,.375/span);
-        diagonal=float2(first+lo+span*saturate(.5+1.45*distance),strength*evidence);
+    [branch] if (knob>0 && fixedMax>.06) {
+        float2 offset=(p+.5)*size/n-cell-.5;
+        [branch] if (span>.15 && separation>.5) {
+            float3 fit=edgeCoverage(moment,(sum/9.-lo)/span,span,offset);
+            // A clean edge can move onto a flat patch. For mixed edges
+            // require supporting contrast in the previous frame.
+            float oldSpan=oldHigh-oldLow;
+            float evidence=max(smoothstep(.90,.98,separation),
+                smoothstep(.04,.09,oldSpan)*(1.-smoothstep(.18,.30,oldSpan)));
+            float strength=smoothstep(.15,.27,span)*smoothstep(.5,.7,separation);
+            strength*=fit.y*fit.z*min(1.,.375/span);
+            edge.luma=float2(first+lo+span*fit.x,strength*evidence);
+        }
+
+        // Use the stronger color step. Projecting its RGB cross-products
+        // onto that axis gives the second moment without another sample.
+        float2 range=high-low;
+        float width=max(range.x,range.y);
+        [branch] if (width>.20) {
+            bool green=range.y>range.x;
+            float3 axis=colorAxis(green);
+            float3 product=green ? greenMagenta : redBlue;
+            float a=green ? low.y : low.x, b=green ? high.y : high.x;
+            float total=dot(colors,axis), squares=dot(product,axis);
+            float residual=(a+b)*total-squares-9.*a*b;
+            float clean=saturate(1.-4.*residual/(9.*width*width));
+            float2 normal=green ? chromaMoment.zw : chromaMoment.xy;
+            float3 fit=edgeCoverage(normal,(total/9.-a)/width,width,offset);
+            float weight=smoothstep(.20,.32,width)*smoothstep(.60,.90,clean)*fit.y;
+            // Fit each channel to the same coverage. Bound the slope
+            // where the colors differ little along the selected axis.
+            float variance=max(.003,squares-total*total/9.);
+            float3 gain=clamp((product-colors*total/9.)/variance,-1.5,1.5);
+            edge.green=green;
+            edge.color=float4(.65*gain*weight,a+width*fit.x);
+        }
     }
 #endif
     netChange = abs(netChange);
@@ -1288,8 +1341,8 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 diagonal) {
 }
 
 float3 fixedError(int2 p, float2 n) {
-    float4 unused; float2 diagonal;
-    return fixedPatch(p,n,unused,diagonal).xyz;
+    float4 unused; EdgeFit edge;
+    return fixedPatch(p,n,unused,edge).xyz;
 }
 
 float repeatWeight(float maxChange, float trust) {
@@ -1660,9 +1713,16 @@ float4 resolvePixel(float4 fresh, float4 prior, float hold, float activity, floa
 #endif
 
 #ifdef ZSR_LINES
-// Correct luma only, leaving the resolved chroma and control channel intact.
 float3 diagonalLuma(float3 rgb, float2 fit) {
     return rgb+fit.y*(fit.x-dot(rgb,K709));
+}
+
+// Registered surfaces keep their temporal color. Only a rejected fit
+// needs a color estimate made entirely from the current input.
+float3 revealedEdge(float3 rgb, EdgeFit edge) {
+    rgb=diagonalLuma(rgb,edge.luma);
+    float signal=dot(rgb,colorAxis(edge.green));
+    return rgb+edge.color.rgb*(edge.color.w-signal);
 }
 
 // At a fractional footprint, bilinear interpolation can pull the old
@@ -1700,6 +1760,10 @@ float3 revealedColor(float2 uv, float3 base) {
     // On an otherwise stationary surface, a changed corner alone
     // should not pull the whole footprint toward the moving neighbor.
     contrast*=saturate(3.*changedArea);
+    // On a textured prior the changed taps can just be a shifted pattern.
+    // Keep the original correction for flat patches and strong edges.
+    float oldSpan=oldHigh-oldLow;
+    contrast*=1.-smoothstep(.10,.20,oldSpan)*(1.-smoothstep(.25,.40,oldSpan));
     float3 fresh=base+1.44*contrast*(1.-support)*(sum-support*base);
 
     // Both sides may have changed. A nearly flat old patch can reveal a
@@ -1740,8 +1804,8 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
 #endif
     float4 panel;
-    float2 diagonal;
-    float4 fixedStats = fixedPatch(id.xy,n,panel,diagonal);
+    EdgeFit edge;
+    float4 fixedStats = fixedPatch(id.xy,n,panel,edge);
     float trust = dep[int2(0,0)];
 #ifdef ZSR_RESOLVE
     const float floorRatio = .819;
@@ -1817,7 +1881,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
             }
             [branch] if (lost) {
                 float3 fresh=revealedColor(uv,showA[id.xy].rgb);
-                out_color[id.xy]=float4(diagonalLuma(fresh,diagonal),1);
+                out_color[id.xy]=float4(revealedEdge(fresh,edge),1);
                 return;
             }
         }
@@ -1854,7 +1918,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         float pin=screenPin(panel);
         float4 fresh=recurrentPixel(s,q,measured,trust,diversity,auxGate,gate,fine,pin,id.xy,n);
         float activity=s.motion*strokes*(1.-pin);
-        fresh.rgb=diagonalLuma(fresh.rgb,diagonal);
+        fresh.rgb=diagonalLuma(fresh.rgb,edge.luma);
         out_color[id.xy]=resolvePixel(fresh,src[id.xy],s.hold,activity,measured);
 #else
         float alpha = 1-trust*gate*max(fine,auxGate.y);
@@ -1897,7 +1961,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
             float certainty = limitLine(q,s,guide,gate*accept,trust,rgb,alpha);
             activity = max(activity,.30*certainty);
         }
-        rgb=diagonalLuma(rgb,diagonal);
+        rgb=diagonalLuma(rgb,edge.luma);
 #endif
         out_color[id.xy] = resolvePixel(float4(rgb,alpha),src[id.xy],s.hold,activity,measured);
 #else
