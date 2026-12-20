@@ -268,6 +268,8 @@ The five six-frame clips sample a pitched camera behind a sliding
 rectangle or an oval. The mask comes from the 1080p geometry and stays
 with the scorer. The check requires exposed pixels to match or beat
 independent Lines 4 and covered pixels to beat spatial on every clip.
+On the five original clips, Lines 4 Bridge must also beat independent
+Lines 4 on covered pixels and across the full moving frames.
 Omit `--check` to report the measurements for an older build.
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
@@ -289,13 +291,9 @@ with a translating checker pattern behind the smooth oval, exposed error
 decreased but whole-frame error increased slightly (56.83 to 56.86
 for Bridge, 54.85 to 54.88 for Checked). Keep sharing opt-in.
 
-Add `--color` to include six color sequences held out during development.
-They cover a fixed camera, opposite pitch, a thin oval, and motion from
-3 to 42 pixels per frame along the horizontal axis. Both shared modes
-beat independent Lines 4 on exposed pixels in all six on the laptop.
-That result does not extend to every region. On the slow clip, Checked
-improved exposed MSE from 90.23 (independent) to 59.43, but its whole
-moving-frame MSE was 5.12 against 1.56 for independent Lines 4.
+Add `--color` for ten color sequences. The first six were held out for
+the foreground search. Four more test the diagonal fit on a wider striped
+oval, reversed motion, slow stripes and a faster leftward slide.
 
 ### Thor shared-motion results, 20 December 2026
 
@@ -389,6 +387,72 @@ frames. They cover the Vulkan runner, separate from the DSP and display.
 The updated Checked block medians differed (15.57 and 17.51 ms).
 The timing improvement for Bridge on this sequence does not imply
 a general speedup. Keep both shared modes opt-in.
+
+### Diagonal coverage in shared motion
+
+A shared motion cell can cross a silhouette. On a high-contrast,
+near-binary diagonal, estimate the edge normal from the first luma
+moment of the existing 3×3 patch. The bright fraction gives a position
+within that patch. Project the output pixel onto the normal to estimate
+its coverage. Blend up to 65% of the resulting luma into the current
+prediction, with less weight on ambiguous edges or a flat previous
+patch. The fit uses the existing resolve taps and keeps the motion
+record, network, dispatch count and independent path selection unchanged.
+
+On an RTX 3080 Laptop GPU, both shared modes reduced covered and
+whole-frame RGB MSE against ZeroSR `27a2385` on all 15 visibility clips
+and the moving sign. These are synthetic 720p to 1080p replays with
+compact Grid15Lite. Independent Lines 4 pixels matched the old output
+byte for byte on the original 12 clips.
+
+| Host measurement | Independent Lines 4 | Bridge before → after | Checked before → after |
+| --- | ---: | ---: | ---: |
+| Smooth oval, covered | 10.934 | 12.695 → 9.136 | 13.122 → 9.655 |
+| Striped oval, covered | 38.378 | 44.744 → 37.285 | 44.994 → 37.375 |
+| Down, moving frames | 16.071 | 16.185 → 16.027 | 16.489 → 16.368 |
+
+Both shared modes beat independent Lines 4 on exposed pixels in all
+16 clips, though exposure error sometimes rose against the previous
+shared build. On the slow color clip Bridge went from 53.70 to 55.02
+on exposed pixels, against 90.23 for independent. Whole-frame error
+there still favored independent at 1.564 against 1.583 for Bridge and
+5.109 for Checked. Independent also had lower whole-frame error on
+the fixed-camera and slow striped clips, and lower covered error on
+the fast striped clip. Keep sharing opt-in.
+
+In a separate sign replay on that laptop, median Vulkan time for Bridge
+changed from 2.322 to 2.336 ms. Checked rose from 1.482 to 1.586 ms.
+The NVIDIA driver reported 128 → 168 registers for `LineHistoryResolve`
+and 255 for both builds of `Line4HistoryResolve`. Timings cover 96
+moving frames per version in four blocks each (ABBA then BAAB), skipping
+the first pass, startup and cuts. They exclude motion publication.
+
+### Thor diagonal coverage replay, 20 December 2026
+
+Replayed the moving sign and five original silhouettes on Adreno 740
+with DD-Turnip 1.7.0 and the same 720p to 1080p compact Grid15Lite setup.
+Each clip reused a single mode 70 motion stream across the shared arms.
+The sign used captured DSP output. The other five used the host publisher.
+All 36 outputs had opaque alpha and matched spatial on startup and cuts.
+
+| Thor RGB MSE | Independent Lines 4 | Bridge before → after | Checked before → after |
+| --- | ---: | ---: | ---: |
+| Smooth oval, covered | 10.912 | 12.673 → 9.045 | 13.157 → 9.538 |
+| Striped oval, covered | 38.208 | 44.778 → 37.500 | 45.067 → 37.617 |
+| Down, moving frames | 16.105 | 16.183 → 16.027 | 16.497 → 16.375 |
+| Sign, moving frames | 17.294 | 16.712 → 16.517 | 17.170 → 16.933 |
+
+Bridge beat independent Lines 4 on exposed pixels, covered pixels and
+moving frames in all six clips. Checked still trailed independent Lines 4
+on covered pixels and moving frames for left, right and down. On the
+smooth oval, Bridge exposed error rose from 9.077 to 9.144, below 12.429
+for independent Lines 4.
+
+For the sign, Bridge median GPU time rose from 18.455 to 18.555 ms and
+p95 from 22.584 to 22.614 ms. Both builds allocated 104,946,432 Vulkan
+bytes. This offscreen ABBA test included 48 moving frames per build
+after excluding each block’s first pass, startup and cuts. It measures
+GPU replay and leaves game performance and display pacing untested.
 
 ## Compiled shader statistics
 

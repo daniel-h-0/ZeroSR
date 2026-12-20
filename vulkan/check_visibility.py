@@ -8,7 +8,7 @@ import tempfile
 import numpy as np
 
 
-# Held out while developing the search. Each tuple gives pitch in radians
+# The first six were held out for the search. Each tuple gives pitch in radians
 # per frame, horizontal and vertical displacement in 720p pixels per frame,
 # the oval's height/width ratio, and whether the foreground is striped.
 COLOR_SCENES = {
@@ -18,6 +18,11 @@ COLOR_SCENES = {
     "slow": (.004, -3., 2.3, 1.6, False),
     "up": (-.012, 0., -25., 1.2, True),
     "fixed-camera": (0., 13.8, 0., 1.25, True),
+    # Additional directions and speeds held out for the diagonal fit.
+    "wide-striped": (.010, 11., 11., .6, True),
+    "up-left": (-.005, -13., -7., .9, False),
+    "slow-striped": (-.003, -4.6, 2.6, 2., True),
+    "fast-left": (.015, -30., 4.2, 1.3, False),
 }
 
 
@@ -100,7 +105,7 @@ def main():
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both sides against controls")
-    parser.add_argument("--color", action="store_true", help="include six additional color scenes")
+    parser.add_argument("--color", action="store_true", help="include additional color scenes")
     args = parser.parse_args()
     failures = []
     print("shape profile exposed_MSE covered_MSE moving_MSE")
@@ -115,6 +120,13 @@ def main():
                 failures.append((shape, profile, "exposed vs independent Lines 4"))
             if scores[profile][1] >= scores["spatial"][1]:
                 failures.append((shape, profile, "covered vs spatial"))
+        # On the five development scenes, Bridge also needs to win on
+        # newly covered pixels and across all moving frames. Report these
+        # comparisons for the wider color sweep without assuming a win.
+        if shape not in COLOR_SCENES:
+            for column, region in ((1, "covered"), (2, "moving frames")):
+                if scores["lines4-bridge"][column] >= scores["lines4"][column]:
+                    failures.append((shape, "lines4-bridge", region + " vs independent Lines 4"))
     if args.check and failures:
         raise AssertionError(failures)
 

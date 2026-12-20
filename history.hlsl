@@ -1174,12 +1174,15 @@ struct HistorySample {
 
 // The screen-space test needs only two low-resolution frames. A full
 // repeat can keep the reconstructed pixel without flow lookups or inference.
-float4 fixedPatch(int2 p, float2 n, out float4 panel) {
+float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 diagonal) {
+    diagonal=0;
+    float2 moment=0;
+    float oldLow=1, oldHigh=-1;
     float neutral = 0;
 #ifdef ZSR_COLOR
     // Contrast and correlation at the same screen location in both frames.
     float3 diffMoment=0;
-    float dim=0,oldLow=1,oldHigh=-1;
+    float dim=0;
 #endif
     float2 size; area_tex.GetDimensions(size.x,size.y);
     int2 cell = int2(((p+0.5)/n)*size);
@@ -1203,10 +1206,15 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel) {
         neutral = max(neutral,k-chroma);
 #endif
         if (j==-1 && i==-1) first=k;
-#ifdef ZSR_COLOR
+#if defined(ZSR_COLOR) || defined(ZSR_LINES)
         float diffY=dot(difference,K709);
         float other=k-diffY;
         oldLow=min(oldLow,other);oldHigh=max(oldHigh,other);
+#endif
+#ifdef ZSR_LINES
+        moment+=float2(i,j)*k;
+#endif
+#ifdef ZSR_COLOR
         dim=max(dim,min(k,other));
 #endif
         k -= first;
@@ -1244,14 +1252,36 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel) {
 #else
     panel = float4(span,(hi+first)-neutral,0,0);
 #endif
+#ifdef ZSR_LINES
+    // A coarse motion cell may straddle a diagonal stroke. Reuse the nine
+    // current samples to estimate its two-tone coverage at this output
+    // pixel. Three times the bright fraction minus half the box width
+    // estimates the offset of the step in source pixels.
+    // Project the subpixel phase on the same (major-axis) scale.
+    [branch] if (knob>0 && fixedMax>.06 && span>.15 && separation>.5) {
+        float major=max(abs(moment.x),abs(moment.y));
+        float minor=min(abs(moment.x),abs(moment.y));
+        float inv=rcp(max(.0001,major));
+        float phase=dot(moment,(p+.5)*size/n-cell-.5)*inv;
+        float distance=3.*((sum/9.-lo)/span-.5)+phase;
+        // A flat prior often means newly revealed background. Keep the
+        // reveal rule there. On a busy prior require a clean two-tone edge.
+        float oldSpan=oldHigh-oldLow;
+        float evidence=smoothstep(.04,.09,oldSpan)*
+            max(smoothstep(.86,.97,separation),1.-smoothstep(.18,.30,oldSpan));
+        float strength=smoothstep(.15,.27,span)*smoothstep(.5,.7,separation);
+        strength*=smoothstep(1.2,2.25,major/span)*smoothstep(.10,.30,minor*inv);
+        diagonal=float2(first+lo+span*saturate(.5+1.45*distance),.65*strength*evidence);
+    }
+#endif
     netChange = abs(netChange);
     return float4(fixedErr,fixedMax,separation*smoothstep(.025,.14,span),
                   max(netChange.r,max(netChange.g,netChange.b))/9);
 }
 
 float3 fixedError(int2 p, float2 n) {
-    float4 unused;
-    return fixedPatch(p,n,unused).xyz;
+    float4 unused; float2 diagonal;
+    return fixedPatch(p,n,unused,diagonal).xyz;
 }
 
 float repeatWeight(float maxChange, float trust) {
@@ -1619,6 +1649,11 @@ float4 resolvePixel(float4 fresh, float4 prior, float hold, float activity, floa
 #endif
 
 #ifdef ZSR_LINES
+// Correct luma only, leaving the resolved chroma and control channel intact.
+float3 diagonalLuma(float3 rgb, float2 fit) {
+    return rgb+fit.y*(fit.x-dot(rgb,K709));
+}
+
 // Shared 32-pixel motion can span a moving silhouette. A local fit that
 // follows the camera is usually still useful during a pan. Override it
 // only if the registration and the reprojected color also fail, and the
@@ -1701,7 +1736,8 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
 #endif
     float4 panel;
-    float4 fixedStats = fixedPatch(id.xy,n,panel);
+    float2 diagonal;
+    float4 fixedStats = fixedPatch(id.xy,n,panel,diagonal);
     float trust = dep[int2(0,0)];
 #ifdef ZSR_RESOLVE
     const float floorRatio = .819;
@@ -1762,7 +1798,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
     [branch] if (knob>0 && fixedStats.y>.06 && fixedStats.z<.96) {
         [branch] if (lostSurface(s,fixedStats,panel.x)) {
-            out_color[id.xy]=float4(revealedColor(s),1);
+            out_color[id.xy]=float4(diagonalLuma(revealedColor(s),diagonal),1);
             return;
         }
     }
@@ -1797,6 +1833,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         float pin=screenPin(panel);
         float4 fresh=recurrentPixel(s,q,measured,trust,diversity,auxGate,gate,fine,pin,id.xy,n);
         float activity=s.motion*strokes*(1.-pin);
+        fresh.rgb=diagonalLuma(fresh.rgb,diagonal);
         out_color[id.xy]=resolvePixel(fresh,src[id.xy],s.hold,activity,measured);
 #else
         float alpha = 1-trust*gate*max(fine,auxGate.y);
@@ -1839,6 +1876,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
             float certainty = limitLine(q,s,guide,gate*accept,trust,rgb,alpha);
             activity = max(activity,.30*certainty);
         }
+        rgb=diagonalLuma(rgb,diagonal);
 #endif
         out_color[id.xy] = resolvePixel(float4(rgb,alpha),src[id.xy],s.hold,activity,measured);
 #else
