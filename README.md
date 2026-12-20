@@ -48,15 +48,14 @@ as scenery.
 ## Shared motion
 
 Independent motion is the default. The [720p adapter](vulkan/README.md#optional-zerofg-motion)
-can reuse Neuron+ motion between two real frames. In the
-[Thor replay](vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026),
-Lines 4 Bridge reduced error on exposed pixels, covered pixels and whole moving
-frames against independent Lines 4 on six synthetic clips. A
-[newer edge fit](vulkan/README.md#color-coverage-on-newly-visible-edges)
-won on all three measures in 24 replays on RTX and llvmpipe. Independent
-motion still handles some grayscale and softened edges better. These
-tests use the fixed Grid15Lite model. DroidDeck’s continuous scaler
-uses a separate path.
+can reuse Neuron+ motion between real frames. On 31 generated clips and one
+recorded motion replay, both shared profiles beat independent Lines 4 on
+newly exposed pixels, covered pixels and whole moving frames on RTX and
+llvmpipe. On 18 [additional clips](vulkan/README.md#shared-motion-on-fine-and-soft-edges),
+both improved whole-frame error, with five regional losses across the two
+profiles. Independent motion remains a useful comparison on grayscale and
+softened edges. These tests use fixed Grid15Lite. DroidDeck’s continuous
+scaler uses a separate path.
 
 ## Tools
 
