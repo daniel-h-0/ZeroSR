@@ -1742,7 +1742,7 @@ float3 revealedEdge(float3 rgb, float2 edge, int2 p, float2 n) {
 // At a fractional footprint, bilinear interpolation can pull the old
 // silhouette back into view even after rejecting temporal history.
 // First favor changed taps when part of the footprint remained stable.
-float3 revealedColor(float2 uv, float3 base) {
+float3 revealedColor(float2 uv, float3 base, out float flat) {
     float2 size; area_tex.GetDimensions(size.x,size.y);
     float2 pos=uv*size-.5;
     float2 f=frac(pos);
@@ -1768,16 +1768,21 @@ float3 revealedColor(float2 uv, float3 base) {
         low=min(low,change);
         high=max(high,change);
     }
-    // Cancel the normalization by support against 4*s*(1-s). The
-    // correction is a convex blend capped at 36%, including at zero.
     float contrast=smoothstep(.08,.36,high-low)*(1.-smoothstep(.02,.07,low));
     // On an otherwise stationary surface, a changed corner alone
     // should not pull the whole footprint toward the moving neighbor.
     contrast*=saturate(3.*changedArea);
     // On a textured prior the changed taps can just be a shifted pattern.
-    // Keep the original correction for flat patches and strong edges.
     float oldSpan=oldHigh-oldLow;
     contrast*=1.-smoothstep(.10,.20,oldSpan)*(1.-smoothstep(.25,.40,oldSpan));
+
+    // On a flat prior a few changed taps can belong to the neighboring
+    // surface. Favor changed taps only on their side of the edge.
+    flat=1.-smoothstep(.003,.018,oldSpan);
+    float visible=smoothstep(.25,.75,support);
+    contrast*=lerp(1.,1.25*visible,flat);
+    // Cancel the division by support. The blend weight is at most
+    // 1.44 * 1.25 * support * (1 - support), hence at most 45%.
     float3 fresh=base+1.44*contrast*(1.-support)*(sum-support*base);
 
     // Both sides may have changed. A nearly flat old patch can reveal a
@@ -1793,8 +1798,8 @@ float3 revealedColor(float2 uv, float3 base) {
     bias*=smoothstep(.08,.32,strength);
     float2 g=saturate(f+.7*bias);
     float3 edge=lerp(lerp(tap[0],tap[1],g.x),lerp(tap[2],tap[3],g.x),g.y);
-    float weight=max(abs(bias.x),abs(bias.y))*(1.-smoothstep(.003,.018,oldHigh-oldLow));
-    return lerp(fresh,edge,.37*weight);
+    float weight=max(abs(bias.x),abs(bias.y))*flat*visible;
+    return lerp(fresh,edge,.32*weight);
 }
 #endif
 
@@ -1901,14 +1906,22 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
                 // Where HistoryCut finds that ambiguity, keep the full pull
                 // only for saturated patches or a large net color change.
                 float evidence=max(dep[int2(2,0)],max(5.*panel.y,fixedStats.w));
-                float pull=lerp(.20,1.,smoothstep(.10,.60,evidence));
+                float reliability=smoothstep(.10,.60,evidence);
+                float pull=lerp(.20,1.,reliability);
                 float3 base=showA[id.xy].rgb;
-                float3 rgb=revealedEdge(lerp(base,revealedColor(uv,base),pull),edge,id.xy,n);
+                float flat;
+                float3 freshColor=revealedColor(uv,base,flat);
+                // A flat foreground can linger beside a moving boundary.
+                // With weak evidence, limit the edge fit and require a
+                // clearer contour before smoothing the departing surface.
+                float uncertain=(1.-reliability)*flat;
+                edge.y*=1.-uncertain;
+                float3 rgb=revealedEdge(lerp(base,freshColor,pull),edge,id.xy,n);
 
                 // Allow contour smoothing without a prior or a hold.
                 // A fitted turn would also enable stroke repair, so keep
                 // the original bypass there.
-                float activity=smoothstep(.766,.882,measured)*smoothstep(.40,.75,fixedStats.z);
+                float activity=smoothstep(.766,.882,measured)*smoothstep(.40+.25*uncertain,.75,fixedStats.z);
                 float4 fresh=float4(rgb,1);
                 out_color[id.xy]=fit.z<turnThreshold ?
                     resolvePixel(fresh,0,0,activity,measured) : fresh;
