@@ -26,11 +26,60 @@ COLOR_SCENES = {
 }
 
 
+# Camera roll (radians/frame), camera pan and object displacement
+# (source pixels/frame), silhouette and object spin (radians/frame).
+STRESS_SCENES = {
+    "patch":          (.0024,  1.9,  .5,  -4.5,   3.5, "patch", 0.),
+    "triangle":       (-.0042, 1.,  -1.,   5.3,  -2.,  "triangle", 0.),
+    "panel":          (0.,     0.,   0., -13.6,   2.3, "panel", 0.),
+    "fast-triangle":  (.001,  -2.,   2.,  35.,    7.,  "triangle", 0.),
+    "rising-patch":   (.01,    0.,   .1,   5.,  -34.,  "patch", 0.),
+    "fast-panel":     (-.015, -2.,  -.5, -20.,    6.,  "panel", 0.),
+    "slow-triangle":  (-.002,  0.,   0.,   1.,    .25, "triangle", 0.),
+    "turning-panel":  (.0003,  2.,   .6,  -1.2,   3.5, "panel", .026),
+}
+
+
+def stress_frame(x, y, t, shape):
+    """A finely textured background behind a separately moving object."""
+    roll, px, py, dx, dy, kind, spin = STRESS_SCENES[shape]
+    sn, cs = np.float32(np.sin(t*roll)), np.float32(np.cos(t*roll))
+    u, v = x*cs-y*sn-t*px, x*sn+y*cs-t*py
+    grid = 10*np.tanh(3*np.sin(.042*u+.065*v)*np.cos(.125*v))
+    light = 111+29*np.sin(.31*u+.13*v)+25*np.cos(.035*u+.021*v)+grid
+    light += 23*np.sin(.32*u+1.83*v)+18*np.cos(1.45*u+.23*v)
+    background = np.stack([light+21*np.sin(v*.052), light, light-30*np.cos(u*.012)], -1)
+
+    angle = (-.135 if kind == "panel" else .18) + spin*t
+    a, b = x-dx*t-74.2, y-dy*t+17.9
+    u, v = np.cos(angle)*a-np.sin(angle)*b, np.sin(angle)*a+np.cos(angle)*b
+    if kind == "patch":
+        mask = np.maximum(abs(u)-102, 0)**2 + np.maximum(abs(v)-82, 0)**2 < 29**2
+        tone = 11*np.sin(.091*u-.062*v)+8*np.cos(.14*v)
+        foreground = [102+tone, 192+tone, 192-tone]
+    elif kind == "triangle":
+        mask = (v>-124) & (v<127) & (abs(u)<(v+124)*.6)
+        tone = 51*np.sign(np.cos(.25*u+.05*v)+.15*np.sin(.1*v))+18*np.sin(.055*v)
+        foreground = [179+tone, 109+tone, 94+tone]
+    else:
+        mask = (abs(u)<169) & (abs(v)<81)
+        tone = 49*np.sign(np.sin(-.22*u+.08*v)+.4*np.cos(.19*v))+12*np.cos(.016*u+.017*v)
+        foreground = [144+tone, 161+tone, 178+tone]
+    rgb = np.where(mask[..., None], np.stack(foreground, -1), background)
+    frame = np.empty((*mask.shape, 4), dtype="u1")
+    frame[..., :3] = np.clip(np.rint(rgb), 0, 255)
+    frame[..., 3] = 255
+    return frame, mask
+
+
 def scene(height, shape):
     """Sample at pixel centers on each grid. Coordinates use source pixels."""
     y, x = np.ogrid[:height, :height*16//9]
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
+    if shape in STRESS_SCENES:
+        frames, masks = zip(*(stress_frame(x, y, i-2.5, shape) for i in range(6)))
+        return np.stack(frames), np.stack(masks)
     pitch, dx, dy, aspect, stripes = COLOR_SCENES.get(
         shape, (.0125, 20.25, -12., .91, shape == "striped"))
     frames, masks = [], []
@@ -106,12 +155,15 @@ def main():
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
+    parser.add_argument("--stress", action="store_true", help="include eight finely textured backgrounds")
     args = parser.parse_args()
     failures = []
     print("shape profile exposed_MSE covered_MSE moving_MSE")
     shapes = ["left", "right", "down", "smooth", "striped"]
     if args.color:
         shapes.extend(COLOR_SCENES)
+    if args.stress:
+        shapes.extend(STRESS_SCENES)
     for shape in shapes:
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)

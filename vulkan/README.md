@@ -301,15 +301,18 @@ effects.
 
 ### Checking more than one silhouette
 
-When the producer supplies only a camera estimate, Bridge can miss
-foreground motion entirely. If the local and camera hints coincide and
-the best seed still has high registration error, the 16-pixel pass probes
-both axes up to one 32-pixel tile away. In a fitted turn the shared Lines
-profiles keep the spatial prediction on smooth patches, except during fast
-roll. At a lost edge, if the old footprint was nearly flat and both
-sides changed, the new four taps can still distinguish a textured side
-from a flat one. The resolve shifts the sample toward the textured side
-and blends at most 37% of that estimate into the existing prediction.
+When local and camera hints coincide, the producer may have missed
+a sliding object. If the best seed still fits poorly, probe up to 32
+source pixels along both axes. Bridge does this on a 16-pixel grid and
+Checked on the 4-pixel refinement grid. Rebuild the host and shaders
+together so Checked requests this search. Both paths keep the spatial
+prediction on smooth patches during fitted turns and coherent pans,
+except during fast roll.
+
+If the old footprint was nearly flat and both sides changed, the four
+current taps can still distinguish a textured side from a flat one. Shift
+the sample toward the textured side and blend at most 37% of that estimate
+into the existing prediction.
 These checks reuse the existing images, buffers and dispatches.
 
 Build the host publisher from the [shared motion bench](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/BUILDING.md#shared-motion-bench)
@@ -319,13 +322,15 @@ and use its output directory as `$out`. From this repository run
 python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --check
 ```
 
-The five six-frame clips sample a pitched camera behind a sliding
-rectangle or an oval. The mask comes from the 1080p geometry and stays
-with the scorer. The check requires exposed pixels to match or beat
-independent Lines 4 and covered pixels to beat spatial on every clip.
-On the five original clips, Lines 4 Bridge must also beat independent
-Lines 4 on covered pixels and across the full moving frames.
-Omit `--check` to report the measurements for an older build.
+The five six-frame clips show a sliding rectangle or oval against a
+moving background. Only the scorer sees the 1080p mask. For every
+selected clip, `--check` requires Bridge and Checked to beat independent
+Lines 4 on exposed pixels, covered pixels and whole moving frames. Covered
+pixels must also beat spatial. Omit `--check` to print scores alone.
+
+Add `--color` for ten more speeds, shapes and directions. Add `--stress`
+for eight independently moving objects on finely textured backgrounds.
+[Host results](#shared-motion-on-pans-and-moving-edges) cover both sets.
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
 exposed RGB MSE using the host mode 70 publisher. Arrows compare the
@@ -345,10 +350,6 @@ frames for the downward slide (16.07 versus 16.19). On a separate test
 with a translating checker pattern behind the smooth oval, exposed error
 decreased but whole-frame error increased slightly (56.83 to 56.86
 for Bridge, 54.85 to 54.88 for Checked). Keep sharing opt-in.
-
-Add `--color` for ten color sequences. The first six were held out for
-the foreground search. Four more test the diagonal fit on a wider striped
-oval, reversed motion, slow stripes and a faster leftward slide.
 
 ### Thor shared-motion results, 20 December 2026
 
@@ -445,8 +446,8 @@ a general speedup. Keep both shared modes opt-in.
 
 ### Diagonal coverage in shared motion
 
-A shared motion cell can cross a silhouette. On a high-contrast,
-near-binary diagonal, estimate the edge normal from the first luma
+The first diagonal fit (`b1fe6f0`) handles a shared motion cell that
+crosses a silhouette. Estimate the edge normal from the first luma
 moment of the existing 3×3 patch. The bright fraction gives a position
 within that patch. Project the output pixel onto the normal to estimate
 its coverage. Blend up to 65% of the resulting luma into the current
@@ -508,6 +509,41 @@ p95 from 22.584 to 22.614 ms. Both builds allocated 104,946,432 Vulkan
 bytes. This offscreen ABBA test included 48 moving frames per build
 after excluding each block’s first pass, startup and cuts. It measures
 GPU replay and leaves game performance and display pacing untested.
+
+### Shared motion on pans and moving edges
+
+At `36375d5`, a well-supported pan can bypass history before the full
+neighborhood fetch. A changed corner has less influence on an otherwise
+stationary footprint. A clean diagonal can cross a flat patch, with less
+weight at high contrast. The older Thor replay above predates these changes.
+
+On an RTX 3080 Laptop GPU and llvmpipe, Bridge and Checked both beat
+independent Lines 4 on all three measures for the 15 standard clips and
+the moving sign. Each synthetic 720p to 1080p replay used compact
+Grid15Lite and a single mode 70 stream per clip. The sign used captured
+DSP records. The other clips used the host worker.
+
+| RTX RGB MSE | Independent Lines 4 | Bridge, `142b609` → `36375d5` | Checked, `142b609` → `36375d5` |
+| --- | ---: | ---: | ---: |
+| Slow, moving frames | 1.564 | 1.583 → 1.314 | 5.109 → 1.318 |
+| Slow striped, moving frames | 2.528 | 2.547 → 2.213 | 6.893 → 2.210 |
+| Fixed camera, moving frames | 2.459 | 2.555 → 2.446 | 2.529 → 2.436 |
+| Fast striped, covered | 34.356 | 35.545 → 34.192 | 32.154 → 31.237 |
+| Left, covered | 195.645 | 175.104 → 174.959 | 209.769 → 175.440 |
+
+Compared with the previous shared build, exposed error sometimes rose,
+by up to 0.122 for Bridge and 0.500 for Checked. Independent Lines,
+Lines 4 and Pivot 2 Checked matched their earlier RTX output byte for byte.
+With `--stress`, both shared modes won on all eight exposed and covered
+regions but lost seven whole-frame comparisons each. The strict check
+reports these failures. Keep sharing opt-in.
+
+Across two RTX runs, median GPU time on the slow clip fell from
+4.31–4.40 to 2.30–2.32 ms for Bridge and 2.60–2.62 to 1.60–1.61 ms
+for Checked. On the sign, Bridge fell from 2.41–2.43 to 2.36–2.39 ms
+and Checked rose from 1.59–1.60 to 1.66–1.72 ms. Each run used ABBA
+then BAAB, dropping warmup passes, startup and cuts. That left 60 slow
+and 96 sign frames per arm. Times exclude publication and display.
 
 ## Compiled shader statistics
 
