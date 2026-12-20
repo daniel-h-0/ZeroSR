@@ -898,6 +898,7 @@ groupshared float4 detailVotes[64];
 // Count changed screen-space samples in z and votes for a cut in w.
 groupshared float4 scrollVotes[64];
 groupshared float4 rampVotes[64];
+groupshared float peakVotes[64];
 groupshared float4 correlationVotes[64];
 groupshared float4 structureVotes[64];
 groupshared float4 screenMoments[64];
@@ -912,6 +913,7 @@ float4 detailVotesForLane(float2 size, uint lane) {
 #ifdef ZSR_LINES
     float4 scroll = 0;
     float4 ramp = 0;
+    float peak = 0;
     float4 moments = 0, structure = 0, screen = 0;
     float4 overlay = 0;
     float2 moving = 0;
@@ -1007,6 +1009,10 @@ float4 detailVotesForLane(float2 size, uint lane) {
         // low-contrast but abrupt step without fetching more taps.
         float2 steep=step(.16,.5*(bend+span));
         float2 shoulder=step(.04,inner)*step(inner,.35);
+        // A sharp texture can give the weaker steps shoulders too.
+        // Test for 60% support among the strongest slopes separately.
+        // The signed margin is 5 * (shoulders - .6 * slopes).
+        peak += dot(step(.20,.5*(bend+span)),5*shoulder-3);
         ramp += float4(dot(inner,weight),weight.x+weight.y,
                        dot(shoulder,steep),steep.x+steep.y);
 #endif
@@ -1016,6 +1022,7 @@ float4 detailVotesForLane(float2 size, uint lane) {
     scrollVotes[lane] = scroll;
 #ifdef ZSR_LINES
     rampVotes[lane] = ramp;
+    peakVotes[lane] = peak;
     correlationVotes[lane] = moments;
     structureVotes[lane] = structure;
     screenMoments[lane] = screen;
@@ -1072,6 +1079,7 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
             scrollVotes[lane] += scrollVotes[lane+k];
 #ifdef ZSR_LINES
             rampVotes[lane] += rampVotes[lane+k];
+            peakVotes[lane] += peakVotes[lane+k];
             correlationVotes[lane] += correlationVotes[lane+k];
             structureVotes[lane] += structureVotes[lane+k];
             screenMoments[lane] += screenMoments[lane+k];
@@ -1163,7 +1171,11 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
         // A handful of steps cannot describe a whole image. In that
         // case rely on the smoothed ramp estimate above.
         float2 edges = rampVotes[0].zw;
-        bool soft = edges.y<8 ? ramp>.16 : edges.x>.5*edges.y;
+        // Dense texture may dilute the majority. Accept over one third
+        // only if shoulders cover over 2.5% of all sampled directions
+        // and beat the stronger test by at least one vote.
+        bool dense = edges.x>.05*count && 3*edges.x>edges.y && peakVotes[0]>=5;
+        bool soft = edges.y<8 ? ramp>.16 : edges.x>.5*edges.y || dense;
         uint display = indexRef[int2(3,0)].z>=turnThreshold ? ZSR_STROKE_REPAIR_BIT : 0u;
         if (soft) display |= ZSR_FILTERED_EDGE_BIT;
         // The camera fit disappears on an exact repeat. Keep the
