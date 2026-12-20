@@ -25,6 +25,13 @@ class Visibility(unittest.TestCase):
         np.testing.assert_allclose(values, np.array([5/3, 29/3, 17/3, 4, 9, 6.5])/3)
         self.assertEqual(values[:3], error_scores(image, truth, mask))
 
+    def test_low_contrast_preserves_step_location(self):
+        image = np.full((1, 4, 4), 255, dtype="u1")
+        image[0, :2, :3] = 0
+        transform(image, "contrast", .8)
+        np.testing.assert_array_equal(image[0, :, 0], [26, 26, 230, 230])
+        self.assertTrue((image[..., 3] == 255).all())
+
     def test_soft_borders_and_alpha(self):
         source = np.zeros((3, 3, 4), dtype="u1")
         source[0, 0, :3] = 100

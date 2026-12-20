@@ -82,11 +82,20 @@ SOFT_TRANSFER = {
 }
 
 
+# Reducing contrast preserves the step shape. Apply it on both grids.
+CONTRAST = {
+    f"contrast-{percent}-{shape}": (percent/100, STRESS_SCENES[shape])
+    for shape in ("triangle", "fast-panel") for percent in (55, 80)
+}
+
+
 def transform(frame, kind, weight=None):
     """Transform one quantized RGB frame, preserving the silhouette and alpha."""
     rgb = frame[..., :3].astype("f")
     if kind == "rotate":
         rgb = rgb[..., [1, 2, 0]]
+    elif kind == "contrast":
+        rgb = 128 + weight*(rgb-128)
     elif kind == "soft":
         if weight is None:
             # Original periodic five-tap filter.
@@ -151,6 +160,9 @@ def scene(height, shape):
     elif shape in SOFT_TRANSFER:
         weight, motion = SOFT_TRANSFER[shape]
         variant = "soft"
+    elif shape in CONTRAST:
+        weight, motion = CONTRAST[shape]
+        variant = "contrast"
     if motion is not None:
         frames, masks = zip(*(stress_frame(x, y, i-2.5, motion) for i in range(6)))
         if variant and (variant != "soft" or height == 720):
@@ -252,6 +264,7 @@ def main():
     parser.add_argument("--stress", action="store_true", help="include eight finely textured backgrounds")
     parser.add_argument("--variants", action="store_true", help="include eight recolored or softened stress clips")
     parser.add_argument("--transfer", action="store_true", help="include 18 additional grayscale and prefiltered clips")
+    parser.add_argument("--sampling", action="store_true", help="include ten softened and four low-contrast clips")
     parser.add_argument("--temporal", action="store_true", help="also report changes in error between warm frames")
     parser.add_argument("--detail", action="store_true", help="enable Detail (+) on the three temporal profiles")
     args = parser.parse_args()
@@ -270,7 +283,11 @@ def main():
     if args.transfer:
         shapes.extend(GRAY_TRANSFER)
         shapes.extend(SOFT_TRANSFER)
-    for shape in shapes:
+    if args.sampling:
+        shapes.extend(key for key, (_, kind) in VARIANTS.items() if kind == "soft")
+        shapes.extend(SOFT_TRANSFER)
+        shapes.extend(CONTRAST)
+    for shape in dict.fromkeys(shapes):
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
         for profile in ("lines4-bridge", "lines-checked"):
