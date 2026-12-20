@@ -336,3 +336,50 @@ Lite matched every pixel. Full differed at two of 9,420,924 comparisons,
 packed at 16 of 9,420,924, all by one level per affected channel.
 The packed path's 73,728 CPU probes per revision gave the same 0.213
 mean absolute error and peak of two. These timings exclude presentation.
+
+### Skyrim at 75% on the Thor, 20 December 2026
+
+A diagnostic build switched between the original and precomputed
+continuous Grid Lite output heads in one game session. The swapchain
+and compositor input were both 1440×810, and the output was 1920×1080.
+Setting the desktop alone left Skyrim's swapchain at 1280×720 in the
+first attempt. That run produced no matched jitter IDs and was discarded
+at the menu. Check the game's own resolution before evaluating phase.
+
+The second launch used the same outdoor save, RGSS4 with game TAA off,
+automatic detection on, no queue feedback, and Neuron+ mode 70 after SR.
+The jitter probe passed in the world. Each comparison used four 30-second
+windows of the idle camera orbit in original, updated, updated, original
+order, after seven seconds of settling per switch. The integrated game
+used the continuous GPU scaler and NPU frame generation. It did not use
+the optional shared Lines algorithms in the offline Vulkan runner.
+
+| Cap × multiplier | Lite head | Fresh fps | Source skips | Temporal lock | Generated cuts | Batch median / p95 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 40 × 3 | Original | 37.15 | 93 | 65.49% | 14 | 109.05 / 128.36 |
+| 40 × 3 | Updated | 37.46 | 83 | 72.51% | 4 | 109.80 / 127.70 |
+| 30 × 3 | Original | 30.00 | 0 | 100% | 0 | 48.77 / 52.47 |
+| 30 × 3 | Updated | 30.00 | 0 | 100% | 0 | 46.73 / 51.56 |
+| 30 × 4 | Updated | 30.00 | 0 | 100% | 1 | 50.33 / 54.38 |
+
+Values pool two windows per row. Fresh fps counts new source frames at
+compositor entry. Source skips count missing source serials. Temporal lock
+is the fraction of generated groups with the compositor locked to the
+jitter sequence. A cut drops a generated frame. Batch time runs from
+the start of a group to its GPU fence and includes queuing. It does
+not measure display scanout or input latency.
+
+The updated 40 × 3 stationary sample reached 39.97 fresh fps and 96.25%
+lock. During the orbit neither 40 × 3 pair cleared 80% lock consistently.
+One exploratory Full run near the transition to orbit reached 35.94
+fresh fps with 61% lock. Treat all three as diagnostics. In particular,
+the 40 × 3 differences mix dropped work with scene and thermal drift.
+The 30 × 3 comparison held phase throughout. Its two updated medians of
+45.65 and 48.95 ms overlap the original range of 47.19 to 49.39 ms.
+
+Two subsequent 30 × 4 windows with the updated head kept all 1,800
+fresh source frames, submitting 5,402 of 5,403 requested generated
+frames in the independently timed group windows. At this resolution
+30 × 4 is the more promising route to a 120 Hz target. The observation
+is limited to the orbit on this device, without a panel cadence trace.
+No product setting changed.
