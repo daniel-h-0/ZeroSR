@@ -48,14 +48,16 @@ as scenery.
 ## Shared motion
 
 Independent motion is the default. The [720p adapter](vulkan/README.md#optional-zerofg-motion)
-can reuse Neuron+ motion between real frames. On 31 generated clips and one
-recorded motion replay, both shared profiles beat independent Lines 4 on
-newly exposed pixels, covered pixels and whole moving frames on RTX and
-llvmpipe. On 18 [additional clips](vulkan/README.md#shared-motion-on-fine-and-soft-edges),
-both improved whole-frame error, with five regional losses across the two
-profiles. Independent motion remains a useful comparison on grayscale and
-softened edges. These tests use fixed Grid15Lite. DroidDeck’s continuous
-scaler uses a separate path.
+can reuse Neuron+ motion between real frames. With Grid15Lite and Detail
+off, both shared modes reduced whole-frame RGB error and error on newly
+exposed and covered pixels in all [49 generated clips](vulkan/README.md#color-changes-at-moving-edges)
+on the RTX 3080 Laptop GPU. Each reduced temporal error on newly exposed
+pixels in 37 clips.
+
+In a separate set of 48 clips, independent Lines 4 had lower whole-frame
+error than Bridge in 21 and Checked in 31. Compare all three on the
+target game. These results cover fixed 720p → 1080p. DroidDeck’s
+continuous scaler uses a separate path.
 
 ## Tools
 
