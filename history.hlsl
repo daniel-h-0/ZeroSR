@@ -540,6 +540,9 @@ void HistoryCamera(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
 }
 #ifdef ZSR_LINES
 static const float turnThreshold = .66;
+#define ZSR_STROKE_REPAIR_BIT 1u
+#define ZSR_FILTERED_EDGE_BIT 2u
+uint displayFlags() { return uint(dep[int2(4,0)]); }
 #endif
 #ifdef ZSR_PIVOT
 // The motion pass reads the camera from t5. Lines evaluates the same
@@ -894,7 +897,7 @@ groupshared float4 detailVotes[64];
 #ifdef ZSR_LINES
 // Count changed screen-space samples in z and votes for a cut in w.
 groupshared float4 scrollVotes[64];
-groupshared float2 rampVotes[64];
+groupshared float4 rampVotes[64];
 groupshared float4 correlationVotes[64];
 groupshared float4 structureVotes[64];
 groupshared float4 screenMoments[64];
@@ -908,7 +911,7 @@ float4 detailVotesForLane(float2 size, uint lane) {
 #ifdef ZSR_MATCH
 #ifdef ZSR_LINES
     float4 scroll = 0;
-    float2 ramp = 0;
+    float4 ramp = 0;
     float4 moments = 0, structure = 0, screen = 0;
     float4 overlay = 0;
     float2 moving = 0;
@@ -998,7 +1001,14 @@ float4 detailVotesForLane(float2 size, uint lane) {
         // differ more than the second difference. Reuse the same taps.
         float2 weight = smoothstep(.055,.215,.5*(bend+span));
         float2 inner = max(0.,span-bend)/(.02+span+bend);
-        ramp += float2(dot(inner,weight),weight.x+weight.y);
+
+        // A strong step softened by a filter leaves a smaller slope
+        // with the same sign on its flank. Distinguish that from a
+        // low-contrast but abrupt step without fetching more taps.
+        float2 steep=step(.16,.5*(bend+span));
+        float2 shoulder=step(.04,inner)*step(inner,.35);
+        ramp += float4(dot(inner,weight),weight.x+weight.y,
+                       dot(shoulder,steep),steep.x+steep.y);
 #endif
 #endif
     }
@@ -1144,18 +1154,23 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
 #endif
         out_gray[uint2(3,0)] = finalRatio;
 #ifdef ZSR_LINES
-        // The camera fit disappears on an exact repeat. The held RGB must
-        // retain its display filter too. This bit only affects presentation,
-        // and never supplies a previous pose or motion to reconstruction.
-        float presentLine = indexRef[int2(3,0)].z>=turnThreshold ? 1 : 0;
-        if (scrollVotes[0].z==0)
-            presentLine = spp>=2 ? dep[int2(4,0)] : 0;
-        out_gray[uint2(4,0)] = presentLine;
         float ramp = rampVotes[0].x/max(48.,rampVotes[0].y);
         // Never bring the source estimate from an earlier scene across a cut.
         [branch] if (spp>=2 && trust>.99 && dep[int2(0,0)]>.99)
             ramp = lerp(ramp,dep[int2(5,0)],.55);
         out_gray[uint2(5,0)] = ramp;
+
+        // A handful of steps cannot describe a whole image. In that
+        // case rely on the smoothed ramp estimate above.
+        float2 edges = rampVotes[0].zw;
+        bool soft = edges.y<8 ? ramp>.16 : edges.x>.5*edges.y;
+        uint display = indexRef[int2(3,0)].z>=turnThreshold ? ZSR_STROKE_REPAIR_BIT : 0u;
+        if (soft) display |= ZSR_FILTERED_EDGE_BIT;
+        // The camera fit disappears on an exact repeat. Keep the
+        // presentation flags that belong to the held RGB.
+        if (scrollVotes[0].z==0)
+            display = spp>=2 ? displayFlags() : 0u;
+        out_gray[uint2(4,0)] = display;
 #endif
 #endif
     }
@@ -1871,7 +1886,10 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         bool ramp=panel.x<(apart ? .225 : .30) && fixedStats.z<.8;
         [branch] if ((fit.z>=turnThreshold || pan) && hold==0 && ramp &&
                      max(abs(a.w),abs(b.x))<16.) {
-            out_color[id.xy]=float4(showA[id.xy].rgb,240./255.);
+            // Keep the spatial RGB. Only a softened source may use
+            // Detail here. With Detail off, both codes display it as is.
+            bool detail=measured>=.932 && (displayFlags() & ZSR_FILTERED_EDGE_BIT)!=0;
+            out_color[id.xy]=float4(showA[id.xy].rgb,detail ? 1 : 240./255.);
             return;
         }
         [branch] if (fixedStats.y>.06 && fixedStats.z<.96) {
@@ -2040,7 +2058,7 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
     float active = saturate((control-4)/10);
     if (knob>1) delta *= lerp(gain,1,max(active,.97*smoothstep(.1,.22,contrast)));
 #ifdef ZSR_LINES
-    float repair = dep[int2(4,0)]*smoothstep(.04,.32,active);
+    float repair = (displayFlags() & ZSR_STROKE_REPAIR_BIT)*smoothstep(.04,.32,active);
     [branch] if ((contrast<.055 || active<=.001) && (repair<=0 || contrast<.015)) return delta;
 #else
     [branch] if (contrast<.055 || active<=.001) return delta;
@@ -2217,7 +2235,7 @@ void presentHistory(uint3 id, bool contour) {
 #ifdef ZSR_RESOLVE
 #ifdef ZSR_LINES
     // Detail can overdraw a line already present in the latest frame.
-    if (contour && control<240 && knob>1 && dep[int2(4,0)]>0)
+    if (contour && control<240 && knob>1 && (displayFlags() & ZSR_STROKE_REPAIR_BIT)!=0)
         delta *= lerp(.08,1.,base.a);
 #endif
 #ifdef ZSR_LINES

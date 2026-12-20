@@ -515,7 +515,7 @@ struct MotionHistory {
 
     void advance(bool burst) {
         if (!refined) {
-            trust = Tex(6, 1, DXGI_FORMAT_R32_FLOAT); // Lines also tracks the display flag and source edge profile
+            trust = Tex(6, 1, DXGI_FORMAT_R32_FLOAT); // Lines also tracks display flags and the source edge profile
             refined = Tex((app.iw+3)/4, (app.ih+3)/4, DXGI_FORMAT_R32G32B32A32_FLOAT);
         }
         if (!burst) return;

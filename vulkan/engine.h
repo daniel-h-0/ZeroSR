@@ -158,7 +158,7 @@ struct Engine : Spatial {
                   {33, ambiguity},
                   {36, refined[j]}},
                  Constants(0, 1));
-        // Lines carries a display bit and an edge estimate. Never sample
+        // Lines carries display flags and an edge estimate. Never sample
         // the slot being overwritten, even on the first pair after a reset.
         dispatch(lines ? "LineHistoryCut" : matched ? "R2HistoryCut" : "HistoryCut", 8, 8,
                  {{0, current}, {4, age >= 2 ? trust[(t + 2) % 3] : y}, {5, prev},
