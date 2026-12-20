@@ -343,6 +343,53 @@ Bridge. Whole-frame error increased for Bridge on both curved objects.
 | Smooth oval | 12.43 | 21.29 → 15.72 | 16.49 | 20.50 → 13.36 |
 | Textured oval | 15.53 | 20.48 → 19.94 | 20.29 | 22.50 → 19.13 |
 
+### Thor follow-up with foreground search
+
+Replayed the same six scenes with the first guard (`c9fbdb6`) and
+the updated search (`8056161`). Each clip used the same mode 70 ×2
+records for all consumers. As above, input was 720p, output 1080p
+and the backend was compact Grid15Lite on Adreno 740 via DD-Turnip 1.7.0.
+The capture saw all 34 records before reply and none stale, torn or
+foreign. Both independent controls reproduced their original sign
+pixels byte for byte. The table gives RGB MSE on newly exposed pixels.
+Lower is better.
+
+| Clip | Independent Lines 4 | Bridge before → after | Independent Lines | Checked before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Sign | 24.12 | 19.90 → 18.48 | 24.16 | 20.12 → 18.84 |
+| Left | 83.71 | 90.91 → 66.05 | 78.46 | 85.01 → 62.69 |
+| Right | 49.72 | 51.46 → 38.45 | 58.00 | 49.38 → 37.77 |
+| Down | 15.41 | 8.46 → 6.13 | 26.37 | 8.25 → 6.23 |
+| Smooth oval | 12.43 | 15.72 → 9.08 | 16.49 | 13.36 → 9.39 |
+| Striped oval | 15.53 | 19.94 → 14.48 | 20.29 | 19.13 → 15.04 |
+
+Both updates beat independent Lines 4 on newly exposed pixels across
+these six clips. Both also beat spatial on covered pixels. Relative
+to independent Lines 4, Bridge won on four covered regions and five
+of six clips by mean error across the moving frames.
+The smooth and striped ovals still favored independent motion on
+covered regions. On downward motion Bridge narrowly lost the
+whole-frame comparison (16.183 vs 16.105). Checked beat independent
+Lines 4 on covered pixels only for the sign. The color scenes above
+were tested on the laptop only.
+
+On the moving sign, Bridge also improved whole-frame MSE from 17.348
+to 16.712, against 17.294 for independent Lines 4. Checked changed from
+17.165 to 17.170, against 17.050 for independent Lines. Timings pool
+48 moving frames per arm in two blocks, excluding the first and cut
+frames. They cover the Vulkan runner, separate from the DSP and display.
+
+| Sign path | Median GPU ms | p95 GPU ms |
+| --- | ---: | ---: |
+| Independent Lines 4 | 18.87 | 41.42 |
+| Bridge before → after | 28.78 → 18.49 | 45.23 → 22.50 |
+| Independent Lines | 25.32 | 34.88 |
+| Checked before → after | 15.74 → 16.28 | 19.76 → 22.24 |
+
+The updated Checked block medians differed (15.57 and 17.51 ms).
+The timing improvement for Bridge on this sequence does not imply
+a general speedup. Keep both shared modes opt-in.
+
 ## Compiled shader statistics
 
 If the Vulkan device exposes pipeline executable statistics, run `python3 vulkan/stats.py build/zsr build/shaders`. Pass individual kernel names from `shaders.txt` to narrow the list. Keep the reported shader and runner hashes with your results. Compare counters on the same driver. Instruction counts alone do not measure frame time.
