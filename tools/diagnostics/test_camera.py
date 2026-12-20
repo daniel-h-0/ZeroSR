@@ -19,6 +19,11 @@ def spirv(*body):
     return struct.pack(f"<{5 + len(body)}I", 0x07230203, 0x10300, 0, 50, 0, *body)
 
 
+# Minimal OpEntryPoint GLCompute %3 "main". The label occupies two words
+# including its NUL terminator. These fixtures exercise reflection only.
+ENTRY = (5 << 16 | 15, 5, 3, int.from_bytes(b"main", "little"), 0)
+
+
 def decorate(target, kind, value):
     return (4 << 16 | 71, target, kind, value)
 
@@ -124,50 +129,53 @@ class ShaderBuild(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.make.half_controller(SRC, source.replace('#include "phase_weights.hlsl"', ""))
 
+    def reflect(self, raw, *, require_half=False):
+        return self.make.bindings(raw, name="fixture", entry="main", require_half=require_half)
+
     def test_half_capability_must_match_the_shader_variant(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "test.spv"
-            for capability in (1, 9):  # Shader and Float16
-                path.write_bytes(spirv(2 << 16 | 17, capability, *decorate(1, 33, 9)))
-                self.assertEqual(self.make.bindings(path, require_half=capability == 9), "9")
-                with self.assertRaisesRegex(ValueError, "Float16"):
-                    self.make.bindings(path, require_half=capability != 9)
+        for capability in (1, 9):  # Shader and Float16
+            raw = spirv(2 << 16 | 17, capability, *ENTRY, *decorate(1, 33, 9))
+            self.assertEqual(self.reflect(raw, require_half=capability == 9), "9")
+            with self.assertRaisesRegex(ValueError, "Float16"):
+                self.reflect(raw, require_half=capability != 9)
 
     def test_binding_list_uses_only_binding_decorations(self):
         # Include unrelated decorations and an instruction with Binding's value.
         code = spirv(
+            2 << 16 | 17,
+            33,
+            *ENTRY,
             *decorate(9, 34, 0),
             *decorate(9, 33, 38),
             *decorate(12, 33, 0),
             *decorate(15, 6, 16),
-            2 << 16 | 17,
-            33,
             *decorate(13, 33, 24),
         )
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "test.spv"
-            path.write_bytes(code)
-            self.assertEqual(self.make.bindings(path), "0 24 38")
+        self.assertEqual(self.reflect(code), "0 24 38")
+
+    def test_exactly_one_matching_compute_entry_is_required(self):
+        binding = decorate(9, 33, 24)
+        for entries in ((), (*ENTRY, *ENTRY), (ENTRY[0], 4, *ENTRY[2:]),
+                        (*ENTRY[:3], int.from_bytes(b"test", "little"), 0)):
+            with self.subTest(entries=entries), self.assertRaisesRegex(ValueError, "compute entry point"):
+                self.reflect(spirv(*entries, *binding))
 
     def test_malformed_or_ambiguous_modules_fail_before_packaging(self):
-        first = decorate(9, 33, 24)
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "bad.spv"
-            for code in [
-                b"x",
-                bytes(24),
-                spirv(),
-                spirv(0),
-                spirv(*first)[:-4],
-                spirv(*first) + b"x",
-                spirv(*first, *decorate(10, 33, 24)),
-                spirv(*first, *decorate(9, 34, 1)),
-                spirv(*first, 2 << 16 | 71, 2),
-                spirv(*first, 3 << 16 | 71, 2, 33),
-            ]:
-                path.write_bytes(code)
-                with self.subTest(length=len(code)), self.assertRaises(ValueError):
-                    self.make.bindings(path)
+        first = (*ENTRY, *decorate(9, 33, 24))
+        for code in [
+            b"x",
+            bytes(24),
+            spirv(*ENTRY),
+            spirv(*ENTRY, 0),
+            spirv(*first)[:-4],
+            spirv(*first) + b"x",
+            spirv(*first, *decorate(10, 33, 24)),
+            spirv(*first, *decorate(9, 34, 1)),
+            spirv(*first, 2 << 16 | 71, 2),
+            spirv(*first, 3 << 16 | 71, 2, 33),
+        ]:
+            with self.subTest(length=len(code)), self.assertRaises(ValueError):
+                self.reflect(code)
 
 
 @unittest.skipIf(np is None, "needs NumPy")
