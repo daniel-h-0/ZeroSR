@@ -58,13 +58,39 @@ class Visibility(unittest.TestCase):
         self.assertTrue(np.any(mask[:-1] & ~mask[1:], axis=(1, 2)).all())
         self.assertTrue(np.any(~mask[:-1] & mask[1:], axis=(1, 2)).all())
 
-    def test_saturated_grille_is_opt_in_and_checks_each_profile(self):
+    def test_emblem_exposes_and_covers_pixels_on_each_step(self):
+        image, mask = visibility.scene(90, "soft-emblem")
+        self.assertEqual(image.shape, (6, 90, 160, 4))
+        self.assertTrue((image[..., 3] == 255).all())
+        self.assertTrue((mask[:-1] & ~mask[1:]).any(axis=(1, 2)).all())
+        self.assertTrue((~mask[:-1] & mask[1:]).any(axis=(1, 2)).all())
+
+    def test_emblem_filters_only_the_source(self):
+        def impulse(x, y, t):
+            frame = np.zeros((3, 3, 4), dtype="u1")
+            frame[..., 3] = 255
+            frame[1, 1, :3] = 255
+            return frame, frame[..., 0] > 0
+
+        with patch.object(visibility, "emblem", impulse):
+            source, mask = visibility.scene(720, "soft-emblem")
+            truth, reference = visibility.scene(1080, "soft-emblem")
+        np.testing.assert_array_equal(source[0, 1, :, 0], [28, 143, 28])
+        np.testing.assert_array_equal(truth[0, 1, :, 0], [0, 255, 0])
+        np.testing.assert_array_equal(mask, reference)
+
+    def test_opt_in_scenes_check_each_profile(self):
+        for flag, target in (("--saturation", "saturated-grille"), ("--emblem", "soft-emblem")):
+            with self.subTest(flag=flag):
+                self.check_scene(flag, target)
+
+    def check_scene(self, flag, target):
         seen = []
 
         def measure(args, root, shape):
             seen.append(shape)
             # A single mode loses despite a strong two-mode mean.
-            checked = (1, 1, 11 if shape == "saturated-grille" else 1)
+            checked = (1, 1, 11 if shape == target else 1)
             return {"spatial": (12,)*3, "lines4": (10,)*3,
                     "lines4-bridge": (1,)*3, "lines-checked": checked}
 
@@ -73,11 +99,11 @@ class Visibility(unittest.TestCase):
             sys, "argv", argv
         ):
             visibility.main()
-            self.assertNotIn("saturated-grille", seen)
-            argv.append("--saturation")
-            with self.assertRaisesRegex(AssertionError, "saturated-grille.*lines-checked.*moving frames"):
+            self.assertNotIn(target, seen)
+            argv.append(flag)
+            with self.assertRaisesRegex(AssertionError, target + ".*lines-checked.*moving frames"):
                 visibility.main()
-            self.assertEqual(seen.count("saturated-grille"), 1)
+            self.assertEqual(seen.count(target), 1)
 
     def test_soft_borders_and_alpha(self):
         source = np.zeros((3, 3, 4), dtype="u1")
