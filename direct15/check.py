@@ -59,7 +59,7 @@ def cubic(rgb, side=3):
     return np.einsum("ij,jkc,mk->imc", axis(h), rgb, axis(w), optimize=True)
 
 
-def reference(rgb, ws):
+def reference(rgb, ws, *, interpolate=cubic):
     h, w = rgb.shape[:2]
     luma = np.round(rgb @ np.array([0.2126, 0.7152, 0.0722], "f") * 255) / 255
     s = luma.reshape(h // 2, 2, w // 2, 2).transpose(0, 2, 1, 3).reshape(h // 2, w // 2, 4)
@@ -71,7 +71,7 @@ def reference(rgb, ws):
             s = s.clip(0)
     side = {9: 3, 16: 4}[s.shape[-1]]
     r = s.reshape(h // 2, w // 2, side, side).transpose(0, 2, 1, 3).reshape(h * side // 2, w * side // 2)
-    return (cubic(rgb, side) + r[:, :, None]).clip(0, 1)
+    return (interpolate(rgb, side) + r[:, :, None]).clip(0, 1)
 
 
 def patterns(side=3):
@@ -88,12 +88,13 @@ def patterns(side=3):
     return frames
 
 
-def zero_correction(side):
+def zero_correction(side, *, width=4):
     """Two zero layers expose only the runtime's RGB interpolation."""
     if side not in (3, 4):
         raise ValueError("bad cell side")
     magic = "ZSR15v1" if side == 3 else "ZSR20v1"
-    return f"{magic} 2 4\n" + "0 " * (9 * 4 * (4 + side**2) - 1) + "0\n"
+    count = 9 * width * (4 + side**2)
+    return f"{magic} 2 {width}\n" + "0 " * (count - 1) + "0\n"
 
 
 def test(exe, path, side=3, candidate=None):
@@ -117,9 +118,9 @@ def test(exe, path, side=3, candidate=None):
         verify(frames, yy, read(file, side))
 
 
-def verify(xx, yy, weights):
+def verify(xx, yy, weights, *, interpolate=cubic):
     side = {9: 3, 16: 4}[weights[-1].shape[0]]
-    verify_crops(xx, yy, side, len(weights), lambda crop: reference(crop, weights))
+    verify_crops(xx, yy, side, len(weights), lambda crop: reference(crop, weights, interpolate=interpolate))
 
 
 def verify_crops(xx, yy, side, depth, predict):

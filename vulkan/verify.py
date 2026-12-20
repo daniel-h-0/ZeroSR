@@ -527,6 +527,61 @@ def grid_guard(call, src, tmp, rgb, side):
     rgb.tofile(path)
 
 
+def byte_cubic(rgb, side):
+    """DirectY on samplers that round the RGBA8 delta after each linear blend."""
+    def taps(n):
+        # Texel-center offsets in eighths. Each row describes the three
+        # bilinear taps of one output phase in live.hlsl's cellAxis.
+        i = np.arange(n * side // 2)
+        if side == 3:
+            phase = i % 3
+            pos = (i // 3 * 2 + phase)[:, None] * 8 + np.array([
+                [-13, -1, 5], [-13, -4, 5], [-13, -7, 5],
+            ])[phase]
+            weights = np.array([[-5, 300, -25], [-27, 324, -27], [-25, 300, -5]])[phase] / 270
+        else:
+            pos = (i * 4 - 2)[:, None] + [-8, 0, 8]
+            weights = np.broadcast_to(np.array([-3, 38, -3]) / 32, pos.shape)
+        first, fraction = np.divmod(pos, 8)
+        return list(zip(first.clip(0, n - 1).T, (first + 1).clip(0, n - 1).T,
+                        (fraction / 8).astype("f").T, weights.astype("f").T))
+
+    def blend(image, left, right, t):
+        a = image[left]
+        # Ties to even apply to the signed delta, before adding a.
+        return a + np.rint((image[right] - a) * t[:, None, None])
+
+    # One tap at a time to avoid materializing nine 1080p RGB frames.
+    h, w = rgb.shape[:2]
+    src = np.rint(rgb * 255).swapaxes(0, 1)
+    out = np.zeros((h * side // 2, w * side // 2, 3), "f")
+    for a, b, t, wx in taps(w):
+        row = blend(src, a, b, t).swapaxes(0, 1)
+        for c, d, u, wy in taps(h):
+            out += blend(row, c, d, u) * wx[None, :, None] * wy[:, None, None]
+    return out / 255
+
+
+def direct_sampler(call, tmp, rgb):
+    from check import cubic, zero_correction
+
+    # Isolate interpolation before testing learned weights. Use one model
+    # for both scales and all precisions, never select per crop or pixel.
+    model = tmp / "filter.z15"
+    model.write_text(zero_correction(3, width=16), encoding="ascii")
+    rgb.tofile(tmp / "input.rgba")
+    # Leave 12 output pixels of margin at the crop's artificial edges.
+    out = call("spatial", "32", network=model)[0, :132, :132, :3]
+    crop = rgb[:96, :96, :3].astype("f") / 255
+    expected = np.rint(byte_cubic(crop, 3)[:132, :132].clip(0, 1) * 255)
+    err = np.abs(out - expected)
+    if err.mean() < 0.01 and err.max() <= 1:
+        print("Direct RGB: rounded byte sampler")
+        return byte_cubic
+    print("Direct RGB: standard cubic")
+    return cubic
+
+
 def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     sys.path.insert(0, str(src / "direct15"))
     from check import patterns, read, verify
@@ -606,6 +661,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     path = tmp / "input.rgba"
     path.write_bytes(b"x")
     call("spatial", "16", "whole RGBA8")
+    interpolate = direct_sampler(call, tmp, rgb[4])
     rgb.tofile(path)
     call("spatial", "16", "new output path", existing=True)
     call("spatial", "16", "1 pass", passes=2)
@@ -615,7 +671,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     call("lines3", "16", "usage:", half=True, packed=True)
     for precision in precisions:
         print("checking", precision, flush=True)
-        verify(rgb, call("spatial", precision), ws)
+        verify(rgb, call("spatial", precision), ws, interpolate=interpolate)
     compact_pair("spatial")
     samples = np.stack([np.roll(rgb[7], i, axis=1) for i in (0, 1, 2, 2, 3, 4, 5)])
     samples.tofile(path)
@@ -746,7 +802,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
         if not np.array_equal(call(mode, "wall-16", packed=True), want):
             raise AssertionError(mode + " packed controller leaked history across a reset")
     print("All spatial, motion stream and reset checks passed.")
-    bridge(call, src, tmp, samples[3:], checked[3:], test_half="compact" in precisions)
+    bridge(call, src, tmp, samples[3:], checked[3:], interpolate, test_half="compact" in precisions)
 
     # Stop on a textured frame while the temporal screen-edge estimate is
     # still changing. Display controls must stay with the held RGB.
@@ -785,7 +841,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     call("resolve-checked", "16", "requires a 720p source")
     for precision in precisions:
         print("checking 540p", precision, flush=True)
-        verify(rgb, call("spatial", precision), ws)
+        verify(rgb, call("spatial", precision), ws, interpolate=interpolate)
     compact_pair("spatial")
     samples = np.stack([np.roll(rgb[7], i, axis=1) for i in (0, 1, 2, 3)])
     samples.tofile(path)
@@ -804,7 +860,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     for mode in ("resolve", "contour+", "resolve2", "resolve2+", "pivot", "pivot+", "pivot2", "pivot2+"):
         if not np.array_equal(call(mode, "16"), call(mode, "wall-16", height=540)):
             raise AssertionError("540p output changed across submission strategies")
-    bridge(call, src, tmp, samples, neutral, 4, test_half="compact" in precisions)
+    bridge(call, src, tmp, samples, neutral, interpolate, 4, test_half="compact" in precisions)
     still = np.concatenate([samples, samples[[-1] * 3]])
     still.tofile(path)
     result = call("contour+", "16")
@@ -815,9 +871,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     print("540p spatial, temporal, layout, submission and repeat checks passed.")
 
 
-def bridge(invoke, src, tmp, samples, checked, side=3, test_half=False):
-    from check import cubic
-
+def bridge(invoke, src, tmp, samples, checked, interpolate, side=3, test_half=False):
     sys.path.insert(0, str(src / "vulkan"))
     import corrections as stream
 
@@ -840,7 +894,7 @@ def bridge(invoke, src, tmp, samples, checked, side=3, test_half=False):
             stream.put(f, i, key, raw, side * side)
     base = call("spatial", "replay", network=seq, trace=trace)
     for i, frame in enumerate(samples):
-        rgb = cubic(frame[:, :, :3].astype("f") / 255, side)
+        rgb = interpolate(frame[:, :, :3].astype("f") / 255, side)
         codes = np.tile(np.roll(pattern, i).reshape(side, side), (h, w))
         expected = np.rint(255 * (rgb + (codes[:, :, None].astype("f") - 128) * (0.46 / 127)).clip(0, 1))
         diff = np.abs(expected - base[i, :, :, :3])

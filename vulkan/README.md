@@ -35,6 +35,15 @@ python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 
 The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks on Linux, run [`bash check.sh`](../check.sh) from the repository root with a C++17 compiler and Vulkan headers. This covers model parsing, coefficient packing and DMA-BUF policy in a temporary directory.
 
+For the direct models, the verifier first runs one noise frame with zero
+network weights to isolate RGB interpolation. Some Vulkan samplers, including
+lavapipe with LLVM 23.1.5, round each horizontal and vertical blend's delta
+in byte space. If the probe matches that calculation within one level and
+below 0.01 mean absolute error, the CPU reference uses it for both input
+sizes, all precisions and external correction replay. Otherwise it uses
+standard cubic interpolation.
+The reconstruction error limits and Grid reference are unchanged.
+
 ## Binary streaming
 
 Use a single fixed-size sequence of tightly packed, top-down, opaque RGBA8
