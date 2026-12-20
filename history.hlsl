@@ -1315,7 +1315,7 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
         // onto that axis gives the second moment without another sample.
         float2 range=high-low;
         float width=max(range.x,range.y);
-        [branch] if (width>.20) {
+        [branch] if (width>.16) {
             bool green=range.y>range.x;
             float3 axis=colorAxis(green);
             float3 product=green ? greenMagenta : redBlue;
@@ -1325,7 +1325,9 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
             float clean=saturate(1.-4.*residual/(9.*width*width));
             float2 normal=green ? chromaMoment.zw : chromaMoment.xy;
             float3 fit=edgeCoverage(normal,(total/9.-a)/width,width,offset);
-            float weight=smoothstep(.20,.32,width)*smoothstep(.60,.90,clean)*fit.y;
+            // Prefiltering reduces both contrast and separation. Keep
+            // the directional test even for a soft transition.
+            float weight=smoothstep(.16,.27,width)*smoothstep(.50,.75,clean)*fit.y;
             // Fit each channel to the same coverage. Bound the slope
             // where the colors differ little along the selected axis.
             float variance=max(.003,squares-total*total/9.);
@@ -1865,7 +1867,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         // During a fitted turn or pan a coarse hint can add false detail
         // to a ramp. Permit more contrast only within half a source pixel
         // of camera motion. Keep partial holds, strokes and fast rolls.
-        bool pan=!apart && fit.y>.70 && dot(camera,camera)>1.;
+        bool pan=!apart && fit.y>.40 && dot(camera,camera)>.25;
         bool ramp=panel.x<(apart ? .225 : .30) && fixedStats.z<.8;
         [branch] if ((fit.z>=turnThreshold || pan) && hold==0 && ramp &&
                      max(abs(a.w),abs(b.x))<16.) {
@@ -1880,8 +1882,21 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
                 lost=reprojectionError(uv,uv+field.xy/size)>.055;
             }
             [branch] if (lost) {
-                float3 fresh=revealedColor(uv,showA[id.xy].rgb);
-                out_color[id.xy]=float4(revealedEdge(fresh,edge),1);
+                // Fine texture can change without revealing a new surface.
+                // Where HistoryCut finds that ambiguity, keep the full pull
+                // only for saturated patches or a large net color change.
+                float evidence=max(dep[int2(2,0)],max(5.*panel.y,fixedStats.w));
+                float pull=lerp(.20,1.,smoothstep(.10,.60,evidence));
+                float3 base=showA[id.xy].rgb;
+                float3 rgb=revealedEdge(lerp(base,revealedColor(uv,base),pull),edge);
+
+                // Allow contour smoothing without a prior or a hold.
+                // A fitted turn would also enable stroke repair, so keep
+                // the original bypass there.
+                float activity=smoothstep(.766,.882,measured)*smoothstep(.40,.75,fixedStats.z);
+                float4 fresh=float4(rgb,1);
+                out_color[id.xy]=fit.z<turnThreshold ?
+                    resolvePixel(fresh,0,0,activity,measured) : fresh;
                 return;
             }
         }
