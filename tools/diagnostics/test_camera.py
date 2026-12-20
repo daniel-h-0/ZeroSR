@@ -160,6 +160,21 @@ class ShaderBuild(unittest.TestCase):
             with self.subTest(entries=entries), self.assertRaisesRegex(ValueError, "compute entry point"):
                 self.reflect(spirv(*entries, *binding))
 
+    def test_short_entries_count_and_names_end_inside_the_instruction(self):
+        binding = decorate(9, 33, 24)
+        short = (4 << 16 | 15, 5, 4, int.from_bytes(b"run\0", "little"))
+        self.assertEqual(self.make.bindings(spirv(*short, *binding), name="short",
+                                           entry="run", require_half=False), "24")
+        with self.assertRaisesRegex(ValueError, "compute entry point"):
+            self.reflect(spirv(*ENTRY, *short, *binding))
+        with self.assertRaisesRegex(ValueError, "OpEntryPoint"):
+            self.reflect(spirv(*ENTRY, 3 << 16 | 15, 5, 4, *binding))
+        # A name ending exactly at a word boundary still needs a NUL.
+        unterminated = (5 << 16 | 15, 5, 4, ENTRY[3], ENTRY[3])
+        with self.assertRaisesRegex(ValueError, "OpEntryPoint"):
+            self.make.bindings(spirv(*unterminated, *binding), name="bad",
+                               entry="mainmain", require_half=False)
+
     def test_malformed_or_ambiguous_modules_fail_before_packaging(self):
         first = (*ENTRY, *decorate(9, 33, 24))
         for code in [

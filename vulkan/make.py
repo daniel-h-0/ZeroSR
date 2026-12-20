@@ -126,8 +126,12 @@ def bindings(raw, *, name, entry, require_half):
         n, opcode = words[i] >> 16, words[i] & 65535
         if not n or i + n > len(words):
             raise ValueError("bad SPIR-V")
-        if opcode == 15 and n >= 5:  # OpEntryPoint, GLCompute
-            label = raw[(i+3)*4:(i+n)*4].split(b"\0", 1)[0]
+        if opcode == 15:  # OpEntryPoint: model, id, NUL-terminated name, optional interfaces
+            if n < 4:
+                raise ValueError("truncated OpEntryPoint")
+            label, nul, _ = raw[(i+3)*4:(i+n)*4].partition(b"\0")
+            if not nul:
+                raise ValueError("unterminated OpEntryPoint name")
             kernels.append((words[i+1], label))
         if opcode == 17 and n == 2 and words[i + 1] == 9:  # OpCapability Float16
             float16 = True
