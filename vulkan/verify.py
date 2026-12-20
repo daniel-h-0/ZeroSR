@@ -716,6 +716,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     compact_pair("lines2-bridge+")
     recurrent = call("lines3-bridge", "16")
     recurrent_detail = call("lines3-bridge+", "16")
+    compact_pair("lines3")
     compact_pair("lines3-bridge+")
     strokes = call("lines4-bridge", "16")
     strokes_detail = call("lines4-bridge+", "16")

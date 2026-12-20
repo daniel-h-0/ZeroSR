@@ -1695,7 +1695,7 @@ float phaseDiversity(PhasePatch q) {
 // A spatial reset starts opaque (255), meaning full alpha and no filtering.
 float4 resolvePixel(float4 fresh, float4 prior, float hold, float activity, float measured) {
     float4 result = lerp(fresh,prior,hold);
-#ifndef ZSR_LINES4
+#ifndef ZSR_LINES3
     if (flags)
 #endif
     {
@@ -1788,9 +1788,9 @@ float3 revealedColor(float2 uv, float3 base) {
 
 [numthreads(8,8,1)]
 void HistoryResolve(uint3 id : SV_DispatchThreadID) {
-#ifdef ZSR_LINES4
-    // Both hosts use level 6 and the contour pass here. The specialized
-    // entry can discard the bootstrap and the old two-frame network.
+#ifdef ZSR_LINES3
+    // Lines 3 and 4 always run level 6 with contours on both hosts.
+    // Discard the bootstrap and the old two-frame network here.
 #define ZSR_RESOLVE_PHASE true
 #define ZSR_RESOLVE_CONTOUR true
 #else
@@ -1985,7 +1985,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
 #endif
         return;
     }
-#ifndef ZSR_LINES4
+#ifndef ZSR_LINES3
     float2 blend = historyWeights(s.a,s.b,s.c,s.d);
     if (level==3) blend = float2(0.5*saturate(1.25-s.a.x),0); // training bootstrap
     if (level==4) blend = float2(0.5,0); // matched control with identical guards and refit
