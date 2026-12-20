@@ -82,6 +82,12 @@ SOFT_TRANSFER = {
 }
 
 
+# A departing foreground can pollute the previous frame even when the
+# newly visible pixel is accurate. Mix slow motion, turns and flat edges.
+TRANSITIONS = ("slow", "slow-striped", "green-fast-panel", "turning-panel",
+               "soft-turning-panel", "gray-slow-triangle", "gray-spin-triangle")
+
+
 # Reducing contrast preserves the step shape. Apply it on both grids.
 CONTRAST = {
     f"contrast-{percent}-{shape}": (percent/100, STRESS_SCENES[shape])
@@ -265,10 +271,14 @@ def main():
     parser.add_argument("--variants", action="store_true", help="include eight recolored or softened stress clips")
     parser.add_argument("--transfer", action="store_true", help="include 18 additional grayscale and prefiltered clips")
     parser.add_argument("--sampling", action="store_true", help="include ten softened and four low-contrast clips")
+    parser.add_argument("--transitions", action="store_true",
+                        help="add seven clips and check mean exposed temporal MSE with --check")
     parser.add_argument("--temporal", action="store_true", help="also report changes in error between warm frames")
     parser.add_argument("--detail", action="store_true", help="enable Detail (+) on the three temporal profiles")
     args = parser.parse_args()
+    args.temporal = args.temporal or args.transitions
     failures = []
+    transitions = []
     header = "shape profile exposed_MSE covered_MSE moving_MSE"
     if args.temporal:
         header += " delta_exposed_MSE delta_covered_MSE delta_moving_MSE"
@@ -287,9 +297,13 @@ def main():
         shapes.extend(key for key, (_, kind) in VARIANTS.items() if kind == "soft")
         shapes.extend(SOFT_TRANSFER)
         shapes.extend(CONTRAST)
+    if args.transitions:
+        shapes.extend(TRANSITIONS)
     for shape in dict.fromkeys(shapes):
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
+        if args.transitions and shape in TRANSITIONS:
+            transitions.append(scores)
         for profile in ("lines4-bridge", "lines-checked"):
             name = profile + "+" if args.detail else profile
             for column, region in enumerate(("exposed", "covered", "moving frames")):
@@ -297,6 +311,17 @@ def main():
                     failures.append((shape, name, region + " vs independent Lines 4"))
             if scores[profile][1] >= scores["spatial"][1]:
                 failures.append((shape, name, "covered vs spatial"))
+    if transitions:
+        # Give each motion equal weight. The fourth score is the squared
+        # change in RGB error on revealed pixels between warm frames.
+        for profile in ("lines4", "lines4-bridge", "lines-checked"):
+            name = profile + "+" if args.detail else profile
+            mean = np.mean([scores[profile] for scores in transitions], axis=0)
+            print("transition-mean", name, *np.round(mean, 4))
+            if profile == "lines4":
+                independent = mean[3]
+            elif mean[3] >= independent:
+                failures.append(("transition-mean", name, "temporal exposed vs independent Lines 4"))
     if args.check and failures:
         raise AssertionError(failures)
 

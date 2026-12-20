@@ -8,6 +8,7 @@ from unittest.mock import patch
 import numpy as np
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parent), *sys.path]):
+    import check_visibility as visibility
     from check_visibility import error_scores, transform
 
 
@@ -31,6 +32,25 @@ class Visibility(unittest.TestCase):
         transform(image, "contrast", .8)
         np.testing.assert_array_equal(image[0, :, 0], [26, 26, 230, 230])
         self.assertTrue((image[..., 3] == 255).all())
+
+    def test_transitions_compare_exposure_once_per_motion(self):
+        # Every spatial comparison wins. Only the temporal exposure of
+        # the seven transition clips should make this check fail.
+        seen = []
+
+        def measure(args, root, shape):
+            self.assertTrue(args.temporal)
+            seen.append(shape)
+            shared = (1, 1, 1, 3 if shape in visibility.TRANSITIONS else 0, 1, 1)
+            return {"spatial": (3,)*6, "lines4": (2,)*6,
+                    "lines4-bridge": shared, "lines-checked": (1,)*6}
+
+        with patch.object(visibility, "measure", measure), patch("builtins.print"), patch.object(
+            sys, "argv", ["check", "publisher", "zsr", "shaders", "--transitions", "--color", "--check"]
+        ):
+            with self.assertRaisesRegex(AssertionError, "temporal exposed"):
+                visibility.main()
+        self.assertTrue(all(seen.count(name) == 1 for name in visibility.TRANSITIONS))
 
     def test_soft_borders_and_alpha(self):
         source = np.zeros((3, 3, 4), dtype="u1")
