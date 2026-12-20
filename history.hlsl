@@ -1244,11 +1244,11 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
             bool supported = edges.y>=8 || (edges.x==edges.y && hits>edges.y &&
                                              (hits>=2 || previous>=2));
             // Protect edges if they have less curvature than the finer
-            // texture. Once this evidence disappears, wait for a new
-            // recovery interval before switching gains again.
+            // texture. A negative shoulder margin vetoes a new guard.
+            // After losing support, wait for a fresh recovery interval.
             bool tentative = peakVotes[0]<5 && hits<=3 && ratio>strong+rsqrt(count);
             if (credit>=2 && tentative && supported &&
-                (previous<2 || (last & ZSR_EDGE_GUARD_BIT)!=0))
+                (previous<2 ? peakVotes[0]>=0 : (last & ZSR_EDGE_GUARD_BIT)!=0))
                 display |= ZSR_EDGE_GUARD_BIT;
         }
         // The camera fit disappears on an exact repeat. Keep the
@@ -2160,7 +2160,8 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
     // Preserve high-contrast lettering even when the rest of the scene
     // looks prefiltered. Fade the extra Detail boost on soft edges.
     float gain = lerp(.15,.82,saturate(control*.25));
-    float active = saturate((control-4)/10);
+    float strength = saturate((control-4)/10);
+    float active = strength;
     if (knob>1) delta *= lerp(gain,1,max(active,.97*smoothstep(.1,.22,contrast)));
 #ifdef ZSR_LINES
     float repair = (displayFlags() & ZSR_STROKE_REPAIR_BIT)*smoothstep(.04,.32,active);
@@ -2227,6 +2228,23 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
 #else
     regular += .43*(lineGap(v,y)*repair);
 #endif
+    // A smooth plateau opposite texture suggests a filtered silhouette.
+    // Use three outer taps per side from the existing contour window.
+    // Bound the extra correction by the distance to the nearer inner tap.
+    [branch] if (knob==1 && (displayFlags() & ZSR_EDGE_GUARD_BIT)!=0) {
+        float2 first = vert ? float2(v[5],v[9]) : float2(v[1],v[21]);
+        float2 outer = vert ? float2(v[10],v[14]) : float2(v[2],v[22]);
+        float2 last = vert ? float2(v[15],v[19]) : float2(v[3],v[23]);
+        float2 inner = vert ? float2(v[11],v[13]) : float2(v[7],v[17]);
+        float2 spread = max(abs(first-outer),abs(last-outer));
+        float2 flat = max(spread,.5*abs(inner-outer));
+        float flatSide = min(flat.x,flat.y), roughSide = max(spread.x,spread.y);
+        float confidence = (1-smoothstep(.004,.012,flatSide))*smoothstep(.012,.028,roughSide)
+                         * smoothstep(.04,.08,abs(inner.x-inner.y))*smoothstep(.61,.905,coherence);
+        confidence *= strength;
+        float cap = max(0.,min(.035,min(y-min(inner.x,inner.y),max(inner.x,inner.y)-y)));
+        regular += confidence*clamp(.4*normal,-cap,cap);
+    }
 #endif
     return regular;
 }
