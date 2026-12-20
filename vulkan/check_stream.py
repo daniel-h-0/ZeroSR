@@ -5,7 +5,21 @@ import subprocess
 import tempfile
 
 
-def check(exe, shaders, source):
+def check_neuron(exe, real):
+    """Run three reconstructed endpoints through the standalone 1080p generator."""
+    n = 1920 * 1080 * 4
+    def run(command):
+        return subprocess.run([exe, command, "2", "71"], input=real, capture_output=True,
+                              check=True, timeout=120).stdout
+
+    phases = run("generate")
+    stream = run("--stream")
+    expected = real[:n] + phases[:n] + real[n:2*n] + phases[n:] + real[2*n:]*2
+    if len(phases) != 2*n or stream != expected:
+        raise AssertionError("Neuron+ changed the endpoints, phase order or final hold")
+
+
+def check(exe, shaders, source, neuron=None):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for height, code in ((540, "20"), (720, "15")):
@@ -24,6 +38,9 @@ def check(exe, shaders, source):
                                          check=True, capture_output=True, timeout=90).stdout
                     if len(out) != 3*1920*1080*4 or dest.read_bytes() != out:
                         raise AssertionError((name, mode, "stream differs from file replay"))
+                    if neuron and name.startswith("Grid") and "Lite" not in name and mode == "lines4":
+                        check_neuron(neuron, out)
+                        print(f"{height}p Grid to Neuron+ 1080p mode 71 passed", flush=True)
                     dest.unlink()
                 print(name, "spatial, Lines 4 and Detail passed", flush=True)
             for data in (b"", raw[:-1]):
@@ -37,5 +54,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
     parser.add_argument("shaders", type=Path)
+    parser.add_argument("--neuron", type=Path, help="optional mode 71 footage executable built for 1080p")
     args = parser.parse_args()
-    check(args.exe.resolve(), args.shaders.resolve(), Path(__file__).resolve().parents[1])
+    check(args.exe.resolve(), args.shaders.resolve(), Path(__file__).resolve().parents[1],
+          args.neuron.resolve() if args.neuron else None)

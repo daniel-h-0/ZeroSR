@@ -44,4 +44,15 @@ Supply the driver on the target. Cross-compilation verifies neither driver loadi
 
 The optional 720p offline adapter accepts Neuron+ modes 70 and 71 when built against a matching checkout. Both refine generated images after the endpoint estimate. The shared motion format and record size are unchanged. On Linux, run [`bash check.sh /path/to/zerofg-neuron-plus`](../check.sh) at the ZeroSR root with a C++17 compiler and Vulkan headers before relying on a new producer. Confirm the printed mode limit covers the modes you plan to use.
 
-For a simple two-process test, reconstruct **only real frames** in ZeroSR and then feed the resulting 1080p RGBA8 stream to the 1080p frame generator. This keeps generated images out of ZeroSR history. It is an offline ordering check and does not measure a shared-buffer compositor.
+For an end-to-end stream check on Linux, build [the Vulkan runner and shaders](../vulkan/README.md) first.
+Set `FG` to the root of a mode 71 Neuron+ checkout, then run:
+
+```sh
+c++ -std=c++17 -O2 -pthread -DRESIDENT_HEIGHT=1080 "$FG/examples/footage.cpp" -o build/footage1080
+python3 -I vulkan/check_stream.py build/zsr build/shaders --neuron build/footage1080
+```
+
+The check reconstructs three real frames from each Grid input size with Lines 4. It sends the resulting
+1080p RGBA8 stream to Neuron+ at ×2, checks both generated midpoints against separate phase renders and
+verifies the original frames and final hold. Generated images stay out of ZeroSR history. This is an
+offline ordering check, with no compositor timing measurement.
