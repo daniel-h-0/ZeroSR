@@ -339,7 +339,8 @@ pixels must also beat spatial. Omit `--check` to print scores alone.
 
 Add `--color` for ten more speeds, shapes and directions. Add `--stress`
 for eight independently moving objects on finely textured backgrounds.
-[Host results](#shared-motion-on-pans-and-moving-edges) cover both sets.
+Use `--check --color --stress` for all 23. See the
+[current host results](#color-coverage-on-newly-visible-edges).
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
 exposed RGB MSE using the host mode 70 publisher. Arrows compare the
@@ -521,9 +522,12 @@ GPU replay and leaves game performance and display pacing untested.
 
 ### Shared motion on pans and moving edges
 
-At `36375d5`, a well-supported pan can bypass history before the full
-neighborhood fetch. A changed corner has less influence on an otherwise
-stationary footprint. A clean diagonal can cross a flat patch, with less
+These results describe `36375d5`. [Color coverage](#color-coverage-on-newly-visible-edges)
+supersedes its textured-background results.
+
+A well-supported pan can bypass history before the full neighborhood
+fetch. A changed corner has less influence on an otherwise stationary
+footprint. A clean diagonal can cross a flat patch, with less
 weight at high contrast. The older Thor replay above predates these changes.
 
 On an RTX 3080 Laptop GPU and llvmpipe, Bridge and Checked both beat
@@ -544,8 +548,7 @@ Compared with the previous shared build, exposed error sometimes rose,
 by up to 0.122 for Bridge and 0.500 for Checked. Independent Lines,
 Lines 4 and Pivot 2 Checked matched their earlier RTX output byte for byte.
 With `--stress`, both shared modes won on all eight exposed and covered
-regions but lost seven whole-frame comparisons each. The strict check
-reports these failures. Keep sharing opt-in.
+regions but lost seven whole-frame comparisons each at this revision.
 
 Across two RTX runs, median GPU time on the slow clip fell from
 4.31–4.40 to 2.30–2.32 ms for Bridge and 2.60–2.62 to 1.60–1.61 ms
@@ -553,6 +556,44 @@ for Checked. On the sign, Bridge fell from 2.41–2.43 to 2.36–2.39 ms
 and Checked rose from 1.59–1.60 to 1.66–1.72 ms. Each run used ABBA
 then BAAB, dropping warmup passes, startup and cuts. That left 60 slow
 and 96 sign frames per arm. Times exclude publication and display.
+
+### Color coverage on newly visible edges
+
+When shared motion loses a surface, `19f771e` estimates coverage from
+the stronger red–blue or green–magenta edge in the same 3×3 patch.
+It also reduces the pull of changed taps on textured backgrounds.
+
+On the RTX 3080 Laptop GPU and llvmpipe, both shared modes beat independent
+Lines 4 on exposed pixels, covered pixels and moving frames in **24/24**
+clips. These were the 23 [visibility tests](#checking-more-than-one-silhouette)
+and the separate sign replay with captured mode 70 records. All used
+compact Grid15Lite from 720p to 1080p.
+
+| RTX moving-frame RGB MSE | Independent Lines 4 | Bridge, `36375d5` → `19f771e` | Checked, `36375d5` → `19f771e` |
+| --- | ---: | ---: | ---: |
+| Patch | 2.641 | 3.018 → 2.564 | 3.072 → 2.558 |
+| Slow triangle | 8.323 | 8.336 → 8.305 | 8.343 → 8.310 |
+| Turning panel | 7.585 | 7.617 → 7.446 | 7.732 → 7.487 |
+
+Against `36375d5`, each mode improved 23/24 RTX whole-frame scores.
+MSE rose by about 0.0001 on the downward slide. Both modes reduced the
+mean squared frame-to-frame change in RGB error on all 24, excluding
+pairs touching startup or a cut. Some regions lost quality. Bridge
+exposed MSE on the slow oval rose from 50.05 to 52.31, against 90.23
+for independent Lines 4. Lines, Lines 4 and Pivot 2 Checked each matched
+its own previous output byte for byte on all 24 RTX replays.
+
+Eight extra RTX variants tested grayscale, green edges, channel rotation
+and softened inputs. Both modes improved over `36375d5` on all eight
+whole-frame scores. Independent Lines 4 still won on both grayscale
+clips and against Checked on one softened clip. It won on covered pixels
+in both softened clips. These variants are separate from `--stress`.
+
+In two RTX runs with the ABBA then BAAB protocol, median sign time
+changed by −0.01 and +0.05 ms for Bridge and rose by 0.06 ms for Checked.
+On the slow oval both modes added 0.03–0.04 ms, while independent Lines 4
+added 0.07–0.20 ms. In one turning panel run, Bridge rose from 4.18 to
+4.39 ms and Checked from 2.25 to 2.33 ms. Keep sharing opt-in.
 
 ## Compiled shader statistics
 
