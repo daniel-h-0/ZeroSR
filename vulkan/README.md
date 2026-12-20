@@ -279,7 +279,7 @@ keep the model and controller fixed and reset history on both sides.
 
 The [latest Thor replay](#thor-diagonal-coverage-replay-20-december-2026)
 compares shared and independent reconstruction on six synthetic clips.
-The [host tests](#diagonal-coverage-in-shared-motion) include additional
+The [host tests](#color-coverage-on-newly-visible-edges) include additional
 color cases. The sections below follow the implementation history.
 Earlier results use the versions named in each comparison.
 

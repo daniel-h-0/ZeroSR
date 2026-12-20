@@ -51,10 +51,12 @@ Independent motion is the default. The [720p adapter](vulkan/README.md#optional-
 can reuse Neuron+ motion between two real frames. In the
 [Thor replay](vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026),
 Lines 4 Bridge reduced error on exposed pixels, covered pixels and whole moving
-frames against independent Lines 4 on six synthetic clips. The
-[wider color tests](vulkan/README.md#diagonal-coverage-in-shared-motion) still
-show regressions. These offline tests measure a different path from DroidDeck’s
-continuous scaler.
+frames against independent Lines 4 on six synthetic clips. A
+[newer edge fit](vulkan/README.md#color-coverage-on-newly-visible-edges)
+won on all three measures in 24 replays on RTX and llvmpipe. Independent
+motion still handles some grayscale and softened edges better. These
+tests use the fixed Grid15Lite model. DroidDeck’s continuous scaler
+uses a separate path.
 
 ## Tools
 
