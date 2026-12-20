@@ -52,6 +52,33 @@ class Visibility(unittest.TestCase):
                 visibility.main()
         self.assertTrue(all(seen.count(name) == 1 for name in visibility.TRANSITIONS))
 
+    def test_saturated_grille_moves_across_both_colors(self):
+        image, mask = visibility.scene(90, "saturated-grille")
+        np.testing.assert_array_equal(image[..., 0] > image[..., 1], mask)
+        self.assertTrue(np.any(mask[:-1] & ~mask[1:], axis=(1, 2)).all())
+        self.assertTrue(np.any(~mask[:-1] & mask[1:], axis=(1, 2)).all())
+
+    def test_saturated_grille_is_opt_in_and_checks_each_profile(self):
+        seen = []
+
+        def measure(args, root, shape):
+            seen.append(shape)
+            # A single mode loses despite a strong two-mode mean.
+            checked = (1, 1, 11 if shape == "saturated-grille" else 1)
+            return {"spatial": (12,)*3, "lines4": (10,)*3,
+                    "lines4-bridge": (1,)*3, "lines-checked": checked}
+
+        argv = ["check", "publisher", "zsr", "shaders", "--check"]
+        with patch.object(visibility, "measure", measure), patch("builtins.print"), patch.object(
+            sys, "argv", argv
+        ):
+            visibility.main()
+            self.assertNotIn("saturated-grille", seen)
+            argv.append("--saturation")
+            with self.assertRaisesRegex(AssertionError, "saturated-grille.*lines-checked.*moving frames"):
+                visibility.main()
+            self.assertEqual(seen.count("saturated-grille"), 1)
+
     def test_soft_borders_and_alpha(self):
         source = np.zeros((3, 3, 4), dtype="u1")
         source[0, 0, :3] = 100

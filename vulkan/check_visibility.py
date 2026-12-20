@@ -156,10 +156,38 @@ def stress_frame(x, y, t, motion, dense=False):
         tone = 49*np.sign(np.sin(-.22*u+.08*v)+.4*np.cos(.19*v))+12*np.cos(.016*u+.017*v)
         foreground = [144+tone, 161+tone, 178+tone]
     rgb = np.where(mask[..., None], np.stack(foreground, -1), background)
-    frame = np.empty((*mask.shape, 4), dtype="u1")
+    return rgba(rgb), mask
+
+
+def rgba(rgb):
+    frame = np.empty((*rgb.shape[:2], 4), dtype="u1")
     frame[..., :3] = np.clip(np.rint(rgb), 0, 255)
     frame[..., 3] = 255
-    return frame, mask
+    return frame
+
+
+def saturated_grille(x, y, t):
+    """Pan colored bands behind a moving grille with a different hue."""
+    # Reuse the scene parameters across frames and both grids.
+    rng = np.random.Generator(np.random.PCG64(80731))
+    phase = rng.uniform(-np.pi, np.pi, 16).astype("f")
+    px, py = map(float, rng.uniform(-5., 5., 2))
+    angle = phase[1] + t*float(rng.uniform(-.018, .018))
+    u, v = x-t*px, y-t*py
+    # The stripes mostly change brightness. Losing history on all of
+    # them costs more than the improvement near the moving foreground.
+    light = 123 + 18*np.cos(.20*u+.017*v+phase[3]) + 14*np.cos(.013*u-.041*v+phase[6])
+    light += 43*np.sign(np.cos(.13*u-.047*v+phase[4]) + .35*np.sin(.26*v-.024*u+phase[0]))
+    background = np.stack([light+hue+9*np.cos(.025*u+.019*v+phase[7+i])
+                           for i, hue in enumerate((-29, 58, -31))], -1)
+
+    a, b = x-.44*t-47, y-.14*t+21.2
+    cs, sn = np.float32(np.cos(angle)), np.float32(np.sin(angle))
+    u, v = cs*a-sn*b, sn*a+cs*b
+    mask = (abs(v)<106) & (abs(u)<143) & ((abs(v)>42) | (np.cos(.071*u+phase[13])>0))
+    tone = 130 + 53*np.sign(np.cos(.20*u+.05*v) + .28*np.sin(.14*v)) + 9*np.cos(.115*v)
+    foreground = np.stack([tone+58, tone-31, tone-29], -1)
+    return rgba(np.where(mask[..., None], foreground, background)), mask
 
 
 def scene(height, shape):
@@ -167,6 +195,9 @@ def scene(height, shape):
     y, x = np.ogrid[:height, :height*16//9]
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
+    if shape == "saturated-grille":
+        frames, masks = zip(*(saturated_grille(x, y, i-2.5) for i in range(6)))
+        return np.stack(frames), np.stack(masks)
     shape, variant = VARIANTS.get(shape, (shape, None))
     motion, weight = STRESS_SCENES.get(shape), None
     if shape in DENSE:
@@ -277,6 +308,7 @@ def main():
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
+    parser.add_argument("--saturation", action="store_true", help="add a moving grille on saturated stripes")
     parser.add_argument("--dense", action="store_true", help="add a dense pan with soft and low-contrast inputs")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
     parser.add_argument("--stress", action="store_true", help="include eight finely textured backgrounds")
@@ -296,6 +328,8 @@ def main():
         header += " delta_exposed_MSE delta_covered_MSE delta_moving_MSE"
     print(header)
     shapes = ["left", "right", "down", "smooth", "striped"]
+    if args.saturation:
+        shapes.append("saturated-grille")
     if args.dense:
         shapes.extend(DENSE)
     if args.color:
