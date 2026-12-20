@@ -1,6 +1,7 @@
 // Headless 540p or 720p to 1080p replay. No window, compositor, game or device service.
 #include "handoff.h"
 #include "stats.h"
+#include "replay_cache.h"
 #include <memory>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -10,6 +11,9 @@
 namespace zsr {
 static constexpr const char *usage =
     "usage: zsr [--input 540|720] [--half-controller|--packed-controller] [--sr-camera|--sr-field]\n"
+#ifdef ZSR_REPLAY_CACHE
+    "           [--pipeline-cache DIR]\n"
+#endif
     "           SHADERS MODEL CLIP MODE BACKEND OUTPUT|- PASSES [ABSOLUTE_DRIVER]\n"
     "       zsr --stream SHADERS MODEL [lines4|lines4+|spatial] [ABSOLUTE_DRIVER]\n"
     "       zsr --shader-stats SHADERS [--driver ABSOLUTE_DRIVER] KERNEL [KERNEL ...]\n"
@@ -80,7 +84,19 @@ static void replay(int argc, char **argv) {
     Capture capture = Capture::Pixels;
     unsigned height = 0;
     Controller controller = Controller::Full;
+#ifdef ZSR_REPLAY_CACHE
+    const char *cacheDir = nullptr;
+#endif
     while (argc >= 2) {
+#ifdef ZSR_REPLAY_CACHE
+        if (string(argv[1]) == "--pipeline-cache") {
+            require(!cacheDir && argc >= 3 && *argv[2], usage);
+            cacheDir = argv[2];
+            argv += 2;
+            argc -= 2;
+            continue;
+        }
+#endif
         if (string(argv[1]) == "--input") {
             require(!height && argc >= 3, usage);
             require(string(argv[2]) == "540" || string(argv[2]) == "720", "input height must be 540 or 720");
@@ -131,6 +147,10 @@ static void replay(int argc, char **argv) {
         pairs.open(p, std::ios::binary);
         require(bool(pairs), "cannot open motion.bin");
     }
+#ifdef ZSR_REPLAY_CACHE
+    ReplayCache cache(e);
+    if (cacheDir) cache.open(cacheDir);
+#endif
     auto close = [](FILE *f) { std::fclose(f); };
     std::unique_ptr<FILE, decltype(close)> file(nullptr, close);
     std::unique_ptr<FILE, decltype(close)> trace(nullptr, close);
@@ -233,6 +253,9 @@ static void replay(int argc, char **argv) {
     }
     if (trace) require(std::fclose(trace.release()) == 0, "cannot close trace");
     if (file) require(std::fclose(file.release()) == 0, "cannot close output");
+#ifdef ZSR_REPLAY_CACHE
+    if (cacheDir) cache.save();
+#endif
     std::printf("completed %u passes, %u frames per pass\n", passes, count);
 }
 } // namespace zsr

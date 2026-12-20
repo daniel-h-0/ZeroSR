@@ -24,6 +24,8 @@ for name in direct15/check_model direct15/check_grid vulkan/check_coefficients v
     compile "$name"
     "$tmp/${name##*/}"
 done
+compile vulkan/check_replay_cache
+"$tmp/check_replay_cache" "$tmp/cache"
 if (( $# )); then
     compile check_neuron_pair -I"$fg" -pthread
     "$tmp/check_neuron_pair"

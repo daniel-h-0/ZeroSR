@@ -38,6 +38,7 @@ struct Resources : Api {
     VkSampler samplers[2]{};
     VkFence fence{};
     VkQueryPool timestamps{};
+    VkPipelineCache pipelineCache{}; // borrowed, only set by the file replay CLI
     Buf constants = nullptr;
     uint32_t nextConstant = 0;
     static constexpr unsigned maxQueries = 16;
@@ -241,7 +242,7 @@ struct Resources : Api {
         ci.stage.pName = spec.first.c_str();
         ci.layout = p.pl;
         auto begin = std::chrono::steady_clock::now();
-        VkResult rc = CreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.pipe);
+        VkResult rc = CreateComputePipelines(device, pipelineCache, 1, &ci, nullptr, &p.pipe);
         auto elapsed =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
         if (std::getenv("ZSR_COMPILE_TIMES")) std::fprintf(stderr, "create %s %.3f ms\n", key.c_str(), elapsed);

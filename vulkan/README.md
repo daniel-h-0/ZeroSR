@@ -33,7 +33,7 @@ python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 
 `make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` and `shaders.sha256` with all 73 validated modules. The [kit packagers](../distribution/README.md) verify the reflected entries and bindings, then compare module hashes. Rebuild the shaders and executable from the same source revision.
 
-The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks on Linux, run [`bash check.sh`](../check.sh) from the repository root with a C++17 compiler and Vulkan headers. This covers model parsing, coefficient packing and DMA-BUF policy in a temporary directory.
+The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks on Linux, run [`bash check.sh`](../check.sh) from the repository root with a C++17 compiler and Vulkan headers. This covers model parsing, coefficient packing, DMA-BUF policy and local replay cache files in a temporary directory.
 
 For the direct models, the verifier first runs one noise frame with zero
 network weights to isolate RGB interpolation. Some Vulkan samplers, including
@@ -43,6 +43,28 @@ below 0.01 mean absolute error, the CPU reference uses it for both input
 sizes, all precisions and external correction replay. Otherwise it uses
 standard cubic interpolation.
 The reconstruction error limits and Grid reference are unchanged.
+
+## Optional pipeline cache for file replays
+
+On Linux and Android (API 30+ builds), `--pipeline-cache DIR` lets repeated
+file replays reuse Vulkan pipeline data. It is off by default, including for
+timing runs. Reuse can reduce setup time across processes. It does not
+measure in-game performance. Leave it off to compare cold startup.
+
+```sh
+cache=$(mktemp -d)
+build/zsr --pipeline-cache "$cache" build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/first.rgba 1
+build/zsr --pipeline-cache "$cache" build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/second.rgba 1
+cmp build/first.rgba build/second.rgba
+```
+
+Use a private, local directory (0700) with one writer on the same device
+and driver. Never load downloaded or shared caches. The driver consumes
+opaque data and checksums only detect damage. The runner reports initial
+and saved bytes on stderr. A driver may save only a header. A successful
+replay atomically updates `zsr-v1.cache` (32 MiB payload limit). If the
+cache is damaged or incompatible, use a fresh directory. Streams and
+shader statistics do not use this option.
 
 ## Binary streaming
 
