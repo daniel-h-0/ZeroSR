@@ -1,6 +1,6 @@
 # Pivot 2 and Lines measurements
 
-> This page and the PDF record [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). Later motion and cut handling can change stream hashes even for earlier profiles. See [the Lines 3 replay](progress/README.md) for current scores.
+> This page and the PDF record [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). Later motion and cut handling can change stream hashes even for earlier profiles. For later comparisons see [the Arena series](progress/README.md) and [Grid with Lines 4](progress/rc1/README.md).
 
 [Illustrated walkthrough](how-it-works.md) · [Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
 

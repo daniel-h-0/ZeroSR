@@ -1,12 +1,15 @@
 # ZeroSR Vulkan replay
 
-[Binary streaming](../distribution/windows.md#reconstruct-video) accepts independent RGBA8 pictures using `zsr --stream SHADERS MODEL [lines4|lines4+|spatial] [ABSOLUTE_DRIVER]`. The model suffix sets the input size. Use a single fixed resolution per stream. Each input produces one 1920×1080 RGBA8 picture. Diagnostics go to stderr. The optional driver path is for the [Android Turnip build](../distribution/android.md). Streaming always uses the compact spatial kernels and full controller. Run `python3 -I vulkan/check_stream.py build/zsr build/shaders` to compare with file replay.
+This runner reconstructs one 1920 × 1080 RGBA8 frame per input frame. Use
+960 × 540 or 1280 × 720 input. For arbitrary panel sizes use
+[Continuous Grid](../direct15/CONTINUOUS.md) instead. The default replay
+requires no game, frame generator or vendor AI SDK.
 
-For a one-pixel perturbation test of the Lines 4 display pass, see [Color stability](../tools/diagnostics/README.md#color-stability). The standalone [probe](check_contour.cpp) bypasses motion and the spatial network.
+[Build](#desktop) · [File replay](#frame-comparison) · [Raw video](#binary-streaming) · [Shared motion](#optional-zerofg-motion) · [Thor replay](#thor-diagonal-coverage-replay-20-december-2026) · [Android builds](#android-and-hexagon)
 
-Run these commands from the repository root. The headless runner owns its images and submits one frame at a time. It needs no game, frame generator or vendor AI SDK for the default path.
-
-[Inside the pipeline](../docs/pipeline.md) explains the model shapes, history buffers and motion convention. [Comparing new models](../docs/experiments.md) covers offline quality tests in the Windows arena.
+Run the examples from the repository root. The runner owns its images
+and submits one frame at a time. See [the pipeline](../docs/pipeline.md)
+for history buffers and vector conventions.
 
 ## Desktop
 
@@ -28,15 +31,36 @@ cl /std:c++17 /EHsc /O2 /MD /I. /I"%VULKAN_SDK%\Include" vulkan\main.cpp /Fo:bui
 python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 ```
 
-`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 73 validated modules and rebuild them with the executable.
+`make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` and `shaders.sha256` with all 73 validated modules. The [kit packagers](../distribution/README.md) verify the reflected entries and bindings, then compare module hashes. Rebuild the shaders and executable from the same source revision.
 
 The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks on Linux, run [`bash check.sh`](../check.sh) from the repository root with a C++17 compiler and Vulkan headers. This covers model parsing, coefficient packing and DMA-BUF policy in a temporary directory.
+
+## Binary streaming
+
+Use a single fixed-size sequence of tightly packed, top-down, opaque RGBA8
+frames. The model suffix sets the input size. A raw stream carries no size
+or timing metadata. Nine 720p frames occupy the same number of bytes as
+sixteen 540p frames, so verify dimensions and frame count before and after
+a run. Use a new destination for each example. Shell redirection can
+truncate an existing file.
+
+```sh
+build/zsr --stream build/shaders direct15/Grid15.g15 lines4 < input720.rgba > build/stream.rgba
+python3 -I vulkan/check_stream.py build/zsr build/shaders
+```
+
+Streams use the compact spatial kernels (`shaderFloat16`) and full history
+controller. Choose `lines4` (default), `lines4+` for Detail or `spatial` for
+single-frame reconstruction. Diagnostics go to stderr. Only the
+[Android Turnip build](../distribution/android.md) accepts a custom driver
+path after the mode. See the [FFmpeg example](../distribution/windows.md#reconstruct-video).
+Use file replay for checked motion or other controller choices.
 
 ## Grid and Grid Lite
 
 [Model design, training and desktop results](../direct15/GRID.md) · [Windows binaries](../tools/grid/README.md) · [OpenMW comparison](../docs/progress/grid/README.md)
 
-Use `compact` or `wall-compact` with a Vulkan device that supports `shaderFloat16`. Grid uses two eight-channel feature buffers at input resolution. The four new compute shaders implement the first layer, repeated hidden layers and the two scale-specific output layers. The original 69 shader binaries were unchanged when rebuilt with the same tools.
+Use `compact` or `wall-compact` with a Vulkan device that supports `shaderFloat16`. Grid uses two eight-channel feature buffers at input resolution. Four compute shaders implement the first layer, repeated hidden layers and two scale-specific output layers. For the replay examples, put `input.rgba` in [each clip directory](#frame-comparison).
 
 ```sh
 python3 -I vulkan/verify.py build/zsr build/shaders --grid-only
@@ -44,9 +68,20 @@ build/zsr build/shaders direct15/Grid20.g20 clip540 lines4 compact build/grid540
 build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/lite720.rgba 1
 ```
 
-`--fast` includes the Grid checks. `--grid-only` limits the run to these four models. For CPU checks, compile [check_grid.cpp](../direct15/check_grid.cpp) with assertions enabled and run `python3 -m unittest discover -s direct15 -p 'test_grid.py'`. A PyTorch installation enables the export check. Start each model with a fresh history.
+`--fast` includes the Grid checks. `--grid-only` limits the run to these four models. Start each model with a fresh history.
+
+For CPU checks, leave assertions enabled. PyTorch adds the optional export check.
+
+```sh
+c++ -std=c++17 -O2 -I. direct15/check_grid.cpp -o build/check_grid
+build/check_grid
+python3 -I -m unittest discover -s direct15 -p 'test_grid.py'
+```
 
 ## Motion diagnostics
+
+For display-only tests, the [color stability probe](../tools/diagnostics/README.md#color-stability)
+bypasses motion and the spatial network.
 
 Arena 0.7.0 adds camera and field export to the headless Vulkan runner. Build the executable **and all 73 current modules** together. Run these commands from the repository root with two or more consecutive frames in `clip720/input.rgba`. Use the same model, temporal profile and precision as the image run. The output names must be new.
 
@@ -95,7 +130,7 @@ The separate training study at `86080581` records an adjacent sample neighborhoo
 
 ## Frame comparison
 
-Place consecutive frames in a directory as `input.rgba`. Use raw RGBA8, row-major from the top left, no padding or headers. Supply only real frames at a fixed size. Each 540p frame has 2,073,600 bytes. Each 720p frame has 3,686,400. Keep the input and output paths separate.
+Place consecutive frames in a directory as `input.rgba`. Use raw RGBA8, row-major from the top left, no padding or headers. Supply only real frames at a fixed size. Each 540p frame has 2,073,600 bytes. Each 720p frame has 3,686,400. Use `clip540/input.rgba` or `clip720/input.rgba` for the examples below. Keep the input and output paths separate.
 
 ```sh
 build/zsr build/shaders direct15/ZeroSR20.z20 clip540 pivot2+ 16 build/baseline.rgba 1
@@ -103,7 +138,7 @@ build/zsr build/shaders direct15/ZeroSR20.z20 clip540 lines3 16 build/lines.rgba
 build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3 16 build/large.rgba 1
 ```
 
-The model extension selects the resolution. Each output is a raw 1920 × 1080 RGBA8 stream with 8,294,400 bytes per frame. Require a fresh output path, successful exit, a completion message and the expected size. Use one pass when saving.
+The model extensions `.g15` and `.z15` select 720p, while `.g20` and `.z20` select 540p. Each output is a raw 1920 × 1080 RGBA8 stream with 8,294,400 bytes per frame. Require a fresh output path, successful exit, a completion message and the expected size. Use one pass when saving.
 
 - `spatial` uses a single image. `pivot2` adds temporal reconstruction. `lines` adds checks for narrow strokes, separate foreground movement and stationary color panels. Append `+` for the display-only Detail pass.
 - `16` selects half storage and FP32 arithmetic. `32` selects full storage. `fast` and `compact` use half precision for subsequent convolutions. The optional `--half-controller` flag changes the history networks independently.
@@ -206,18 +241,38 @@ In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan 
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. The adapter accepts mode 48 and modes 52 through 71, limited to the highest mode in the chosen producer headers. Use the checkout root as `$FG`, the directory containing `bench/`. The host check prints the highest mode compared against full renders. [Lines 4 replays](../tools/diagnostics/HISTORY.md#modes-66-to-68) use the standalone producer and the unchanged Arena 0.9.0 build. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). Mode 69 keeps the [same motion record between real endpoints](../tools/diagnostics/HISTORY.md#mode-69-and-camera-rolls) even when the generated frames use camera acceleration. The adapter checks the inverse motion of a roll in both directions. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+The optional host adapter exports motion for **adjacent real 1280 × 720
+frames**. Each 7,392-byte record maps the current frame to the previous
+one. Use `lines4` for independent motion, `lines4-bridge` to reuse the
+record with Lines 4 or `lines-checked` for the original Lines controller.
+Shared paths skip the independent coarse search but retain local refinement
+and reset handling.
+
+Set `FG` to the root of a [Neuron+ checkout](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident)
+containing `bench/`. Run the host check first. It prints the highest tested
+mode for that checkout. The adapter accepts 48 and 52 through the lower
+of 71 and the producer's maximum. Omitting the argument selects 52.
+The example needs mode 70, the desktop build above and a new folder
+`clip720` containing `input.rgba` with at least two frames.
 
 ```sh
 bash check.sh "$FG"
 c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
-build/neuron-motion 65 < clip720/input.rgba > clip720/motion.bin
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/shared.rgba 1
+build/neuron-motion 70 < clip720/input.rgba > clip720/motion.bin
+build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/independent.rgba 1
+build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4-bridge compact build/bridge.rgba 1
 ```
 
-Mode 52 remains the default if you omit the argument. Use [the paired scorer](../tools/diagnostics/HISTORY.md#run-the-tests) to compare two producers with independent history resets.
+Check the producer exit status before using the file. For 24 frames,
+expect 23 records (170,016 bytes). The runner rejects a wrong count or
+mismatched endpoint checksums. For [paired comparisons](../tools/diagnostics/HISTORY.md#run-the-tests),
+keep the model and controller fixed and reset history on both sides.
 
-Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. A 24-frame Skiff replay consumed 23 mode 62 records on both Direct3D and Vulkan. The host check also covered the inverse at the edges during positive and negative rolls. [The rotation tests](../tools/diagnostics/README.md#shared-motion) compare independent search with the same motion records. Measure the producer and exchange costs when evaluating live integration.
+The [latest Thor replay](#thor-diagonal-coverage-replay-20-december-2026)
+compares shared and independent reconstruction on six synthetic clips.
+The [host tests](#diagonal-coverage-in-shared-motion) include additional
+color cases. The sections below follow the implementation history.
+Earlier results use the versions named in each comparison.
 
 ### Early motion from the mode 70 worker
 
@@ -237,7 +292,7 @@ ones by at most 36%. This uses the two real images already bound at
 resolve. It adds no pass, allocation or motion record fields. Independent
 motion, exact holds and cut resets bypass the correction.
 
-Keep sharing opt-in. On the llvmpipe sign replay, the Lines 4 bridge at
+On the earlier llvmpipe sign replay, the Lines 4 bridge at
 `9b9975a` increased exposed RGB mean squared error from 24.09 (independent)
 to 30.70. The first guard at `080806b` brought it to 20.23. Newly covered error moved from
 228.63 to 229.27, still below independent at 235.53. Independent motion
@@ -284,7 +339,7 @@ initial visibility guard at `c9fbdb6` with the added checks.
 | Smooth oval | 12.28 | 15.62 → 9.22 | 13.33 → 9.43 |
 | Striped oval | 15.35 | 19.87 → 14.46 | 19.07 → 15.02 |
 
-These scenes guided development. Independent Lines 4 still won on
+These scenes guided the original search. Before the [diagonal fit](#diagonal-coverage-in-shared-motion), independent Lines 4 won on
 covered pixels in three of five comparisons with Bridge and on whole
 frames for the downward slide (16.07 versus 16.19). On a separate test
 with a translating checker pattern behind the smooth oval, exposed error

@@ -21,9 +21,9 @@ Try Grid on geometry and foliage. Inspect translucent lettering on stock before 
 ffmpeg -v error -i clip.mp4 -an -pix_fmt rgba -f rawvideo - | zsr.exe --stream shaders Grid15.g15 | ffmpeg -v error -n -f rawvideo -pixel_format rgba -video_size 1920x1080 -framerate 60 -i - -c:v libx264 -pix_fmt yuv420p output.mp4
 ```
 
-Use a fresh destination. Adjust the output rate to match the source. This example omits audio. The binary pipes carry opaque, tightly packed RGBA8 with no dimensions or timestamps. A mismatched input size can still divide evenly into the wrong frame size. Check the output count. A shell pipeline can hide a failure upstream.
+Use a fresh destination. Adjust the output rate to match the source. For a 60 fps source, 60 complete input frames must produce 60 reconstructed frames. This example omits audio. The binary pipes carry opaque, tightly packed RGBA8 with no dimensions or timestamps. A mismatched input size can still divide evenly into the wrong frame size. Check the output count. A shell pipeline can hide a failure upstream.
 
-For a raw 540p sequence, or a replay folder containing `input.rgba`, use
+For a raw 960 × 540 sequence or a replay folder containing `input.rgba`, use new output names. Redirection with `>` can truncate an existing file.
 
 ```bat
 zsr.exe --stream shaders Grid20Lite.g20 lines4 < input.rgba > lite.rgba

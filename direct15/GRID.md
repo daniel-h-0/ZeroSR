@@ -1,8 +1,12 @@
 # Grid and Grid Lite
 
-For other sizes see [Continuous Grid](CONTINUOUS.md). The original fixed-ratio models and the RC1 runner are described below.
+These **fixed-ratio** models predict luma corrections for a single RGB
+frame. Both input sizes produce 1920 × 1080. For other sizes see
+[Continuous Grid](CONTINUOUS.md). For the Windows comparison, press
+**F7** in [RC1 Arena](../distribution/windows.md) for stock versus Grid
+or **F8** for stock versus Grid Lite.
 
-These opt-in [Vulkan](../vulkan/README.md) cores predict a luma correction for each output phase from one RGB frame. They run with the existing [Lines 4](../vulkan/README.md#lines-4) reconstruction, including the optional [shared motion](../vulkan/README.md#optional-zerofg-motion) path at 720p. The inputs, reset rules and history buffers stay the same. They leave the Windows lab shortcuts and existing models in place.
+[Vulkan replay](../vulkan/README.md#grid-and-grid-lite) · [Lines 4](../vulkan/README.md#lines-4) · [Shared motion at 720p](../vulkan/README.md#optional-zerofg-motion)
 
 | Model | Real input | Depth | Scalars incl. slopes | Nominal convolution MACs per frame |
 |---|---:|---:|---:|---:|
@@ -15,16 +19,23 @@ These opt-in [Vulkan](../vulkan/README.md) cores predict a luma correction for e
 
 ## Run
 
-Follow the [build instructions](../vulkan/README.md#desktop). From the `vulkan` directory, set `out` to the absolute build directory and `small` and `large` to the two input directories. Supply a sequence of raw RGBA8 real frames in each input folder as `input.rgba`. All outputs are 1920 × 1080 RGBA8. Use a fresh filename and start cold for every comparison. The suffix selects the input size. The runner needs Vulkan shaderFloat16 and the compact kernels. Use `wall-compact` for wall-clock submission checks.
+Follow the [build instructions](../vulkan/README.md#desktop) first.
+Run the following in `vulkan/`. Set `out` to the absolute build directory,
+`small` to a 960 × 540 clip directory and `large` to a 1280 × 720 clip
+directory. Each clip needs a tightly packed, top-down RGBA8 sequence
+named `input.rgba`. The suffix selects the size. Each output needs a new
+filename. The compact backend requires Vulkan `shaderFloat16`.
 
 ```sh
 python3 -I verify.py "$out/zsr" "$out/shaders" --grid-only
-"$out/zsr" "$out/shaders" ../direct15/Grid20.g20 "$small" spatial compact spatial.rgba 1
-"$out/zsr" "$out/shaders" ../direct15/Grid20.g20 "$small" lines4 compact lines.rgba 1
-"$out/zsr" "$out/shaders" ../direct15/Grid15Lite.g15 "$large" lines4 compact lite.rgba 1
+"$out/zsr" "$out/shaders" ../direct15/Grid20.g20 "$small" spatial compact "$out/grid-spatial.rgba" 1
+"$out/zsr" "$out/shaders" ../direct15/Grid20.g20 "$small" lines4 compact "$out/grid-lines.rgba" 1
+"$out/zsr" "$out/shaders" ../direct15/Grid15Lite.g15 "$large" lines4 compact "$out/grid-lite.rgba" 1
 ```
 
-Use `lines4-bridge` only with a matching 720p pair stream. The reconstruction path gets the same spatial RGBA8 image format as before. Detail is optional (`lines4+`). The measurements below keep it off unless stated.
+Use `lines4` for independent motion or `lines4-bridge` with a matching
+720p pair stream. Append `+` for Detail. The measurements below keep
+it off unless stated. Use `wall-compact` for resident wall-clock timing.
 
 ## How it works
 
@@ -95,7 +106,7 @@ Both Grid sizes and both Lite variants beat the corresponding stock spatial and 
 * Use `verify.py --grid-only` for the four files. Compare the shader with the [NumPy evaluator](grid.py) at all four borders and in the interior of noise, monochrome, checkerboard and diagonal patterns. The largest observed channel difference was one level on both the desktop GPU and Mesa llvmpipe. All four flat inputs and the sampled interiors of all 256 colored mosaic tiles were exact. The checks also cover the first real frame, an active turn, submission equivalence and malformed files.
 * The full `verify.py --fast` run passed on the RTX 5080. SPIR-V validation passed for all 73 shaders. The 69 pre-existing binaries matched the previous build byte for byte with the same tools. On Linux, the Grid checks also passed under Vulkan synchronization validation on llvmpipe.
 * Both Android arm64 loaders compiled for API 33. The offline Turnip compiler check for Adreno 740 reported 12/12/24/16 registers and 16/16/8/12 waves for GridFirst, GridHidden, Grid15 and Grid20 respectively. All four had zero reported spill loads and stores. Unrolling the full 1.5× cubic head with separate bilinear reads per phase had caused extensive spilling in development. The shared point-tap implementation avoids it on this compiler.
-* No device timing, battery, compositor or live-game conclusion follows from these checks. Both loaders and the new path still need validation on hardware.
+* These checks measured compilation and desktop output. A later [Thor replay](../vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026) tested Grid15 Lite with Turnip and shared motion. That replay did not measure system-loader performance, battery use or gameplay.
 
 ## Training and validation
 

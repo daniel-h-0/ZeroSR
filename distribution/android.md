@@ -1,16 +1,37 @@
 # ZeroSR RC1 · Android arm64
 
-This private test kit contains an Android 13 Vulkan runner, eight scale-specific models, 73 compiled shaders and two loader choices. There is no installation step or global driver change. The binaries have been cross-compiled. Device performance and compatibility for this build are unverified.
+This private command-line kit targets arm64 Android API 33. It contains
+eight scale-specific models, 73 compiled shaders and two Vulkan loader
+choices. Extract it into a writable directory that permits execution.
+There is no APK to install or system driver to change. Cross-compilation
+alone does not establish performance or compatibility on your device.
+
+## Verify the kit
+
+From the extracted directory, verify the original files before adding a
+driver. Restore the executable bits if the extractor dropped them.
+
+```sh
+sha256sum -c SHA256SUMS.txt
+chmod 700 zsr zsr-turnip
+```
+
+For the system driver, put tightly packed 1280 × 720 RGBA8 frames in
+`clip/input.rgba`. Choose a new output filename and run
+
+```sh
+./zsr shaders Grid15.g15 clip lines4 compact system.rgba 1
+```
 
 ## Turnip
 
-Use a private, writable execution directory on a configured target. Supply your compatible `libvulkan_freedreno.so` beside both hook libraries in `loader/`. Keep the hooks together. From the extracted directory, with an existing `clip/input.rgba` and a new output name, run
+For the same input with Turnip, supply your compatible `libvulkan_freedreno.so` beside both hook libraries in `loader/`. Keep the hooks together. From the extracted directory, with an existing `clip/input.rgba` and a new output name, run
 
 ```sh
 ./zsr-turnip shaders Grid15.g15 clip lines4 compact out.rgba 1 "$PWD/loader/libvulkan_freedreno.so"
 ```
 
-Check for the verified driver name and version. The absolute driver argument is essential. Omitting it selects the system driver. The separate `zsr` binary also uses the system loader. Do not compare the two as if they shared a driver. Check file modes after extraction. Verify with `sha256sum -c SHA256SUMS.txt` before adding the driver.
+Check for the verified driver name and version. The absolute driver argument is essential. Omitting it selects the system driver. The separate `zsr` binary also uses the system loader. Record the reported driver for each result. Use the same clip and model on both runs.
 
 ## Inputs
 
@@ -20,4 +41,4 @@ Use 1280×720 for names containing 15, 960×540 for 20. Both produce 1920×1080.
 ./zsr-turnip --stream shaders Grid20.g20 lines4 "$PWD/loader/libvulkan_freedreno.so" < input.rgba > result.rgba
 ```
 
-Each input yields one output. Use a fresh destination. Discard partial output after errors. The runner includes CPU transfers. Its timings do not measure presentation latency. No Hexagon service or Neuron+ library is required.
+Each input yields one output. Use a fresh destination. Discard partial output after errors. The process transfers images between CPU and GPU. Ordinary GPU timestamps exclude those transfers, host waits and display time. No Hexagon service or Neuron+ library is required.

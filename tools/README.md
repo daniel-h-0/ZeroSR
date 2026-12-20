@@ -4,9 +4,15 @@
 
 [Windows Vulkan replay kit](grid/README.md) includes Grid and Grid Lite at both scales, the stock and Sintel cores and compiled shaders. Use it on raw RGBA8 sequences.
 
-**[Download the Windows x64 ZIP](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.11.0) · [Arena controls](arena/README.md)
+## Arena 0.11.0
+
+**[Download Arena 0.11.0 for Windows x64](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Tools-Windows-x64.zip)** · [Release and checksum](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.11.0) · [Arena controls](arena/README.md)
+
+ZIP SHA-256 for v0.11.0 is `913377a81ceec117a15eb49270185995bbbbd73c7dcbf59f65a5e065325c289a`.
 
 Extract the complete ZIP to a writable folder, then double-click **live.exe**. The first run compiles shaders. Drag the divider to compare Lines 2 and Lines 3. **F6** compares the [stock and Sintel models](../direct15/SINTEL.md) in Lines 4, **P** compares Lines 3 and 4, **E** restores the default pair, **S** shows Pivot 2 and Lines, **R** changes input size, **F1** shows controls. The built-in scenes work offline. You can also drop a video or a folder of pictures on the window.
+
+## Tools by task
 
 | Task | Tool or guide |
 |---|---|
@@ -27,8 +33,6 @@ Extract the complete ZIP to a writable folder, then double-click **live.exe**. T
 | Import compatible spatial networks | [CNN1 converter](arena/cnn_export.py) and [optional controls](arena/README.md#optional-comparison-files) |
 | Check what survives a disappearing HUD | [Paired overlay test](diagnostics/README.md#hud-removal) |
 | Test Vulkan, Android or checked motion | [Portable replay](../vulkan/README.md) and [measurement notes](../docs/results.md) |
-
-ZIP SHA-256 for v0.11.0 is `913377a81ceec117a15eb49270185995bbbbd73c7dcbf59f65a5e065325c289a`.
 
 ## Build from source
 
@@ -56,4 +60,4 @@ The converter writes CNN1 weights and `nets.txt`. Restart the arena after adding
 
 ## Scope
 
-The Windows tools use Direct3D 11. The [Vulkan runner](../vulkan/README.md) is available from source. The Windows bundle runs the ZeroSR comparisons without external model downloads. DLSS, FSR 4 and HelixSR integrations from the development workstation are excluded. See [optional files](arena/README.md#optional-comparison-files) for locally supported alternatives.
+Arena uses Direct3D 11. The separate [Vulkan runner](../vulkan/README.md) is available from source and in the [RC1 kits](../distribution/README.md). The Windows bundle runs the ZeroSR comparisons without external model downloads. DLSS, FSR 4 and HelixSR integrations from the development workstation are excluded. See [optional files](arena/README.md#optional-comparison-files) for locally supported alternatives.

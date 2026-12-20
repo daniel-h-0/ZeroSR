@@ -1,6 +1,6 @@
 # Upscaler evaluation with ZeroSR
 
-> For controlled comparisons, [export the cut decisions and test an external model](../comparison/README.md). For the current comparison, run `lines3` and `lines4` with Detail off. Use `lines2` to reproduce the earlier baseline.
+> For controlled comparisons, [export the cut decisions and test an external model](../comparison/README.md). To compare the history filters, run `lines3` and `lines4` with Detail off and keep the spatial model fixed. Use `lines2` to reproduce the earlier baseline.
 
 [Reconstruction example](how-it-works.md) · [Pipeline](pipeline.md) · [Measurements](results.md) · [Windows arena](../tools/arena/README.md)
 
@@ -52,7 +52,7 @@ The [field export](../tools/arena/core_lab.h#L273-L300) can supply a second moti
 .\live.exe --sr-field .\clip 540 lines ZeroSR20.z20
 ```
 
-`clip\lines\ZeroSR20.field.f32` contains one record per adjacent pair, starting with frame 1 looking into frame 0. Each record has 16 little-endian float32 camera values followed by a row-major grid of four float32 values per 4 × 4 input cell. At 540p that's 240 × 135 cells and 518,464 bytes per pair. [The shader](../history.hlsl#L802-L805) stores backward X and Y in input pixels, a local matching error and the squared length of the final vector. The last two values are diagnostics. Neither is an occlusion mask.
+`clip\lines\ZeroSR20.field.f32` contains one record per adjacent pair, starting with frame 1 looking into frame 0. Each record has 16 little-endian float32 camera values followed by a row-major grid of four float32 values per 4 × 4 input cell. At 540p that's 240 × 135 cells and 518,464 bytes per pair. [The shader](../history.hlsl#L874-L881) stores backward X and Y in input pixels, a local matching error and the squared length of the final vector. The last two values are diagnostics. Neither is an occlusion mask.
 
 For a 2× prediction, interpolate the field at the corresponding pixel centers and double both displacement components before sampling the previous 1080p prediction. Test a known horizontal shift to check sign and units. This is the **refined ZeroSR field**. The optional [coarse ZeroFG records](pipeline.md#zerofg-motion-records) have a different layout and resolution.
 

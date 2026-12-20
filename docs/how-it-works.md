@@ -100,7 +100,7 @@ The two ropes are closer together in frame 16. Lines fills part of the gap with 
 
 <img src="pair-ref.png" width="480" alt="Two thin parallel ropes remain separate." />
 
-The [Balmora HUD comparison](../README.md#pivot-2-vs-lines-with-detail-enabled) measures both reconstruction error and changes in that error between frames.
+The [Balmora HUD comparison](gallery.md#pivot-2-vs-lines-with-detail-enabled) measures both reconstruction error and changes in that error between frames.
 
 ## Arena controls
 

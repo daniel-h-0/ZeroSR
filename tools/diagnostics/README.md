@@ -4,7 +4,15 @@
 
 [Paired text measurements](LETTERING.md) compare engine-drawn letters with the same scene after the text is removed. Run `python tools/diagnostics/check_lettering.py` to verify all seven examples from the shipped PNGs with NumPy and Pillow.
 
-Run these tests with Python 3.11 or newer, NumPy and the [Windows tools](../README.md). The scorer has access to the reference geometry and the renderer receives only the input images. The shared motion test also supplies a record calculated from the two real frames.
+Run the host tests from the repository root with Python 3.11 or newer,
+NumPy and Pillow. The unit tests exercise the scorers, fixture logic and
+shader checks without a running game.
+
+```sh
+python3 -I -m unittest discover -s tools/diagnostics
+```
+
+For the rendered comparisons below, use the [Windows tools](../README.md). The scorer has access to the reference geometry and the renderer receives only the input images. The shared motion test also supplies a record calculated from the two real frames.
 
 From the repository root, build the arena or set `$live` to the extracted executable. The commands below use fresh output directories. A pair of 12-frame 1080p predictions uses about 190 MiB before inputs.
 
@@ -119,7 +127,13 @@ In Banks the mesh and wall can both contribute to a pixel. The scorer uses the s
 
 ## Shared motion
 
-[Mode 69 and camera rolls](HISTORY.md#mode-69-and-camera-rolls) covers the timed producer, checks identical endpoint records and replays the same turn with stationary and moving neighbors. Use `roll_check.py` to compare both histories. The turn and occlusion tools also accept mode 69.
+The [offline adapter](../../vulkan/README.md#optional-zerofg-motion) supports mode 48
+and modes 52–71, up to the producer version used at build time. The turn, roll
+and occlusion tools accept the same range. Check the producer first. A mode
+number accepted by the scorer can still be newer than the installed producer.
+For the latest shared Lines measurements, see the [Thor replay](../../vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026).
+
+[Mode 69 and camera rolls](HISTORY.md#mode-69-and-camera-rolls) covers the timed producer, checks identical endpoint records and replays the same turn with stationary and moving neighbors. Use `roll_check.py` to compare both histories. The results below refer to the named Arena builds.
 
 [Modes 66 to 68](HISTORY.md#modes-66-to-68) compare three camera paths with independent Lines 4 in Arena 0.9.0. The new camera field prevented a reset on grid case 24. All seven upscaled images stayed unchanged. Use the updated adapter for `--modes 67 68`.
 

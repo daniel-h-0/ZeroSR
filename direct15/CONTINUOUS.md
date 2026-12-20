@@ -1,5 +1,14 @@
 # Continuous Grid Lite and Full
 
+Choose the output geometry first. Both axes can vary independently. The
+model works directly from the original scene, so 75% of 2048 × 1152
+means 1536 × 864 input. The [fixed-ratio Vulkan runner](../vulkan/README.md)
+accepts only 540p or 720p input and always outputs 1080p.
+
+[Render an image](#render-an-image-on-cpu) · [Model](#model) · [Reproduce the checks](#reproduction-and-limits) · [Android NPU path](#npu-sr) · [Thor game measurements](#thor-game-measurements-2026-12-20-utc)
+
+## Android resolution controls
+
 In [DroidDeck Zero 03](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03) choose **75%** or **Custom %** under Follow
 screen or game resolution. Choose Grid Lite, Grid Full or NPU SR for ZeroSR. Use one
 resolution control at a time. The in-game FSR/DLSS replacement and the
@@ -50,7 +59,8 @@ ratios so it can be evaluated independently of every fixed-size path.
 It accepts odd sides, portrait and independent axis scales. The base
 is the clamped five-fetch filter. Both neural modes correct RGB using
 one residual from Rec.709 luma. The output retains the source at unity.
-The renderer rejects downscaling, transparency and existing output files.
+The renderer requires Pillow mode `RGB`. It rejects grayscale, palette and
+RGBA files, downscaling on either axis and existing output files.
 
 A 128 × 128 destination tile uses the full frame's sample centers.
 Its source patch includes a halo large enough for the model, two
@@ -72,11 +82,11 @@ filtering. They apply only to the NumPy implementation.
 
 ## Model
 
-The frozen [Grid15 feature extractors](GRID.md) run at source resolution.
-On GPU, exact 3:2 and 2:1 in both dimensions keep their specialized heads and existing
-driver workarounds. Every other upscale uses a new learned head per trunk.
-The Vulkan path writes the ordinary output-sized R8 correction. Diagnostic
-head 5 denotes continuous Grid. The shader and base filter both sample at
+The Android GPU path keeps the specialized [fixed heads](GRID.md)
+for exact 3:2 and 2:1 upscales on both axes. For other upscales, Lite
+and Full each use a frozen Grid15 feature extractor at source resolution
+and a learned continuous output layer. This is diagnostic head 5. It
+writes an output-sized R8 correction. The shader and base filter both sample at
 `p = (destination + 0.5) * q - 0.5`, where `q = input / output` per axis.
 There is no intermediate resolution, crop or fixed-ratio image to scale again.
 
@@ -102,36 +112,47 @@ the requested scale. The original model credit and terms are in [NOTICE](NOTICE.
 
 ## Reproduction and limits
 
-In this directory use Python 3.10+ with NumPy. The byte plans and archived-frame
-checks also need Pillow. The frozen head in [grid_continuous.h](grid_continuous.h)
-is identical to the Zero 03 Android build. To train a copy and exercise it, run
+Run from `direct15/` with Python 3.10+ and NumPy. The byte plans and
+archived-frame comparisons also use Pillow. These checks load the
+[checked-in head](grid_continuous.h) used by Zero 03.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
-out=$(mktemp -d)
-python3 -B continuous.py "$out/head.h"
-cmp grid_continuous.h "$out/head.h"
 python3 -B -m unittest test_continuous
 python3 -B check_continuous.py
-python3 -B continuous_int8.py "$out/plans" --header "$out/grid_q8.h"
 ```
 
-For a cross-check, set `TRIAL` to the Android integration's `jitter_trial`
-directory and add `--check-runtime "$TRIAL"` to the last command.
-It checks both head and HTP headers and the shader decode constants.
-Linux x86-64 NumPy 2.5.5 with scipy-openblas reproduced the shipped
-headers exactly. The system CBLAS build of the same NumPy version
-changed some floating coefficients by up to 2.87e-7, including changes
-in byte-plan calibration. Keep the checked-in coefficients for comparisons.
+To reproduce the learned coefficients and byte plans, use fresh outputs.
 
-Optional checks use `check_continuous.py --archive DIRECTORY` for a series
-of 1280 × 720 raw game inputs or `--readback DIRECTORY` for the six
-GPU fixture sets from the Android integration's `suite/host_chain.py`.
+```sh
+out=$(mktemp -d)
+python3 -B continuous.py "$out/head.h"
+python3 -B continuous_int8.py "$out/plans" --header "$out/grid_q8.h"
+cmp grid_continuous.h "$out/head.h"
+```
+
+The fit writes a separate header. The checks above still read the
+checked-in one. Linux x86-64 NumPy 2.5.5 with scipy-openblas reproduced
+the shipped headers exactly. A build of the same NumPy version with
+system CBLAS changed some coefficients by up to 2.87e-7 and affected
+byte-plan calibration. A failed `cmp` means the fit differs. Keep the
+checked-in coefficients for comparisons.
+
+For a cross-check, set `TRIAL` to the Android integration's `jitter_trial`
+directory and add `--check-runtime "$TRIAL"` to the plan generation
+command. It compares the checked-in head, generated Lite calibration
+and shader decode constants with their Android counterparts.
+
+For archived frames, run `python3 -B check_continuous.py --archive DIRECTORY`.
+It reads every fourth sorted `arm*/in_00.rgba` under that directory. Each
+file must contain one 1280 × 720 RGBA8 frame. Use `--readback DIRECTORY`
+instead for the six GPU fixtures from the Android `suite/host_chain.py`.
 The CPU tests exercise seams, identity, flat fields and rotated detail.
 
-Development metrics are luma PSNR differences in dB against the base filter,
-with 8-bit output rounding. Positive is better. For both 75% examples above
-the same local phases and 32 unseen texture fields give identical results.
+Development metrics are luma PSNR differences in dB against the base
+filter after 8-bit rounding. Positive is better. At 75%, the 1920 × 1080
+and 2048 × 1152 tests share the same local phases and 32 unseen texture
+fields, giving identical scores.
 The temporal columns measure the error in successive differences on eight
 synthetic positions. They do not measure presentation jitter or temporal lock.
 
@@ -197,6 +218,9 @@ and texture allocations can take multiple frames. The v81 packaging path
 has not been tested on a v81 device.
 
 ## Thor game measurements, 2026-12-20 UTC
+
+The results below use development builds. Each observation
+applies to the stated workload, hardware and software.
 
 A signed private Lab build on the 8283f43 base ran Gloomwood at the
 Fishery gramophone, loading the same normal save each time. The game ran

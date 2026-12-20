@@ -1,6 +1,6 @@
 # ZeroSR pipeline
 
-> This page covers the original Lines controller. [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
+> This page explains the fixed 1080p runner, starting with the original Lines controller. For arbitrary input and output geometry see [Continuous Grid](../direct15/CONTINUOUS.md). [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
 
 [Reconstruction example](how-it-works.md) · [Comparing new models](experiments.md) · [Source and output hashes](streams.json) · [Run Vulkan](../vulkan/README.md)
 
@@ -17,7 +17,7 @@ Previous 1080p estimate ──┤
                           └── Finish for display
 ```
 
-The diagram shows data dependencies. The [Vulkan engine](../vulkan/engine.h#L181-L229) can estimate motion before the spatial result is ready. The reconstruction step waits for both. The Windows arena uses [the same profile names](../tools/arena/profiles.h#L5-L16) and the same reconstruction shaders.
+The diagram shows dependencies. In [GPU replay](../vulkan/engine.h#L192-L237), spatial work runs before motion. When another processor supplies the spatial result, the engine can estimate motion while it waits. Reconstruction needs both. The Windows arena uses [the same profile names](../tools/arena/profiles.h#L5-L16) and the same reconstruction shaders.
 
 ## Spatial correction
 
@@ -46,16 +46,22 @@ The [model reader](../direct15/model.h#L12-L48) checks the header, shape and coe
 
 The motion vector points **from the current frame into the previous frame**, in low-resolution pixels. For normalized coordinates `uv` and input size `(W,H)`, sample the old frame at `uv + v / (W,H)`. A feature that moved right by three input pixels needs `v.x = -3`. Using output pixels here would move history by the wrong distance.
 
-1. **Coarse search.** The [independent search](../vulkan/engine.h#L87-L113) builds six grayscale levels. Flow and median passes work from the coarsest back to half resolution. With checked motion the runner skips that search and starts from the recorded pair.
-2. **Refine locally.** [HistoryRefine](../history.hlsl#L146-L180) estimates a vector every four input pixels in each direction. It compares brightness and gradients across a weighted 7 × 7 neighborhood. A clean match in featureless sky says little about the correct displacement, so the shader keeps a separate texture measurement.
-3. **Fit the camera.** [Pivot](../history.hlsl#L237-L344) uses measurements distributed over a 32 × 32 grid to fit how a rotation would move the world. Pivot 2 tests how widely the supporting matches are spread and whether nearby deviations agree. A nearby surface can slide farther than a distant one.
-4. **Motion consensus.** [HistoryConsensus](../history.hlsl#L562-L864) compares local motion to the camera fit and nearby estimates. During a turn, an independently moving object can keep a well-supported local vector. Misalignment and ambiguity reduce the influence of older color. In Lines 4, a sharp foreground can slide along the same axis as the camera at a different speed. The [scrolling test](progress/compass/README.md) checks when to trust that local shift.
+1. **Coarse search.** The [independent search](../vulkan/engine.h#L94-L120) builds six grayscale levels. Flow and median passes work from the coarsest back to half resolution. With checked motion the runner skips that search and starts from the recorded pair.
+2. **Refine locally.** [HistoryRefine](../history.hlsl#L161-L195) estimates a vector every four input pixels in each direction. It compares brightness and gradients across a weighted 7 × 7 neighborhood. A clean match in featureless sky says little about the correct displacement, so the shader keeps a separate texture measurement.
+3. **Fit the camera.** [Pivot](../history.hlsl#L252-L465) uses measurements distributed over a 32 × 32 grid to fit how a rotation would move the world. Pivot 2 tests how widely the supporting matches are spread and whether nearby deviations agree. A nearby surface can slide farther than a distant one.
+4. **Motion consensus.** [HistoryConsensus](../history.hlsl#L577-L881) compares local motion to the camera fit and nearby estimates. During a turn, an independently moving object can keep a well-supported local vector. Misalignment and ambiguity reduce the influence of older color. In Lines 4, a sharp foreground can slide along the same axis as the camera at a different speed. The [scrolling test](progress/compass/README.md) checks when to trust that local shift.
 
 ### ZeroFG motion records
 
 The [pair format](../motion_pair.h#L1-L33) carries one record per adjacent pair of **real** 1280 × 720 frames. A 32-byte header and 40 × 23 samples of 8 bytes make 7,392 bytes per pair. Grid centers are at `16 + 32i` and `16 + 32j`. Local and camera displacements use signed sixteenths of an input pixel. The header includes the pair index, flags and checksums of both inputs.
 
-A reset record clears the history. On an ordinary pair ZeroSR still refines, fits its own camera, checks agreement and reconstructs. It never uses a generated intermediate as the next game frame. [Recorded replay](../vulkan/README.md#optional-zerofg-motion) tests that interface. Timing a live producer and consumer together remains a separate experiment.
+A reset record clears the history. On an ordinary pair ZeroSR still refines, fits its own camera, checks agreement and reconstructs. It never uses a generated intermediate as the next game frame. [Recorded replay](../vulkan/README.md#optional-zerofg-motion) tests that interface.
+
+In shared Lines modes the shader checks for [newly revealed surfaces](../history.hlsl#L1652-L1718)
+and estimates [diagonal coverage](../history.hlsl#L1255-L1276) from the current footprint.
+The [Thor comparison](../vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026)
+isolates the GPU cost of consuming records. Producer time, transport and display
+need separate measurement.
 
 ## History buffers
 
@@ -65,22 +71,22 @@ A reset record clears the history. On an ordinary pair ZeroSR still refines, fit
 | Three refined fields and trust records | Align adjacent frames and limit history where motion is unreliable. |
 | Two 1080p buffers | Read the previous reconstruction while writing the current one. Alpha carries internal control information. |
 
-The [engine](../vulkan/engine.h#L7-L48) tracks up to three previous frames. On frame zero or an explicit reset it seeds reconstruction with the spatial result. [HistoryCut](../history.hlsl#L963-L1094) also measures pair agreement and large color changes. A low trust score can suppress old evidence even while the buffers still exist.
+The [engine](../vulkan/engine.h#L7-L48) tracks up to three previous frames. On frame zero or an explicit reset it seeds reconstruction with the spatial result. [HistoryCut](../history.hlsl#L1024-L1158) also measures pair agreement and large color changes. A low trust score can suppress old evidence even while the buffers still exist.
 
-[historySample](../history.hlsl#L1200-L1236) reprojects the last 1080p result. [boundHistory](../history.hlsl#L1384-L1407) limits the effect of implausible old colors. Separately, [phasePatch](../history.hlsl#L1297-L1376) gathers local brightness samples and their fractional positions. To reach an older frame it samples the next motion field **at the position it just reached**. It stops when history runs out, trust fails or the new position leaves the image. This matters on turns, where motion changes across the screen.
+[historySample](../history.hlsl#L1291-L1338) reprojects the last 1080p result. [boundHistory](../history.hlsl#L1501-L1515) limits the effect of implausible old colors. Separately, [phasePatch](../history.hlsl#L1405-L1466) gathers local brightness samples and their fractional positions. To reach an older frame it samples the next motion field **at the position it just reached**. It stops when history runs out, trust fails or the new position leaves the image. This matters on turns, where motion changes across the screen.
 
 ## Learned reconstruction controls
 
-[HistoryResolve](../history.hlsl#L1584-L1756) combines the current spatial RGB, a bounded difference from older RGB and a brightness correction. Local contrast, agreement, motion and sample positions help determine how much each contributes.
+[HistoryResolve](../history.hlsl#L1720-L1912) combines the current spatial RGB, a bounded difference from older RGB and a brightness correction. Local contrast, agreement, motion and sample positions help determine how much each contributes.
 
 - **Resolve 2, Pivot and Pivot 2** use a [56 → 32 → 16 → 3 network](../matched_weights.hlsl). Its outputs control old color, a luma adjustment and a blend in approximate linear light. Pivot and Pivot 2 change the motion estimate used to obtain these inputs.
 - **Lines** can bring in an [88 → 32 → 16 → 4 network](../line_weights.hlsl). It also sees prior color and camera cues, statistics of the real samples and [a thin stroke fit](../lines.hlsl#L75-L159). A fourth output lets old brightness influence the result without bringing along as much old color. The shader checks whether there is support along the stroke and [limits the adjustment](../lines.hlsl#L160-L187).
-- **Choosing between them.** At a turn score of at least 0.66 the [selection code](../history.hlsl#L1447-L1488) checks local support. In a transition region it evaluates both controllers and blends their answers. The Lines network alone costs 3,392 MACs per evaluated site. Its feature calculations and sampling are additional work.
-- **Screen-fixed color.** During trusted turns a [separate test](../history.hlsl#L1543-L1564) looks for quiet, saturated marks pinned to the screen. It can mix the spatial answer with bilinear RGB from this frame. The maximum mix is 82% at 540p and 52% at 720p. This heuristic can miss neutral text or mistake a scene feature for interface art.
+- **Choosing between them.** At a turn score of at least 0.66 the [selection code](../history.hlsl#L1564-L1608) checks local support. In a transition region it evaluates both controllers and blends their answers. The Lines network alone costs 3,392 MACs per evaluated site. Its feature calculations and sampling are additional work.
+- **Screen-fixed color.** During trusted turns a [separate test](../history.hlsl#L1744-L1762) looks for quiet, saturated marks pinned to the screen. It can mix the spatial answer with bilinear RGB from this frame. The maximum mix is 82% at 540p and 52% at 720p. This heuristic can miss neutral text or mistake a scene feature for interface art.
 
 **Lines 4 history clipping.** The learned projection reads the original previous color. A second path limits that color to the range of nearby samples before adding a fraction of the difference to the current frame. Lines 4 now [reads that neighborhood](../recurrent.hlsl#L257-L269) only when the second path can contribute. A short history can blend both paths, so it still needs the limit. [Output comparisons and timing](../vulkan/README.md#lines-4-history-clipping)
 
-[Presentation](../history.hlsl#L1927-L2010) reads the saved reconstruction. Contour uses a 5 × 5 neighborhood to judge edge direction. Lines 4 reuses these samples in a [bounded luma adjustment](../history.hlsl#L1802-L1875). The [stroke filter](../matched/STROKES.md) blends directions near a tie and checks support on both sides of the center. It runs even with Detail off. Adding `+` changes how much contrast the display pass restores. [The engine writes its output separately](../vulkan/engine.h#L199-L214), so that extra contrast never becomes evidence for the next frame.
+[Presentation](../history.hlsl#L2061-L2145) reads the saved reconstruction. Contour uses a 5 × 5 neighborhood to judge edge direction. Lines 4 reuses these samples in a [bounded luma adjustment](../history.hlsl#L1936-L2014). The [stroke filter](../matched/STROKES.md) blends directions near a tie and checks support on both sides of the center. It runs even with Detail off. Adding `+` changes how much contrast the display pass restores. [The engine writes its output separately](../vulkan/engine.h#L209-L227), so that extra contrast never becomes evidence for the next frame.
 
 The experimental [Hexagon path](../vulkan/README.md#android-and-hexagon) targets the spatial correction. Vulkan handles motion, history and display. A model that needs reprojected history before its first layer would change this scheduling opportunity. Measure the time waiting for motion and transferring data along with the network itself.
 

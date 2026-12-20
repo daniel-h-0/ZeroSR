@@ -1,5 +1,7 @@
 # OpenMW reconstruction quality
 
+[87 game cases with Grid](rc1/README.md) · [Historical image gallery](../gallery.md) · [Thor shared-motion replay](../../vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026)
+
 [**Grid and Grid Lite**](grid/README.md) · [Interactive comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Vulkan replay kit](../../tools/grid/README.md)
 
 Inspect the lower compass over moving scenery on HUD and Strider. Switch to Dive and Squall for background detail. Each sequence includes the native 1080p render and a separate 4K reference reduced to 1080p.

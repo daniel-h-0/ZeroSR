@@ -2,7 +2,7 @@
 
 [Download the x64 replay kit](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid-Windows-x64.zip) · [Offline comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Model details](https://github.com/daniel-h-0/ZeroSR/blob/grid-v1/direct15/GRID.md)
 
-This is the headless Vulkan replay tool for local RGBA8 sequences. For the live capture UI and existing presets, keep [Arena 0.11.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.11.0). Arena has no Grid selector.
+This is the headless Vulkan replay tool for local RGBA8 sequences. The separate [Arena 0.11.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.11.0) window predates the Grid selector. For a live stock versus Grid split, use [RC1 Arena](../../distribution/windows.md).
 
 ## Replay a sequence
 
