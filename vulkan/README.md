@@ -221,18 +221,28 @@ Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes.
 
 ### Early motion from the mode 70 worker
 
-The [shared motion bench](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/f2fe2ddf20a02d8bd9f1ff5478d4f8182763083d/integration/droiddeck-dev/BUILDING.md#shared-motion-bench)
+The [shared motion bench](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/BUILDING.md#shared-motion-bench)
 uses this checkout with the pinned DroidDeck worker. It compares the original,
 unarmed and armed producers, then feeds the published records into
 `lines4-bridge` and `lines-checked`. Pass `--check-only` to the replay when
 using software Vulkan. This keeps the startup, cut, pixel and stale-pair
 checks and skips the repeated timing passes.
 
-Keep sharing opt-in. On the synthetic moving-sign test at `9b9975a`, the
-Lines 4 bridge lowered RGB mean squared error on newly covered pixels
-from 235.53 to 228.63 but increased it on newly exposed pixels from
-24.09 to 30.70. Compare both regions when changing visibility or history
-rejection. Whole-frame error can hide this regression.
+Pass `--check-visibility` to check both sides of the moving silhouette.
+On changed patches, the shared Lines resolve tests the local fit against
+camera motion and compares the reprojected color with the current image.
+When the old surface is unreliable, it rejects that history. If the
+current four taps mix stable and changing samples, it favors the changed
+ones by at most 36%. This uses the two real images already bound at
+resolve. It adds no pass, allocation or motion record fields. Independent
+motion, exact holds and cut resets bypass the correction.
+
+Keep sharing opt-in. On the llvmpipe sign replay, the Lines 4 bridge at
+`9b9975a` increased exposed RGB mean squared error from 24.09 (independent)
+to 30.70. The guard brings it to 20.23. Newly covered error moves from
+228.63 to 229.27, still below independent at 235.53. Independent motion
+retains an advantage on other scenes. Whole-frame scores can hide both
+effects.
 
 ## Compiled shader statistics
 

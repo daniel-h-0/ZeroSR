@@ -1011,6 +1011,7 @@ void run_history(Side &s) {
         Consts mode{};
         mode.spp = h.age;
         mode.flags = phase && use_contour(s);
+        mode.knob = phase && has_line_fit(s) && app.check_seeds ? 1.f : 0.f;
         if (consensus) input.T(14,m.ambiguity);
         mode.level = phase ? 6u : app.phase_train ? 0u : R.samples ? 3u : app.fixed_mix ? 4u : app.detail_only ? 5u : unsigned(profile());
         set(mode);

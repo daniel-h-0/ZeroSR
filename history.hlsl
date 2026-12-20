@@ -1603,6 +1603,47 @@ float4 resolvePixel(float4 fresh, float4 prior, float hold, float activity, floa
 }
 #endif
 
+#ifdef ZSR_LINES
+// Shared 32-pixel motion can span a moving silhouette. A local fit that
+// follows the camera is usually still useful during a pan. Override it
+// only if the registration and the reprojected color also fail, and the
+// screen-space change exceeds the contrast left on this surface.
+bool lostSurface(HistorySample s, float4 fixedStats, float span) {
+    float2 camera = projectedMotion(s.uv, indexRef[int2(0,0)], indexRef[int2(1,0)],
+                                    indexRef[int2(2,0)], indexRef[int2(3,0)].z);
+    float2 delta = s.field.xy-camera;
+    return dot(delta,delta)>.25 ||
+           (s.field.z>.026 && s.a.z>.44 && fixedStats.y>span+.03);
+}
+
+// At a fractional footprint, bilinear interpolation can pull the old
+// silhouette back into view even after rejecting temporal history.
+// Tilt toward current samples that changed, only when another tap stayed
+// stable. Both a fully changed and a fully stable footprint keep Grid.
+float3 revealedColor(HistorySample s) {
+    float2 size; area_tex.GetDimensions(size.x,size.y);
+    float2 pos=s.uv*size-.5;
+    float2 f=frac(pos);
+    float3 sum=0;
+    float support=0, low=1, high=0;
+    [unroll] for (int y=0;y<2;++y) [unroll] for (int x=0;x<2;++x) {
+        int2 p=clamp(int2(floor(pos))+int2(x,y),0,int2(size)-1);
+        float3 color=area_tex[p].rgb;
+        float3 diff=abs(color-aux[p].rgb);
+        float change=max(max(diff.x,diff.y),diff.z);
+        float w=(x?f.x:1.-f.x)*(y?f.y:1.-f.y)*smoothstep(.03,.18,change);
+        sum+=w*color;
+        support+=w;
+        low=min(low,change);
+        high=max(high,change);
+    }
+    // Cancel the normalization by support against 4*s*(1-s). The
+    // correction is a convex blend capped at 36%, including at zero.
+    float contrast=smoothstep(.08,.36,high-low)*(1.-smoothstep(.02,.07,low));
+    return s.base+1.44*contrast*(1.-support)*(sum-support*s.base);
+}
+#endif
+
 [numthreads(8,8,1)]
 void HistoryResolve(uint3 id : SV_DispatchThreadID) {
 #ifdef ZSR_LINES4
@@ -1671,6 +1712,16 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
 #endif
     HistorySample s = historySample(id.xy,n,fixedStats.xy);
+#ifdef ZSR_LINES
+    // knob marks checked external motion for this dispatch only. Keep
+    // stable patches and well separated two-tone strokes on the normal path.
+    [branch] if (knob>0 && fixedStats.y>.06 && fixedStats.z<.96) {
+        [branch] if (lostSurface(s,fixedStats,panel.x)) {
+            out_color[id.xy]=float4(revealedColor(s),1);
+            return;
+        }
+    }
+#endif
     if (ZSR_RESOLVE_PHASE) {
         float2 auxGate = ambiguous.SampleLevel(lin,(id.xy+.5)/n,0);
 #if defined(ZSR_RESOLVE) && !defined(ZSR_LINES4)

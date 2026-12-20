@@ -187,7 +187,7 @@ struct Engine : Spatial {
                   {15, camera},
                   {16, grad[i]},
                   {32, high[i]}},
-                 Constants(6, contour, age));
+                 Constants(6, contour, age, checked && lines ? 1.f : 0.f));
     }
     Im inputs(unsigned t, bool reset) {
         Im current = color[temporal ? t % 4 : 0];
