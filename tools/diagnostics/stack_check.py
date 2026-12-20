@@ -11,7 +11,9 @@ from pathlib import Path
 import numpy as np
 
 RECORD = 7392
-MODES = (48, *range(52, 70))
+# Mirror the offline adapter's supported modes. A producer compiled
+# against older headers may reject the newest mode at export.
+MODES = (48, *range(52, 72))
 COUNT = 7
 TURNS = ((185, 35), (290, 45), (406, 45), (445, 56))
 # (central displacement, perspective curvature, direction in degrees).
