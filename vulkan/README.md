@@ -357,7 +357,7 @@ The second command adds 18 grayscale or filtered clips with `--transfer`
 and checks [temporal error on exposed pixels](SHARED_HISTORY.md#departing-foreground)
 on seven of the 49.
 Use [`--saturation`](SHARED_HISTORY.md#color-changes-at-moving-edges) for a grille or
-[`--emblem`](SHARED_HISTORY.md#default-contrast-on-a-filtered-pan) for a filtered pan.
+[`--emblem`](SHARED_HISTORY.md#default-contrast-on-a-filtered-pan) for two filtered pans.
 For a shorter [Detail comparison](SHARED_HISTORY.md#detail-on-prefiltered-input) use `--sampling`.
 Only the 720p input gets softened. Only the scorer sees the 1080p mask.
 
@@ -407,7 +407,9 @@ python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shader
 The two `hard-whole` rows count wins, ties and losses against independent
 Lines 4 for `novel`, `wall` and `field` (each numbered `-00` through `-15`).
 They exclude the five starting clips. Adding `--emblem` runs `wall-07`
-once under its `soft-emblem` name. Each comparison uses the integer sum
+once under its `soft-emblem` name. The extra `soft-badge` clip is outside
+the hard count, so the combined run has 54 distinct clips.
+Each comparison uses the integer sum
 of squared RGB errors over the same five warm frames. Near-ties can look
 identical in the rounded MSE columns.
 
@@ -459,7 +461,7 @@ The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone i
 
 ## Lines 4 history clipping
 
-Lines 4 now computes the [local color bound](../history.hlsl#L1612-L1624) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
+Lines 4 now computes the [local color bound](../history.hlsl#L1628-L1640) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
 
 ### Desktop output
 

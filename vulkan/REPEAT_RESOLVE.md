@@ -35,3 +35,17 @@ this test found differences in 59 of 2,100 Lines resolves at 540p and
 They describe a single repeated frame on one desktop GPU. They do not
 predict gameplay or phone error rates. Keep the full replay and
 submission checks strict even when this shorter test passes.
+
+## Independent checks on the same laptop
+
+A separate Vulkan program used no Zero code, images or samplers. It ran
+reversible FP32 arithmetic, waited for the queue to idle after each
+dispatch and read a single storage buffer. The bitwise check found
+nonzero residuals in 7 of 1,500 fixed-input dispatches and 6 of 1,500
+varying-input dispatches. All write markers passed.
+
+A later scratch test changed the [Lines 4 workgroup](../history.hlsl#L1896-L1897)
+from 8×8 to 32×12. The checked-in shader still uses 8×8.
+A fence wait returned `VK_ERROR_DEVICE_LOST` and the kernel logged
+NVIDIA Xid 13 for the test process. The interrupted run is excluded.
+The cause is unresolved. This test cannot predict phone error rates.

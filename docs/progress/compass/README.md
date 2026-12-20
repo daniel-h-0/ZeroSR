@@ -24,7 +24,7 @@ The count above 20 fell from 280 to 144. Rush at 720p went from 0 to 2. A change
 
 ## Motion selection
 
-[HistoryConsensus](../../../history.hlsl#L586-L890) already sees local matches, camera estimates and 49 neighboring votes. Lines 4 gives extra weight to a reliable local match in two cases.
+[HistoryConsensus](../../../history.hlsl#L588-L892) already sees local matches, camera estimates and 49 neighboring votes. Lines 4 gives extra weight to a reliable local match in two cases.
 
 * During a well-supported turn, the filter checks how much the camera and local estimates disagree along the direction of travel. It also checks for image gradients in that direction. Along a straight rail several positions can look alike.
 * With no rotation weight, a sharp translation close to an integer can get pulled off course by the neighborhood average. The filter blends back toward the local subpixel estimate. It skips this correction during partial turns.
