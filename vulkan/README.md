@@ -311,10 +311,11 @@ Pass `--check-visibility` to check both sides of the moving silhouette.
 On changed patches, the shared Lines resolve tests the local fit against
 camera motion and compares the reprojected color with the current image.
 When the old surface is unreliable, it rejects that history. If the
-current four taps mix stable and changing samples, it favors the changed
-ones by at most 36%. This uses the two real images already bound at
-resolve. It adds no pass, allocation or motion record fields. Independent
-motion, exact holds and cut resets bypass the correction.
+four current taps mix stable and changing samples, the correction favors
+the changed taps. On a flat previous patch, this bias grows with the
+fraction of the pixel that changed. Both real images are already bound.
+The correction adds no pass, allocation or motion fields. Independent
+motion, exact holds and cut resets bypass it.
 
 On the earlier llvmpipe sign replay, the Lines 4 bridge at
 `9b9975a` increased exposed RGB mean squared error from 24.09 (independent)
@@ -335,8 +336,8 @@ except during fast roll.
 
 If the old footprint was nearly flat and both sides changed, the four
 current taps can still distinguish a textured side from a flat one. Shift
-the sample toward the textured side and blend at most 37% of that estimate
-into the existing prediction.
+the sample toward the textured side and blend at most 32% of that estimate
+into the existing prediction, weighted by the changed area.
 These checks reuse the existing images, buffers and dispatches.
 
 Build the host publisher from the [shared motion bench](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/BUILDING.md#shared-motion-bench)
@@ -358,9 +359,10 @@ Only the 720p input gets softened. Only the scorer sees the 1080p mask.
 pixels, covered pixels and whole moving frames. Covered pixels must also
 beat spatial. Omit it to print scores alone. `--temporal` also reports
 mean squared changes in RGB error between consecutive warm frames,
-using the later frame’s exposed and covered regions. These columns do
-not affect `--check`. Add `--detail` to compare the three Detail (+)
-profiles against one another and plain spatial.
+using the later frame’s exposed and covered regions. Only the optional
+[transition test](#departing-foreground) checks a temporal score.
+Add `--detail` to compare the three Detail (+) profiles against one
+another and plain spatial.
 See the [host results](#shared-motion-on-fine-and-soft-edges).
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
@@ -617,6 +619,36 @@ changed by −0.01 and +0.05 ms for Bridge and rose by 0.06 ms for Checked.
 On the slow oval both modes added 0.03–0.04 ms, while independent Lines 4
 added 0.07–0.20 ms. In one turning panel run, Bridge rose from 4.18 to
 4.39 ms and Checked from 2.25 to 2.33 ms. Keep sharing opt-in.
+
+### Departing foreground
+
+A wrong foreground color can raise temporal error even if the next
+frame reveals the right background. At `860e7cc`, shared Lines limits
+the pull of a changed corner on a flat foreground. Weak evidence for
+a new surface also reduces edge fitting and contour smoothing.
+
+```sh
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --transitions --check
+```
+
+This adds seven clips to the five originals. Both shared profiles must
+beat independent Lines 4 on mean exposed temporal MSE across the seven,
+weighted equally.
+On the RTX 3080 Laptop GPU, Bridge fell from 300.79 at `d473feb` to 283.74
+and Checked from 301.54 to 284.42, versus 290.43 independent. Adding
+`--detail` passes this comparison but fails the covered RGB check against
+plain spatial on both gray triangles in both profiles.
+
+With Detail off, each profile beat independent on exposed temporal MSE
+in 37 of the [49 generated clips](#checking-more-than-one-silhouette),
+up from 24 at `d473feb`. Exposed RGB MSE rose in 46 clips. Mean increases
+across all 49 were 2.91 for Bridge and 3.06 for Checked. Both still beat
+independent on exposed RGB and whole-frame RGB in all 49.
+Checked lost covered RGB on `soft-roll-triangle`. These results use
+compact Grid15Lite at 720p → 1080p. On 48 separate synthetic clips with
+other textures and outlines, both profiles improved exposed temporal
+MSE over `d473feb` on 18, tied on 27 and lost on three. Independent often
+won whole-frame RGB there.
 
 ### Shared motion on fine and soft edges
 
