@@ -9,18 +9,47 @@ if __package__:
 else:
     import continuous as c
 
-HEADER = c.HERE / "grid_continuous.h"
-
 
 def predict(src, xx, yy, qx, qy, models, extract=c.features):
     base, coords = c.samples(src, xx, yy)
     results = [base]
     for model, trunk in zip(models, c.TRUNKS, strict=True):
-        mat = c.design(extract(src, trunk), coords, max(.25, qx), max(.25, qy))
-        r = mat @ model.ravel()
-        delta = np.rint(r * 127/.46).clip(-128, 127) * (.46/127)
+        delta = c.residual(c.decode(extract(src, trunk), coords, c.project(model, qx, qy)))
         results.append(base + delta)
     return np.rint(np.array(results).clip(0, 1)*255)
+
+
+def benchmark(models):
+    """Compare both decoders on identical output coordinates and source features."""
+    import time
+    import tracemalloc
+
+    rng = np.random.default_rng(812)
+    src = rng.random((128, 128))
+    _, coords = c.samples(src, *(rng.random((2, 16384))*128-.5))
+    for model, trunk in zip(models, c.TRUNKS, strict=True):
+        z = c.features(src, trunk)
+        qx, qy = .75, .75
+
+        def dense():
+            return c.design(z, coords, qx, qy) @ model.ravel()
+
+        def folded():
+            return c.decode(z, coords, c.project(model, qx, qy))
+
+        np.testing.assert_allclose(dense(), folded(), rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(c.residual(dense()), c.residual(folded()))
+        for fn in (dense, folded):
+            times = []
+            for i in range(11):
+                start = time.perf_counter()
+                fn()
+                times.append(time.perf_counter()-start)
+            tracemalloc.start()
+            fn()
+            peak = tracemalloc.get_traced_memory()[1]
+            tracemalloc.stop()
+            print(f"{trunk} {fn.__name__} {np.median(times)*1000:.2f} ms, peak {peak/2**20:.2f} MiB")
 
 
 def lettering(x, y):
@@ -123,9 +152,12 @@ if __name__ == '__main__':
     inputs = ap.add_mutually_exclusive_group()
     inputs.add_argument('--readback', type=Path)
     inputs.add_argument('--archive', type=Path)
+    inputs.add_argument('--benchmark', action='store_true')
     args = ap.parse_args()
-    models = c.load(HEADER)
-    if args.archive:
+    models = c.load(c.HEADER)
+    if args.benchmark:
+        benchmark(models)
+    elif args.archive:
         archive(args.archive, models)
     elif args.readback:
         readback(args.readback, models)

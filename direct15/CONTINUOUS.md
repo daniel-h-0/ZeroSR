@@ -32,6 +32,44 @@ at least 320 × 240. Very small requests can change aspect ratio there.
 The valid range of the selector describes geometry. Detail quality still
 depends on the source and the trained range of the model.
 
+## Render an image on CPU
+
+Use a Python 3.10+ environment with NumPy and Pillow. In this directory,
+give [render_grid.py](render_grid.py) an RGB image, a new PNG filename
+and the output width and height. For a 1536 × 864 source, compare
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+python3 -B render_grid.py input.png base.png 2048 1152 --mode base
+python3 -B render_grid.py input.png lite.png 2048 1152 --mode lite
+python3 -B render_grid.py input.png full.png 2048 1152 --mode full
+```
+
+This offline spatial comparison keeps the continuous head at **all**
+ratios so it can be evaluated independently of every fixed-size path.
+It accepts odd sides, portrait and independent axis scales. The base
+is the clamped five-fetch filter. Both neural modes correct RGB using
+one residual from Rec.709 luma. The output retains the source at unity.
+The renderer rejects downscaling, transparency and existing output files.
+
+A 128 × 128 destination tile uses the full frame's sample centers.
+Its source patch includes a halo large enough for the model, two
+convolutions for Lite and five for Full. Each tile clips this halo at
+the real frame boundaries. Peak scratch storage is independent of frame
+area. Source and output images still occupy full frames in memory.
+
+For inference, combine the three scale terms once per geometry, project
+each of the four neighboring feature vectors to nine moments and apply
+the two axis bases. Training still constructs all 216 columns because it
+must solve for the weights. Run `python3 -B check_continuous.py --benchmark`
+for an isolated comparison of the decoders on 16,384 sample positions
+at 75%. It checks floating predictions within 1e-12 and exact R8 codes
+before timing. On Linux x86-64 with NumPy 2.5.5 and system CBLAS, the
+median of 11 calls changed from 25.30 to 7.57 ms for Lite and 22.98 to
+6.54 ms for Full. Peak traced allocation fell from 65.00 to 10.50 MiB
+in both cases. Timings exclude feature extraction, image I/O and base
+filtering. They apply only to the NumPy implementation.
+
 ## Model
 
 The frozen [Grid15 feature extractors](GRID.md) run at source resolution.

@@ -10,12 +10,16 @@ else:
     import grid
 
 HERE = Path(__file__).resolve().parent
+HEADER = HERE / "grid_continuous.h"
 TRUNKS = ("Grid15Lite.g15", "Grid15.g15")
 SHAPE = (3, 3, 3, 8)  # footprint, y moment, x moment, feature channel
 
 
 def features(y, trunk):
-    weights, slopes = grid.read(HERE / trunk, 3)
+    return features_from_layers(y, *grid.read(HERE / trunk, 3))
+
+
+def features_from_layers(y, weights, slopes):
     z = y.astype(np.float32)[..., None]
     for i, (w, slope) in enumerate(zip(weights, slopes)):
         taps = np.lib.stride_tricks.sliding_window_view(
@@ -44,13 +48,15 @@ def samples(src, x, y):
     ix, bx, wx = axes(x, src.shape[1])
     iy, by, wy = axes(y, src.shape[0])
     taps = src[iy[:, :, None], ix[:, None, :]]
+    if src.ndim == 3:
+        wx, wy = wx[..., None], wy[..., None]
     def pair(z, w):
         return (z[:, 1]*w[:, 1] + z[:, 2]*w[:, 2]) / (w[:, 1] + w[:, 2])
     top = pair(taps[:, 0], wx)
     bot = pair(taps[:, 3], wx)
     left = pair(taps[:, :, 0], wy)
     right = pair(taps[:, :, 3], wy)
-    center = pair(np.stack([pair(row, wx) for row in taps.transpose(1, 0, 2)], axis=1), wy)
+    center = pair(np.stack([pair(row, wx) for row in np.swapaxes(taps, 0, 1)], axis=1), wy)
     five = np.stack((top, bot, left, right, center), axis=1)
     midx = wx[:, 1]+wx[:, 2]
     midy = wy[:, 1]+wy[:, 2]
@@ -67,6 +73,25 @@ def design(z, coords, qx, qy):
     patch = np.einsum("nyi,nxj,nijc->nyxc", by, bx, taps, optimize=True)
     scale = np.broadcast_arrays(1., 1.-qx*qx, 1.-qy*qy)
     return (np.stack(scale, axis=-1)[..., None, None, None] * patch[:, None]).reshape(len(ix), -1)
+
+
+def project(model, qx, qy):
+    """Fold the frame's footprint into nine coefficients per input channel."""
+    sx, sy = max(.25, qx), max(.25, qy)
+    return np.array([1., 1.-sx*sx, 1.-sy*sy]) @ model.reshape(3, -1)
+
+
+def decode(z, coords, projection):
+    """Sparse inference. The training design matrix is only needed when fitting."""
+    ix, iy, bx, by = coords
+    taps = z[iy[:, :, None], ix[:, None, :]]
+    moments = taps @ projection.reshape(9, 8).T
+    return np.einsum("nyi,nxj,nijyx->n", by, bx, moments.reshape(len(ix), 2, 2, 3, 3))
+
+
+def residual(delta):
+    """Round the signed luma correction as in the R8 Vulkan surface."""
+    return np.rint(delta*127/.46).clip(-128, 127)*(.46/127)
 
 
 def field(rng):

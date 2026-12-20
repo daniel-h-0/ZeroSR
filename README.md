@@ -4,7 +4,7 @@
 
 Install Zero 03 over Zero 02 in the primary Android profile. Open **Zero Lab → Checks** without a game. Test the system GPU, Turnip when available and **Test NPU SR + Neuron+** on supported devices. Copy the report before retrying. The paired check uses 720p → 1080p regardless of the game resolution setting.
 
-[**Continuous Grid**](direct15/CONTINUOUS.md) takes the original scene directly to the active output size. At 75% on a 2048 × 1152 panel it uses 1536 × 864. The Lite and Full heads, training code, eight-bit feature plans and accuracy checks live here. The Android compositor and HTP worker live in [the Neuron+ integration](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev).
+[**Continuous Grid**](direct15/CONTINUOUS.md) takes the original scene directly to the active output size. At 75% on a 2048 × 1152 panel it uses 1536 × 864. Try the [standalone image renderer](direct15/CONTINUOUS.md#render-an-image-on-cpu) with any output size at least as large as the input. The Lite and Full heads, training code, eight-bit feature plans and accuracy checks live here. The Android compositor and HTP worker live in [the Neuron+ integration](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev).
 
 ## Standalone release candidate
 

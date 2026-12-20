@@ -11,12 +11,10 @@ from pathlib import Path
 import numpy as np
 
 if __package__:
-    from . import check_continuous as check, continuous_int8 as q8
+    from . import continuous as c, continuous_int8 as q8
 else:
-    import check_continuous as check
+    import continuous as c
     import continuous_int8 as q8
-
-c = check.c
 
 
 def compare(folder, route, samples=100_000):
@@ -33,8 +31,7 @@ def compare(folder, route, samples=100_000):
     x, y = rng.integers(0, ow, samples), rng.integers(0, oh, samples)
     xx, yy = (x+.5)*w/ow-.5, (y+.5)*h/oh-.5
     rgb = src[..., :3].astype(np.float32)/255
-    base, coords = zip(*(c.samples(rgb[..., i], xx, yy) for i in range(3)))
-    base = np.stack(base, axis=1)
+    base, coords = c.samples(rgb, xx, yy)
     gray = rgb @ np.float32([.2126, .7152, .0722])
     index = {"lite": 0, "full": 1, "npu": 0}[route]
     if route == "npu":
@@ -43,9 +40,8 @@ def compare(folder, route, samples=100_000):
         features = pack.real(nodes[-1]["name"], raw)
     else:
         features = c.features(gray, c.TRUNKS[index])
-    model = c.load(check.HEADER)[index]
-    delta = c.design(features, coords[0], max(.25, w/ow), max(.25, h/oh)) @ model.ravel()
-    delta = np.rint(delta*127/.46).clip(-128, 127)*(.46/127)
+    model = c.load(c.HEADER)[index]
+    delta = c.residual(c.decode(features, coords, c.project(model, w/ow, h/oh)))
     expected = np.rint((base + delta[:, None]).clip(0, 1)*255)
     error = abs(out[y, x, :3] - expected)
     return error.mean(), np.percentile(error, 99), error.max()

@@ -147,7 +147,7 @@ if __name__ == "__main__":
 
     if args.check_runtime:
         trial = args.check_runtime
-        if (trial/"compositor/grid_continuous.h").read_text() != check.HEADER.read_text():
+        if (trial/"compositor/grid_continuous.h").read_text() != c.HEADER.read_text():
             raise ValueError("Android and standalone output weights differ")
         lite = packs[c.TRUNKS[0]][0]
         if (trial/"npu_sr/grid_q8.h").read_text() != header(lite):
@@ -167,4 +167,4 @@ if __name__ == "__main__":
         raw = encode(src, q, nodes)
         np.testing.assert_array_equal(tiled(src, q, nodes, 64), raw)
         print(name, "64x64 tile seams and borders passed", flush=True)
-    check.evaluate(c.load(check.HEADER), features)
+    check.evaluate(c.load(c.HEADER), features)

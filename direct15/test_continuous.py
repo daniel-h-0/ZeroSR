@@ -13,18 +13,18 @@ except ImportError:
 SRC = Path(__file__).resolve().parents[1]
 if np is not None:
     with patch.object(sys, "path", [str(SRC), *sys.path]):
-        from direct15 import continuous as c, check_continuous as check
+        from direct15 import continuous as c, check_continuous as check, render_grid
 
 
 @unittest.skipIf(np is None, "needs NumPy")
 class Continuous(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.models = c.load(check.HEADER)
+        cls.models = c.load(c.HEADER)
 
     def test_model_and_identity(self):
-        self.assertEqual(check.HEADER.read_text(), c.header(self.models))
-        self.assertEqual(hashlib.sha256(check.HEADER.read_bytes()).hexdigest(),
+        self.assertEqual(c.HEADER.read_text(), c.header(self.models))
+        self.assertEqual(hashlib.sha256(c.HEADER.read_bytes()).hexdigest(),
                          "ccb942bf4fff3f3f4fc4e215954526cf5cc1c5db45ec52aea0145615243cbf51")
         self.assertFalse(self.models[:, 0, 0, 0].any())
         y, x = np.mgrid[:19, :27]
@@ -55,6 +55,52 @@ class Continuous(unittest.TestCase):
             for a, b in ((x+.125, y), (x, y+.25), (x, y)):
                 np.testing.assert_allclose(correction(a-1e-8, b-1e-8), correction(a+1e-8, b+1e-8), atol=2e-7)
             self.assertGreater(abs(correction(x, y, .6, .9)-correction(x, y, .9, .6)).max(), 1e-4)
+
+    def test_folded_head_agrees_with_training_matrix(self):
+        rng = np.random.default_rng(672)
+        src = rng.random((13, 17))
+        x, y = rng.uniform(-.5, 1., (2, 1000))
+        _, coords = c.samples(src, x*17, y*13)
+        for model, trunk in zip(self.models, c.TRUNKS, strict=True):
+            features = c.features(src, trunk)
+            for qx, qy in ((.75, .75), (1., .5), (.125, .96), (.47, 1.)):
+                reference = c.design(features, coords, max(.25, qx), max(.25, qy)) @ model.ravel()
+                result = c.decode(features, coords, c.project(model, qx, qy))
+                np.testing.assert_allclose(result, reference, rtol=0, atol=1e-12)
+                np.testing.assert_array_equal(c.residual(result), c.residual(reference))
+
+    def test_rgb_odd_tiles_and_boundaries(self):
+        rng = np.random.default_rng(163)
+        src = rng.integers(0, 256, (19, 23, 3), dtype=np.uint8)
+        rgb = src.astype(np.float32)/255
+        luma = rgb @ np.float32([.2126, .7152, .0722])
+        for w, h in ((31, 25), (23, 59), (99, 19)):
+            qx, qy = 23/w, 19/h
+            yy, xx = np.mgrid[:h, :w]
+            x, y = (xx.ravel()+.5)*qx-.5, (yy.ravel()+.5)*qy-.5
+            base = np.column_stack([c.samples(rgb[..., k], x, y)[0] for k in range(3)])
+            _, coords = c.samples(luma, x, y)
+            for mode in ("base", "lite", "full"):
+                expected = base.copy()
+                if mode != "base":
+                    i = 0 if mode == "lite" else 1
+                    z = c.features(luma, c.TRUNKS[i])
+                    delta = c.design(z, coords, max(.25, qx), max(.25, qy)) @ self.models[i].ravel()
+                    expected += c.residual(delta)[:, None]
+                expected = np.rint(expected.clip(0, 1)*255).reshape(h, w, 3)
+                got = render_grid.render(src, w, h, mode, tile=11)
+                np.testing.assert_array_equal(got, expected)
+
+    def test_cpu_renderer_contract(self):
+        rgb = np.full((5, 9, 3), [10, 0, 244], dtype=np.uint8)
+        for mode in ("base", "lite", "full"):
+            np.testing.assert_array_equal(render_grid.render(rgb, 9, 5, mode), rgb)
+            np.testing.assert_array_equal(render_grid.render(rgb, 12, 10, mode),
+                                          np.broadcast_to(rgb[0, 0], (10, 12, 3)))
+        for args in [(rgb, 8, 10), (rgb, 10, 4), (rgb, 12, 10, "other"),
+                     (rgb, 12, 10, "full", 0), (rgb[:, :, 0], 12, 10)]:
+            with self.assertRaises(ValueError):
+                render_grid.render(*args)
 
     def test_75_percent_rotated_detail(self):
         scene = check.rotate(.28)
