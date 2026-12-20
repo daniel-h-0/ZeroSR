@@ -104,6 +104,21 @@ void HistoryBridge(uint3 id : SV_DispatchThreadID) {
     float2 n; area_tex.GetDimensions(n.x,n.y);
     float2 uv=(id.xy+.5)/grid;
     float2 v=chooseMotion(uv,n);
+
+    // Camera-only records duplicate the camera into the local hints.
+    // A separate sliding layer can then be outside the two small searches
+    // below. When even the best seed disagrees, probe one hint tile along
+    // each axis here on the sparse grid. Refinement handles subpixel motion.
+    float4 hint=pairHint(uv,n);
+    float score=pairCost(uv,n,v,4);
+    [branch] if (score>.16 && all(hint.xy==hint.zw)) {
+        [loop] for (int i=0;i<32;++i) {
+            float u=(1+i/4)*((i&2)?-4.:4.);
+            float2 trial=(i&1)?float2(u,0):float2(0,u);
+            float cost=pairCost(uv,n,trial,4);
+            if (cost<score) { score=cost; v=trial; }
+        }
+    }
     v=seekBridge(uv,n,v,3.5);
     v=seekBridge(uv,n,v,1.75);
     [loop] for (int step=0;step<2;++step) {
@@ -1618,18 +1633,24 @@ bool lostSurface(HistorySample s, float4 fixedStats, float span) {
 
 // At a fractional footprint, bilinear interpolation can pull the old
 // silhouette back into view even after rejecting temporal history.
-// Tilt toward current samples that changed, only when another tap stayed
-// stable. Both a fully changed and a fully stable footprint keep Grid.
+// First favor changed taps when part of the footprint remained stable.
 float3 revealedColor(HistorySample s) {
     float2 size; area_tex.GetDimensions(size.x,size.y);
     float2 pos=s.uv*size-.5;
     float2 f=frac(pos);
     float3 sum=0;
+    float3 tap[4];
+    float oldLow=1, oldHigh=0;
     float support=0, low=1, high=0;
     [unroll] for (int y=0;y<2;++y) [unroll] for (int x=0;x<2;++x) {
         int2 p=clamp(int2(floor(pos))+int2(x,y),0,int2(size)-1);
         float3 color=area_tex[p].rgb;
-        float3 diff=abs(color-aux[p].rgb);
+        float3 prev=aux[p].rgb;
+        tap[x+2*y]=color;
+        float lum=dot(prev,K709);
+        oldLow=min(oldLow,lum);
+        oldHigh=max(oldHigh,lum);
+        float3 diff=abs(color-prev);
         float change=max(max(diff.x,diff.y),diff.z);
         float w=(x?f.x:1.-f.x)*(y?f.y:1.-f.y)*smoothstep(.03,.18,change);
         sum+=w*color;
@@ -1640,7 +1661,23 @@ float3 revealedColor(HistorySample s) {
     // Cancel the normalization by support against 4*s*(1-s). The
     // correction is a convex blend capped at 36%, including at zero.
     float contrast=smoothstep(.08,.36,high-low)*(1.-smoothstep(.02,.07,low));
-    return s.base+1.44*contrast*(1.-support)*(sum-support*s.base);
+    float3 fresh=s.base+1.44*contrast*(1.-support)*(sum-support*s.base);
+
+    // Both sides may have changed. A nearly flat old patch can reveal a
+    // textured surface beside a flat one. Require a step on both rows
+    // (columns), then bias toward the column (row) with variation along
+    // the edge. Use the same four current samples and stay in their hull.
+    float2 h=abs(float2(dot(tap[0]-tap[1],K709),dot(tap[2]-tap[3],K709)));
+    float2 v=abs(float2(dot(tap[0]-tap[2],K709),dot(tap[1]-tap[3],K709)));
+    float2 strength=float2(min(h.x,h.y),min(v.x,v.y));
+    float2 variation=float2(v.y-v.x,h.y-h.x);
+    float2 bias=sign(variation)*smoothstep(.003,.04,abs(variation));
+    bias*=1.-smoothstep(.002,.03,strength.yx);
+    bias*=smoothstep(.08,.32,strength);
+    float2 g=saturate(f+.7*bias);
+    float3 edge=lerp(lerp(tap[0],tap[1],g.x),lerp(tap[2],tap[3],g.x),g.y);
+    float weight=max(abs(bias.x),abs(bias.y))*(1.-smoothstep(.003,.018,oldHigh-oldLow));
+    return lerp(fresh,edge,.37*weight);
 }
 #endif
 
@@ -1713,8 +1750,16 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
 #endif
     HistorySample s = historySample(id.xy,n,fixedStats.xy);
 #ifdef ZSR_LINES
-    // knob marks checked external motion for this dispatch only. Keep
-    // stable patches and well separated two-tone strokes on the normal path.
+    // knob marks checked external motion for this dispatch only. During
+    // a fitted turn a coarse hint can add false detail on gentle ramps.
+    // Keep Grid there, preserving partial holds, separated strokes and
+    // fast roll (cross-axis variation above half a 32-pixel hint tile).
+    [branch] if (knob>0 && s.hold==0 && panel.x<.225 && fixedStats.z<.8 &&
+                 indexRef[int2(3,0)].z>=turnThreshold &&
+                 max(abs(indexRef[int2(0,0)].w),abs(indexRef[int2(1,0)].x))<16.) {
+        out_color[id.xy]=float4(s.base,240./255.);
+        return;
+    }
     [branch] if (knob>0 && fixedStats.y>.06 && fixedStats.z<.96) {
         [branch] if (lostSurface(s,fixedStats,panel.x)) {
             out_color[id.xy]=float4(revealedColor(s),1);

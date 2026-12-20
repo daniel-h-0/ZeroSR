@@ -239,12 +239,60 @@ motion, exact holds and cut resets bypass the correction.
 
 Keep sharing opt-in. On the llvmpipe sign replay, the Lines 4 bridge at
 `9b9975a` increased exposed RGB mean squared error from 24.09 (independent)
-to 30.70. The guard brings it to 20.23. Newly covered error moves from
+to 30.70. The first guard at `080806b` brought it to 20.23. Newly covered error moved from
 228.63 to 229.27, still below independent at 235.53. Independent motion
 retains an advantage on other scenes. Whole-frame scores can hide both
 effects.
 
+### Checking more than one silhouette
+
+When the producer supplies only a camera estimate, Bridge can miss
+foreground motion entirely. If the local and camera hints coincide and
+the best seed still has high registration error, the 16-pixel pass probes
+both axes up to one 32-pixel tile away. In a fitted turn the shared Lines
+profiles keep the spatial prediction on smooth patches, except during fast
+roll. At a lost edge, if the old footprint was nearly flat and both
+sides changed, the new four taps can still distinguish a textured side
+from a flat one. The resolve shifts the sample toward the textured side
+and blends at most 37% of that estimate into the existing prediction.
+These checks reuse the existing images, buffers and dispatches.
+
+Build the host publisher from the [shared motion bench](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/BUILDING.md#shared-motion-bench)
+and use its output directory as `$out`. From this repository run
+
+```sh
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --check
+```
+
+The five six-frame clips sample a pitched camera behind a sliding
+rectangle or an oval. The mask comes from the 1080p geometry and stays
+with the scorer. The check requires exposed pixels to match or beat
+independent Lines 4 and covered pixels to beat spatial on every clip.
+Omit `--check` to report the measurements for an older build.
+
+On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
+exposed RGB MSE using the host mode 70 publisher. Arrows compare the
+initial visibility guard at `c9fbdb6` with the added checks.
+
+| Foreground | Independent Lines 4 | Lines 4 Bridge | Lines Checked |
+| --- | ---: | ---: | ---: |
+| Left | 84.15 | 91.19 → 65.67 | 87.07 → 63.78 |
+| Right | 49.75 | 51.39 → 38.44 | 49.36 → 37.75 |
+| Down | 15.13 | 8.45 → 6.12 | 8.22 → 6.21 |
+| Smooth oval | 12.28 | 15.62 → 9.22 | 13.33 → 9.43 |
+| Striped oval | 15.35 | 19.87 → 14.46 | 19.07 → 15.02 |
+
+These scenes guided development. Independent Lines 4 still won on
+covered pixels in three of five comparisons with Bridge and on whole
+frames for the downward slide (16.07 versus 16.19). On a separate test
+with a translating checker pattern behind the smooth oval, exposed error
+decreased but whole-frame error increased slightly (56.83 to 56.86
+for Bridge, 54.85 to 54.88 for Checked). Keep sharing opt-in.
+
 ### Thor shared-motion results, 20 December 2026
+
+These measurements cover the first guard at `080806b`, before the
+additional foreground search and edge checks above.
 
 Mode 70 ×2 published 34 complete 720p motion records across six input
 sequences on a v73 cDSP. The observer saw every record before the reply,
