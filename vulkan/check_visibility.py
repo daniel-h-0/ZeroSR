@@ -269,6 +269,32 @@ def hard_scene(x, y, height, kind, i):
     return np.stack(frames), np.stack(masks)
 
 
+def badge(x, y, t):
+    """Pan fine texture under a slow, flat badge with axis-aligned edges."""
+    # Fix the horizontal frequency, vertical frequency and amplitude of
+    # each component so the same small slopes fall under the badge.
+    waves = np.array([
+        (-.012616857, .012674801, 20.341866),
+        (-.0026833722, .042059027, 33.187283),
+        (-.0065707495, -.2465706, 25.648067),
+        (-.7418815, .95983046, 21.210976),
+        (1.940404, .7827487, 23.73083),
+        (.09564417, 2.8488584, 12.676992),
+    ], dtype="f")
+    rng = np.random.Generator(np.random.PCG64(922373))
+    phase = rng.uniform(-np.pi, np.pi, len(waves)).astype("f")
+    sn, cs = np.float32(np.sin(.0016*t)), np.float32(np.cos(.0016*t))
+    u, v = cs*x-sn*y-.70*t, sn*x+cs*y+2.60*t
+    light = 127 + sum(a*np.sin(u*p+v*q+o) for (p, q, a), o in zip(waves, phase))
+    background = np.stack((light-9, light, light+11), -1)
+
+    a, b = x+6.2*t+84, y-3.15*t-19
+    mask = ((abs(a)<121) & (abs(b)<89)) | ((abs(a-119)<21) & (abs(b+50)<18))
+    tone = 112 + 6*np.sin(.017*a-.02*b)
+    foreground = np.stack((tone+15, tone-6, tone), -1)
+    return rgba(np.where(mask[..., None], foreground, background)), mask
+
+
 def scene(height, shape):
     """Sample at pixel centers on each grid. Coordinates use source pixels."""
     y, x = np.ogrid[:height, :height*16//9]
@@ -278,8 +304,12 @@ def scene(height, shape):
         shape = "wall-07"
     if shape in HARD:
         return hard_scene(x, y, height, *HARD[shape])
-    if shape == "saturated-grille":
-        frames, masks = zip(*(saturated_grille(x, y, i-2.5) for i in range(6)))
+    if shape in ("saturated-grille", "soft-badge"):
+        render = badge if shape == "soft-badge" else saturated_grille
+        frames, masks = zip(*(render(x, y, i-2.5) for i in range(6)))
+        if shape == "soft-badge" and height == 720:
+            for frame in frames:
+                transform(frame, "soft", .11)
         return np.stack(frames), np.stack(masks)
     shape, variant = VARIANTS.get(shape, (shape, None))
     motion, weight = STRESS_SCENES.get(shape), None
@@ -400,7 +430,7 @@ def main():
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
     parser.add_argument("--hard", action="store_true", help="add 48 textured clips with known shared-motion losses")
-    parser.add_argument("--emblem", action="store_true", help="add a filtered pan behind a smooth moving emblem")
+    parser.add_argument("--emblem", action="store_true", help="add two filtered pans with smooth moving silhouettes")
     parser.add_argument("--saturation", action="store_true", help="add a moving grille on saturated stripes")
     parser.add_argument("--dense", action="store_true", help="add a dense pan with soft and low-contrast inputs")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
@@ -423,7 +453,7 @@ def main():
     print(header)
     shapes = ["left", "right", "down", "smooth", "striped"]
     if args.emblem:
-        shapes.append("soft-emblem")
+        shapes.extend(("soft-emblem", "soft-badge"))
     if args.hard:
         shapes.extend(key for key in HARD if not args.emblem or key != "wall-07")
     if args.saturation:

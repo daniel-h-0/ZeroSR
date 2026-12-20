@@ -59,22 +59,25 @@ class Visibility(unittest.TestCase):
         self.assertTrue(np.any(~mask[:-1] & mask[1:], axis=(1, 2)).all())
 
     def test_emblem_exposes_and_covers_pixels_on_each_step(self):
-        image, mask = visibility.scene(90, "soft-emblem")
-        self.assertEqual(image.shape, (6, 90, 160, 4))
-        self.assertTrue((image[..., 3] == 255).all())
-        self.assertTrue((mask[:-1] & ~mask[1:]).any(axis=(1, 2)).all())
-        self.assertTrue((~mask[:-1] & mask[1:]).any(axis=(1, 2)).all())
+        for shape in ("soft-emblem", "soft-badge"):
+            with self.subTest(shape=shape):
+                image, mask = visibility.scene(90, shape)
+                self.assertEqual(image.shape, (6, 90, 160, 4))
+                self.assertTrue((image[..., 3] == 255).all())
+                self.assertTrue((mask[:-1] & ~mask[1:]).any(axis=(1, 2)).all())
+                self.assertTrue((~mask[:-1] & mask[1:]).any(axis=(1, 2)).all())
 
-    def test_hard_filters_only_the_source(self):
-        def impulse(x, y, t, kind, i):
+    def test_hard_and_badge_filters_only_affect_the_source(self):
+        def impulse(x, y, t, kind=None, i=None):
             frame = np.zeros((3, 3, 4), dtype="u1")
             frame[..., 3] = 255
             frame[1, 1, :3] = 255
             return frame, frame[..., 0] > 0
 
-        with patch.object(visibility, "hard_frame", impulse):
-            for name, row in (("soft-emblem", [28, 143, 28]), ("field-08", [22, 168, 22]),
-                              ("novel-01", [22, 168, 22]), ("wall-08", [0, 255, 0])):
+        with patch.object(visibility, "hard_frame", impulse), patch.object(visibility, "badge", impulse):
+            for name, row in (("soft-emblem", [28, 143, 28]), ("soft-badge", [28, 143, 28]),
+                              ("field-08", [22, 168, 22]), ("novel-01", [22, 168, 22]),
+                              ("wall-08", [0, 255, 0])):
                 source, mask = visibility.scene(720, name)
                 truth, reference = visibility.scene(1080, name)
                 np.testing.assert_array_equal(source[0, 1, :, 0], row)
@@ -124,14 +127,15 @@ class Visibility(unittest.TestCase):
             log.reset_mock()
             visibility.main()
             self.assertNotIn("hard-whole", [call.args[0] for call in log.call_args_list])
-        self.assertEqual(len(names), 5+48)
+        self.assertEqual(len(names), 5+48+1)
+        self.assertEqual(names.count("soft-badge"), 1)
         self.assertEqual(names.count("soft-emblem"), 1)
         self.assertEqual(set(names) & visibility.HARD.keys(), set(visibility.HARD) - {"wall-07"})
 
     def test_opt_in_scenes_check_each_profile(self):
         for flag, target in (("--saturation", "saturated-grille"), ("--emblem", "soft-emblem"),
-                             ("--hard", "field-12")):
-            with self.subTest(flag=flag):
+                             ("--emblem", "soft-badge"), ("--hard", "field-12")):
+            with self.subTest(flag=flag, target=target):
                 self.check_scene(flag, target)
 
     def check_scene(self, flag, target):
