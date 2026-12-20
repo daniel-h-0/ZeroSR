@@ -63,6 +63,7 @@ inline void result(VkResult rc, const char *call) {
 // clang-format on
 
 struct Api {
+    FILE *diagnostics = stdout;
     VkInstance instance{};
     VkPhysicalDevice adapter{};
     VkPhysicalDeviceProperties info{};
@@ -164,7 +165,7 @@ struct Api {
             }
         }
         require(adapter, "need Vulkan 1.1 compute");
-        std::printf("device %s driver %u timestamp_bits %u period_ns %.3f\n", info.deviceName, info.driverVersion,
+        std::fprintf(diagnostics, "device %s driver %u timestamp_bits %u period_ns %.3f\n", info.deviceName, info.driverVersion,
                     bits, info.limits.timestampPeriod);
         if (driver) {
             VkPhysicalDeviceDriverProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
@@ -180,7 +181,7 @@ struct Api {
                     line.compare(line.size() - suffix.size(), suffix.size(), suffix) == 0)
                     found = true;
             require(found, "requested Turnip file is not mapped");
-            std::printf("verified driver %s %s\n", id.driverName, id.driverInfo);
+            std::fprintf(diagnostics, "verified driver %s %s\n", id.driverName, id.driverInfo);
         }
         GetPhysicalDeviceMemoryProperties(adapter, &memory);
         VkPhysicalDeviceFeatures support{}, enabled{};

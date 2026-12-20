@@ -1,0 +1,47 @@
+# ZeroSR RC1
+
+Keep these builds private. The [source license](../LICENSE.md) excludes weights, derived tables and release downloads. Keep the model notice with the kit.
+
+[Windows Arena and video](windows.md) · [Android and Turnip](android.md) · [Quality and performance](../docs/progress/rc1/README.md) · [Model format](../direct15/GRID.md)
+
+The Windows kit contains a live Direct3D 11 comparison and a Vulkan runner. Android includes system and custom-driver Vulkan builds. Both kits include stock, Sintel, Grid and Grid Lite at both scales. Motion estimation runs independently by default. Neither needs Neuron+, a separate training environment or a device service.
+
+| Input | General comparison | Fewer layers | Translucent text baseline |
+| --- | --- | --- | --- |
+| 1280×720 | Grid15.g15 | Grid15Lite.g15 | ZeroSR15.z15 |
+| 960×540 | Grid20.g20 | Grid20Lite.g20 | ZeroSR20.z20 |
+
+For normal game renders start with Lines 4, Detail off. The live window compares stock and Grid directly. Inspect menus and subtitles before choosing a spatial model. The wider timing results use a packed controller. Binary streaming uses the full controller.
+
+## Build the Windows kit
+
+Use a Windows x64 MSVC developer shell, Vulkan headers, standalone DXC with SPIR-V support, SPIR-V Tools and Python 3.10+ with NumPy. Start at the repository root. Pick a fresh archive name. The package script selects the runtime files and reopens the ZIP to verify all payloads. Cache files, optional comparison networks and personal recordings are excluded.
+
+```bat
+tools\arena\build.cmd
+build\arena\live.exe --check
+python -I vulkan\make.py . build\shaders --dxc dxc.exe --validator spirv-val.exe
+cl /std:c++17 /EHsc /O2 /MT /I. /I"%VULKAN_SDK%\Include" vulkan\main.cpp /Fobuild\zsr.obj /Febuild\zsr.exe
+python -I vulkan\verify.py build\zsr.exe build\shaders --fast
+python -I vulkan\check_stream.py build\zsr.exe build\shaders
+python -I distribution\package.py windows build build\shaders build\ZeroSR-RC1-Windows-x64.zip
+```
+
+Extract and rerun `live.exe --check` in a new folder to rule out inherited models or cached shaders. The first run may spend time compiling shaders.
+
+## Build the Android kit
+
+The same validated shader directory works for Android. In Linux or WSL set `ANDROID_NDK_HOME`, `ADRENOTOOLS` and `LOADER` to absolute paths as in the [Vulkan instructions](../vulkan/README.md). The loader build must include both static archives and the two matching shared hooks. Use a fresh output directory.
+
+```sh
+bash distribution/android.sh build/android "$ADRENOTOOLS" "$LOADER"
+python3 -I distribution/package.py android build/android build/shaders build/ZeroSR-RC1-Android-arm64.zip
+```
+
+Supply the driver on the target. Cross-compilation verifies neither driver loading nor frame time. Test system and Turnip runs separately and record the driver reported by the runner.
+
+## Interoperability
+
+The optional 720p offline adapter accepts Neuron+ modes 70 and 71 when built against a matching checkout. Both refine generated images after the endpoint estimate. The shared motion format and record size are unchanged. Use the [motion checks](../check_neuron_pair.cpp) before relying on a new producer.
+
+For a simple two-process test, reconstruct **only real frames** in ZeroSR and then feed the resulting 1080p RGBA8 stream to the 1080p frame generator. This keeps generated images out of ZeroSR history. It is an offline ordering check and does not measure a shared-buffer compositor.

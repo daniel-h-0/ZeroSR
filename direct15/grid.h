@@ -1,5 +1,6 @@
 // Source-resolution Grid models. No GPU or training dependencies.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <istream>
 #include <locale>
@@ -14,6 +15,20 @@ struct GridLayer {
     std::vector<float> weights;  // HWIO
     std::vector<float> slopes;   // empty on the linear output layer
 };
+
+// Shared D3D and Vulkan layout. Slopes first, then one padded output
+// vector per input channel and kernel position. The 3x3 head uses 12 lanes.
+inline std::vector<float> gridConstants(const GridLayer &layer) {
+    const unsigned padded = (layer.outputs + 3) / 4 * 4;
+    auto data = layer.slopes;
+    const size_t start = data.size();
+    const size_t rows = layer.weights.size() / layer.outputs;
+    data.resize(start + rows * padded);
+    for (size_t t = 0; t < rows; ++t)
+        std::copy_n(layer.weights.data() + t * layer.outputs, layer.outputs,
+                    data.data() + start + t * padded);
+    return data;
+}
 
 inline std::vector<GridLayer> readGrid(std::istream &input, unsigned side) {
     input.imbue(std::locale::classic());

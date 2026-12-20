@@ -38,6 +38,7 @@
 #include <vector>
 #include "motion_pair.h"
 #include "direct15/model.h"
+#include "direct15/grid.h"
 #pragma comment(lib, "dbghelp.lib")
 
 using Microsoft::WRL::ComPtr;
@@ -115,7 +116,7 @@ ComPtr<ID3D11Buffer> make_cb(const void *p, size_t n) {
 #include "video.h"
 
 // Shaders: all compiled at the start (in parallel), kept in cache\ under a hash of every source file, so a key never stalls.
-const char *CS_ENTRIES[] = {"Render", "Gray", "Shrink", "Flow", "WideSeeds", "WideFlow", "Median", "Cubic",
+const char *CS_ENTRIES[] = {"GridFirst", "GridHidden", "Grid15", "Grid20", "Render", "Gray", "Shrink", "Flow", "WideSeeds", "WideFlow", "Median", "Cubic",
                             "HistoryGradient", "HistoryRefine", "HistoryCamera", "HistoryConsensus", "HistoryCut", "HistoryResolve", "HistorySamples", "HistoryProject", "HistoryCorrect", "HistoryFinish", "InverseArea", "ArtInverseArea",
                             "Crossing", "ZsrHistoryCut", "ZsrHistoryResolve", "ZsrHistoryFinish", "ZsrHistoryContour",
                             "R2HistoryConsensus", "R2HistoryCut", "R2HistoryResolve", "R2HistoryContour",
@@ -131,7 +132,7 @@ ComPtr<ID3D11PixelShader> show_ps;
 bool fsr1 = false, gsr = false, smaa = false;
 std::string source_key() {
     std::string all;
-    for (const char *f : {"live.hlsl", "lab.hlsl", "crossing.hlsl", "history.hlsl", "turn.hlsl", "recurrent_camera.hlsl", "recurrent.hlsl", "recurrent_weights.hlsl", "stroke_weights.hlsl", "history_weights.hlsl", "phase_weights.hlsl", "resolve_weights.hlsl", "matched_weights.hlsl", "lines.hlsl", "line_weights.hlsl", "area_weights.hlsl", "art_area_weights.hlsl"}) {
+    for (const char *f : {"grid.hlsl", "live.hlsl", "lab.hlsl", "crossing.hlsl", "history.hlsl", "turn.hlsl", "recurrent_camera.hlsl", "recurrent.hlsl", "recurrent_weights.hlsl", "stroke_weights.hlsl", "history_weights.hlsl", "phase_weights.hlsl", "resolve_weights.hlsl", "matched_weights.hlsl", "lines.hlsl", "line_weights.hlsl", "area_weights.hlsl", "art_area_weights.hlsl"}) {
         std::string s = slurp(here / f);
         if (s.empty()) throw Fail(std::string(f) + " is missing. Extract the entire tools archive before running live.exe.");
         all += s;
@@ -186,8 +187,15 @@ ComPtr<ID3DBlob> compile_blob(const std::string &key, const std::string &entry, 
     if (fsr1) macros.push_back({"ZSR_FSR1","1"});
     if (gsr) macros.push_back({"ZSR_GSR","1"});
     if (smaa) macros.push_back({"ZSR_SMAA","1"});
+    const bool grid = entry.rfind("Grid",0)==0;
+    if (grid) {
+        function = "Grid";
+        macros.push_back({"ZSR_ARENA","1"});
+        macros.push_back({"GRID_FIRST",entry=="GridFirst" ? "1" : "0"});
+        macros.push_back({"GRID_PHASES",entry=="Grid15" ? "3" : entry=="Grid20" ? "2" : "0"});
+    }
     macros.push_back({nullptr,nullptr});
-    HRESULT hr = D3DCompileFromFile((here / "live.hlsl").c_str(), macros.data(), D3D_COMPILE_STANDARD_FILE_INCLUDE,
+    HRESULT hr = D3DCompileFromFile((here / (grid ? "grid.hlsl" : "live.hlsl")).c_str(), macros.data(), D3D_COMPILE_STANDARD_FILE_INCLUDE,
                                     function, target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &b, &e);
     if (FAILED(hr)) throw Fail(entry + ": " + (e ? std::string((char *)e->GetBufferPointer()) : "compile failed"));
     spit(f, b->GetBufferPointer(), b->GetBufferSize());
@@ -331,7 +339,7 @@ Mode8 load_mode8(const fs::path &file) {
 // gw/gc: the faster form (CnnConvG) in groups of up to four output slices, each group's weights in a 64 KB constant buffer
 struct CnnOp { int type, src, a, b, k, cin, cout; ComPtr<ID3D11Buffer> cb; std::vector<ComPtr<ID3D11Buffer>> gw, gc; };
 const int CNN_G = 4;                      // output slices a thread of CnnConvG computes (CG in live.hlsl)
-struct Cnn { bool ok = false; int directSide = 0; std::string file, name, family, why; double macs = 0; int widest = 0; std::vector<CnnOp> ops; int out_op = -1; ComPtr<ID3D11ShaderResourceView> w; std::vector<int> chans; };
+struct Cnn { std::vector<ComPtr<ID3D11Buffer>> grid; bool ok = false; int directSide = 0; std::string file, name, family, why; double macs = 0; int widest = 0; std::vector<CnnOp> ops; int out_op = -1; ComPtr<ID3D11ShaderResourceView> w; std::vector<int> chans; };
 Cnn load_cnn(const fs::path &file, bool direct = false) {
     Cnn n; n.file = file.filename().string(); n.directSide = direct ? (file.extension()==L".z20" ? 4 : 3) : 0;
     std::string d; size_t at = 0;
@@ -472,7 +480,7 @@ struct Side {
 Side sides[2];
 
 enum Profile { Rendered, Filtered, Projection, Burst, LinearArea, ResampledArea, DisplayArea, Automatic };
-enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23, Compare34, CompareSintel };
+enum class BurstMode { Original, Resolve, Compare, Contour, CompareContour, Resolve2, CompareResolve2, Pivot, ComparePivot, Pivot2, ComparePivot2, Lines, CompareLines, Compare23, Compare34, CompareSintel, CompareGrid, CompareLite };
 struct App {
     int iw = 1280, ih = 720, ow = 1920, oh = 1080;
     bool capture_steps = false;
@@ -528,7 +536,7 @@ struct Res {
     Tex samples, candidate, residual, localFlow;
     unsigned trackFrame = 0;
     MotionHistory motion, comparison;
-    Tex pair_grid, bridge;
+    Tex pair_grid, bridge, grid[2];
     long long refined_at = -10, full_at = -10;
     Tex nin, nc0, na, nb, ns, nans;       // mode 8's tensors (game size)
     std::vector<Tex> pool; std::vector<int> pool_free;   // the networks' tensors
@@ -549,6 +557,7 @@ void rebuild() {                          // every texture whose size depends on
     R.nin = Tex(iw, ih, DXGI_FORMAT_R32G32B32A32_FLOAT, 1); R.nans = Tex(iw, ih, DXGI_FORMAT_R32G32B32A32_FLOAT, 1);
     for (Tex *t : {&R.nc0, &R.na, &R.nb, &R.ns}) *t = Tex(iw, ih, DXGI_FORMAT_R32G32B32A32_FLOAT, 4);
     R.pool.clear(); R.pool_free.clear();
+    for (auto &t : R.grid) t = Tex();
     for (auto &s : sides) { drop_temporal(s); s.out = Tex(ow, oh, DXGI_FORMAT_R8G8B8A8_UNORM); }
     R.refined_at = -10;
     R.motion = R.comparison = MotionHistory();
@@ -678,9 +687,13 @@ bool native_picture() {                  // the result's size drawn directly (or
     }
     R.native_at = app.frame; return true;
 }
+bool compare_models() {
+    return app.burst_mode == BurstMode::CompareSintel ||
+           app.burst_mode == BurstMode::CompareGrid || app.burst_mode == BurstMode::CompareLite;
+}
 bool compare_versions() {
     return app.burst_mode == BurstMode::Compare23 || app.burst_mode == BurstMode::Compare34 ||
-           app.burst_mode == BurstMode::CompareSintel;
+           compare_models();
 }
 bool wide_search() { return app.wide_search || compare_versions(); }
 bool flow(bool half = false) {            // the history shader does its own subpixel fit from level 1
@@ -843,7 +856,7 @@ MotionHistory &line_motion(const Side &s) {
     return compare_versions() && &s == &sides[0] ? R.comparison : R.motion;
 }
 bool fourth(const Side &s) {
-    return app.lines4 || app.burst_mode == BurstMode::CompareSintel ||
+    return app.lines4 || compare_models() ||
            (app.burst_mode == BurstMode::Compare34 && &s == &sides[1]);
 }
 bool third(const Side &s) {
@@ -1049,6 +1062,25 @@ void reconstruct(Side &s, const std::string &core) {
     if (app.reconstruction == Automatic && app.motion) s.detail = "Auto / " + s.detail;
 }
 
+// Both sides execute serially on the immediate context. Keep two temporary
+// feature arrays for the whole comparison, separate from each side's history.
+void run_grid(const Cnn &n, const Tex &dst) {
+    if (!direct15::fits(app.iw,app.ih,app.ow,app.oh,n.directSide))
+        throw Fail("Grid requires matching 540p or 720p input and 1080p output");
+    for (size_t i=0; i<n.grid.size(); ++i) {
+        const bool last = i+1==n.grid.size();
+        auto &out = R.grid[i%2];
+        if (!last && !out) out = Tex(app.iw,app.ih,DXGI_FORMAT_R16G16B16A16_FLOAT,2);
+        B bindings;
+        bindings.T(0,R.color).C(2,n.grid[i].Get());
+        if (i) bindings.T(13,R.grid[(i-1)%2]);
+        if (last) bindings.U(0,dst);
+        else bindings.U(6,out);
+        const int step = last && n.directSide==3 ? 2 : 1;
+        run(!i ? "GridFirst" : !last ? "GridHidden" : step==2 ? "Grid15" : "Grid20",
+            bindings,app.iw/step,app.ih/step);
+    }
+}
 void run_way(Side &s) {
     const Way &w = ways[s.way];
     s.err.clear();
@@ -1106,6 +1138,11 @@ void run_way(Side &s) {
             const Cnn &n = cnns[w.arg];
             if (!n.ok) throw Fail(n.why);
             if (!mode8_fits()) throw Fail("these 2x networks serve results of 1 to 2 times the game's size here");
+            if (!n.grid.empty()) {
+                run_grid(n,w.kind==HISTORY ? R.mid : s.out);
+                if (w.kind==HISTORY) reconstruct(s,n.file);
+                break;
+            }
             const Tex &a = run_cnn(n);
             static ComPtr<ID3D11Buffer> last_cb; if (!last_cb) last_cb = nq_cb(0, 0, 0, 0);
             const char *finish = n.directSide==4 ? "DirectY20" : n.directSide ? "DirectY" : "NnLast";
@@ -1281,7 +1318,20 @@ void compare_zerosr(bool quality) {
 int direct_network(const fs::path &file) {
     for (int i=0; i<int(cnns.size()); ++i)
         if (cnns[i].directSide && cnns[i].file == file.filename().string()) return i;
-    Cnn n = load_cnn(file,true);
+    Cnn n;
+    if (file.extension()==L".g15" || file.extension()==L".g20") {
+        n.file = file.filename().string();
+        n.directSide = file.extension()==L".g15" ? 3 : 4;
+        std::ifstream input(file);
+        if (!input) throw Fail("cannot open Grid model");
+        for (const auto &layer : direct15::readGrid(input,n.directSide)) {
+            const auto data = direct15::gridConstants(layer);
+            n.grid.push_back(make_cb(data.data(),data.size()*sizeof(float)));
+            n.macs += double(layer.weights.size()) /
+                      (layer.outputs==9 ? 4 : 1);
+        }
+        n.ok = true;
+    } else n = load_cnn(file,true);
     if (!n.ok) throw Fail(n.why);
     n.name = file.stem().string() + (n.directSide==4 ? " (2x)" : " (1.5x)");
     n.family = "ZeroSR";
@@ -1294,6 +1344,10 @@ int direct_side() {
     return 0;
 }
 const char *direct_file() { return direct_side()==4 ? "ZeroSR20.z20" : "ZeroSR15.z15"; }
+const char *grid_file(bool lite) {
+    if (direct_side()==4) return lite ? "Grid20Lite.g20" : "Grid20.g20";
+    return lite ? "Grid15Lite.g15" : "Grid15.g15";
+}
 const char *sintel_file() { return direct_side()==4 ? "Sintel20.z20" : "Sintel15.z15"; }
 // R can change the input while one or both sides use the direct core.
 // Switch both to the matching phase count, preserving single-view mode.
@@ -1309,7 +1363,9 @@ void match_direct_scale() {
         if (!old || old==side) continue;
         const auto &file = cnns[network].file;
         const bool sintel = file=="Sintel15.z15" || file=="Sintel20.z20";
-        try { s.way = history_way(direct_network(here/(sintel ? sintel_file() : direct_file()))); }
+        const char *name = !cnns[network].grid.empty() ? grid_file(file.find("Lite")!=std::string::npos) :
+                           sintel ? sintel_file() : direct_file();
+        try { s.way = history_way(direct_network(here/name)); }
         catch (const std::exception &e) { set_note(e.what()); return; }
         s.timer = Timer(); s.ms = -1;
     }
@@ -1331,9 +1387,12 @@ void compare_resolve(bool compact = false, BurstMode comparison = BurstMode::Com
         try { right = history_way(direct_network(here/direct_file())); }
         catch (const std::exception &e) { set_note(e.what()); return; }
     }
-    if (comparison == BurstMode::CompareSintel) {
+    if (comparison == BurstMode::CompareSintel || comparison == BurstMode::CompareGrid ||
+        comparison == BurstMode::CompareLite) {
         left = right;
-        try { right = history_way(direct_network(here/sintel_file())); }
+        const char *name = comparison == BurstMode::CompareSintel ? sintel_file() :
+                           grid_file(comparison == BurstMode::CompareLite);
+        try { right = history_way(direct_network(here/name)); }
         catch (const std::exception &e) { set_note(e.what()); return; }
     } else if (same_core) {
         left = right;
@@ -1443,7 +1502,7 @@ void overlay() {
             "Pairs     E   Lines 2  vs  Lines 3              S   Pivot 2  vs  Lines\n"
             "          H   Pivot    vs  Pivot 2              P   Lines 3  vs  Lines 4\n"
             "          G   Resolve 2  vs  Pivot              W   Contour  vs  Resolve 2\n"
-            "          F6  Stock    vs  Sintel               Lines 4 on both sides\n"
+            "          F6  Stock vs Sintel   F7  Stock vs Grid   F8  Stock vs Grid Lite   (Lines 4)\n"
             "          Y   Resolve  vs  Contour              D   Detail on / off\n"
             "          R   720p / 540p input                 M   Temporal history on / off\n"
             "          B   Camera fit on / off               A   Input antialiasing\n\n"
@@ -1645,10 +1704,11 @@ LRESULT proc_body(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         }
-        case VK_F6:
+        case VK_F6: case VK_F7: case VK_F8:
             if (!rep) {
-                if (direct_side()) compare_resolve(true, BurstMode::CompareSintel);
-                else set_note("F6 requires 540p or 720p input and 1080p output");
+                if (direct_side()) compare_resolve(true, wp==VK_F6 ? BurstMode::CompareSintel :
+                                                   wp==VK_F7 ? BurstMode::CompareGrid : BurstMode::CompareLite);
+                else set_note("F6-F8 require 540p or 720p input and 1080p output");
             }
             break;
         case 'N': next_network(side); break;
@@ -1951,12 +2011,13 @@ int video_rate(int argc, wchar_t **argv) {  // how fast the first video decodes 
     return 0;
 }
 void frame(bool draw);
-void open_arena() {
+void open_arena(bool capture = false) {
     if (!direct_side()) throw Fail("use 1080p output for the direct models");
-    direct_network(here / direct_file());
-    compare_resolve(true, BurstMode::Compare23);
-    if (!app.split || !second(sides[0]) || !third(sides[1]))
-        throw Fail("could not select Lines 2 and Lines 3");
+    // The existing capture script records a specific historical comparison.
+    compare_resolve(true, capture ? BurstMode::Compare23 : BurstMode::CompareGrid);
+    if (!app.split || (capture ? !second(sides[0]) || !third(sides[1]) :
+                                !fourth(sides[0]) || !fourth(sides[1])))
+        throw Fail("could not select the startup comparison");
 }
 
 int window_shots(const fs::path &dir, int argc, wchar_t **argv) {   // [--scene n] [--at seconds] [--size 540]
@@ -1984,7 +2045,7 @@ int window_shots(const fs::path &dir, int argc, wchar_t **argv) {   // [--scene 
         if (app.vt>0) v->seek(app.vt);
     }
     auto settle = [&](int n) { for (int i = 0; i < n; ++i) frame(false); };
-    open_arena();
+    open_arena(true);
     settle(12);
     app.frozen = true;
     auto capture = [&](const char *name) {
@@ -2193,7 +2254,7 @@ int wmain(int argc, wchar_t **argv) {
     const std::wstring mode = argc > 1 ? argv[1] : L"";
     if (mode==L"--help") {
         std::puts("ZeroSR Upscaler Arena\n"
-                  "  live.exe                                  E: Lines 2 vs 3, P: Lines 3 vs 4, F6: stock vs Sintel, F1 for controls\n"
+                  "  live.exe                                  E: Lines 2 vs 3, P: Lines 3 vs 4, F6/F7/F8: stock vs Sintel/Grid/Grid Lite, F1 for controls\n"
                   "  live.exe --check                          exercise pairs and controls in a hidden window\n"
                   "  live.exe --benchmark                      540p and 720p fast turn, no output files\n"
                   "  live.exe --window-shots DIR [--size 540|720] [--scene N | --video FILE] [--at SEC]\n"

@@ -2,7 +2,13 @@
 
 **Extract the whole ZIP into a writable folder and open `live.exe`.** The first launch compiles the shaders. Keep the window open while the console shows progress. Subsequent launches reuse the local cache.
 
-This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock and Sintel models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
+This Windows x64 preview uses a Direct3D 11.1 GPU, Windows Media Foundation and the system shader compiler. The portable download includes the stock, Sintel, Grid and Grid Lite models at both scales. No SDK, Python, game files or connected handheld are needed to play the built-in scenes.
+
+## Grid comparison in RC1
+
+The window starts with stock on the left and Grid on the right. **F7** restores this view. **F8** switches to Grid Lite. Both sides use Lines 4 with separate histories. **R** selects the matching 1.5× or 2× model on both sides. Grid is stronger on many native game renders. Check translucent text, filtered video and fine HUD lines before picking a model.
+
+The Direct3D shader shares its convolution and phase layout with Vulkan. It uses float arithmetic and stores intermediate layers in RGBA16F. Use the Vulkan runner for comparisons with the compact float16 results. Capture.cmd retains its original Lines 2 and 3 reference views.
 
 ## Moving text in Arena 0.11.0
 
@@ -38,7 +44,7 @@ Press **P** to compare Lines 3 with Lines 4, then **V** to switch turns. Look at
 
 | Launcher | Function |
 |---|---|
-| `live.exe` | Inspect Lines 2 on the left and Lines 3 on the right. Both start on the same 720p input with Detail off. |
+| `live.exe` | Inspect stock on the left and Grid on the right. Both start on the same 720p input with Detail off. |
 | `Capture.cmd` | Save the fast turn at 540p and 720p to a new folder under `shots`. Each size includes the input, a split, loupe, controls, a clean A/B pair and the plain presentation check. |
 | `Benchmark.cmd` | Compare isolated Pivot 2, Lines, Lines 2, Lines 3 and Lines 4 GPU times with Detail off at both input sizes without writing raw frames. |
 
@@ -51,8 +57,9 @@ Drop a video, image or folder of pictures onto the window. The viewer reads pict
 | Key | Action |
 |---|---|
 | **E** | Lines 2 vs Lines 3, Detail off. The two sides share a motion search and maintain separate camera fits and history. |
-| **F6** | Compare stock on the left with Sintel on the right. Both use Lines 4 with Detail off. **R** changes both models to match the input size. **E** restores the default comparison. |
-| **P** | Lines 3 vs Lines 4, Detail off. Version 0.4.0 adds a learned filter for narrow strokes to the displayed Lines 4 image. It leaves the next frame’s history unchanged. Press **E** to return to the default pair. |
+| **F6** | Compare stock on the left with Sintel on the right. Both use Lines 4 with Detail off. **R** changes both models to match the input size. **F7** restores the default comparison. |
+| **F7**, **F8** | Compare stock with Grid or Grid Lite in Lines 4. |
+| **P** | Lines 3 vs Lines 4, Detail off. Version 0.4.0 adds a learned filter for narrow strokes to the displayed Lines 4 image. It leaves the next frame’s history unchanged. Press **F7** to return to the default pair. |
 | **S** | Pivot 2 vs Lines, Detail on (original comparison) |
 | **H**, **G**, **W**, **Y** | Step back through Pivot vs Pivot 2, Resolve 2 vs Pivot, Contour vs Resolve 2, Resolve vs Contour |
 | **R**, **A** | Switch 720p / 540p and toggle four-sample input AA in the test world |

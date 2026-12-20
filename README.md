@@ -6,7 +6,15 @@ Use **Lite + GPU** to try Grid Lite with ZeroFG. To isolate upscaling, switch fr
 
 **Development since Zero 02:** [status and known issues](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/README.md) · [faster HTP contexts](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/HTP.md) · [resolve tests and shader timings](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/resolve_tests/README.md) · [Temporal Detail](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/DETAIL.md). No newer build has been released. In that source the game layer switches itself off in at least one DXVK game, so no sample positions reach the temporal resolve there. The status note has the details.
 
-Branch [`codex/standalone-rc1`](https://github.com/daniel-h-0/ZeroSR/tree/codex/standalone-rc1) holds Grid and Grid Lite in Arena, a resident Vulkan upscaler for RGBA streams and packaging scripts for Windows and Android. Nothing built from it has been published.
+## Standalone release candidate
+
+[**RC1 packages and checks**](distribution/README.md) · [Windows playback and streaming](distribution/windows.md) · [Android and Turnip](distribution/android.md) · [87 game cases](docs/progress/rc1/README.md)
+
+The RC1 window opens with stock and Grid on the same Lines 4 reconstruction. Press **F7** to restore the comparison or **F8** for Grid Lite. The Vulkan runner also reads and writes raw video through pipes. The earlier versioned downloads below keep their original controls.
+
+These are private test kits. The [source license](LICENSE.md) excludes release downloads.
+
+## Overview
 
 **[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 

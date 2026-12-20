@@ -225,9 +225,9 @@ int main() {
 #if __has_include("bench/resident/adaptive/acceleration.h")
     timed_sequence();
 #endif
-    for (int mode : {56,57,58,59,60,61,62,63,64,65,66,67,68,69}) if (mode<=latest_mode) same_as_full_render(mode);
-    for (int mode : {61,62,63,64,65,66,67,68,69}) if (mode<=latest_mode) scroll_sequence(mode);
-    for (int mode : {62,63,64,65,66,67,68,69}) if (mode<=latest_mode) roll_sequence(mode);
+    for (int mode : {56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71}) if (mode<=latest_mode) same_as_full_render(mode);
+    for (int mode : {61,62,63,64,65,66,67,68,69,70,71}) if (mode<=latest_mode) scroll_sequence(mode);
+    for (int mode : {62,63,64,65,66,67,68,69,70,71}) if (mode<=latest_mode) roll_sequence(mode);
     using namespace neuron_pair;
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);
