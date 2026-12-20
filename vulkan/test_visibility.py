@@ -26,6 +26,25 @@ class Visibility(unittest.TestCase):
         np.testing.assert_allclose(values, np.array([5/3, 29/3, 17/3, 4, 9, 6.5])/3)
         self.assertEqual(values[:3], error_scores(image, truth, mask))
 
+    def test_scores_resolve_a_single_squared_level_and_full_temporal_range(self):
+        # A single level at full contrast disappears in a float32 reduction.
+        mask = np.zeros((3, 1, 512), dtype=bool)
+        mask[0, :, ::2] = mask[2, :, ::2] = True
+        mask[1] = ~mask[0]
+        truth = np.zeros((*mask.shape, 4), dtype="u1")
+        truth[2, ..., :3] = 255
+        image = np.zeros_like(truth)
+        image[1, ..., :3] = 255
+        original = error_scores(image, truth, mask, temporal=True)
+        self.assertEqual(original, (255**2,)*3 + (510**2,)*3)
+        image[1, 0, 0, 0] = 0
+        zero = error_scores(image, truth, mask)
+        image[1, 0, 0, 0] = 1
+        one = error_scores(image, truth, mask)
+        self.assertAlmostEqual(one[0] - zero[0], 1/(3*512), places=10)
+        self.assertEqual(one[1], zero[1])
+        self.assertAlmostEqual(one[2] - zero[2], 1/(3*1024), places=10)
+
     def test_low_contrast_preserves_step_location(self):
         image = np.full((1, 4, 4), 255, dtype="u1")
         image[0, :2, :3] = 0

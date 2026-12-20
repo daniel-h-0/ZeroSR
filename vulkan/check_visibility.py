@@ -367,16 +367,22 @@ def scene(height, shape):
     return np.stack(frames), np.stack(masks)
 
 
+def squared_rgb(residual):
+    # A signed change can reach ±510. Square in int32 and sum in int64
+    # before the only division so that close comparisons keep every level.
+    return np.einsum("...c,...c->...", residual, residual, dtype="i4")
+
+
 def error_scores(image, truth, mask, temporal=False):
     """RGB reconstruction error on warm frames, optionally its first difference."""
     revealed = mask[:-1] & ~mask[1:]
     covered = ~mask[:-1] & mask[1:]
 
     def mse(residual, exposed, hidden):
-        error = np.mean(residual**2, axis=-1)
-        return error[exposed].mean(), error[hidden].mean(), error.mean()
+        sse = squared_rgb(residual)
+        return tuple(a.sum(dtype="i8") / (3 * a.size) for a in (sse[exposed], sse[hidden], sse))
 
-    residual = image[1:, ..., :3].astype("f") - truth[1:, ..., :3]
+    residual = np.subtract(image[1:, ..., :3], truth[1:, ..., :3], dtype="i2")
     scores = mse(residual, revealed, covered)
     if temporal:
         # Both endpoints must be warm. Use the later frame's region.
@@ -385,8 +391,8 @@ def error_scores(image, truth, mask, temporal=False):
 
 
 def warm_sse(image, truth):
-    """Exact RGB sum for ranking equal-sized clips before rounding the MSE."""
-    return sum((np.subtract(a[..., :3], b[..., :3], dtype="i4")**2).sum(dtype="i8")
+    """Raw RGB sum for the separate hard-clip tally."""
+    return sum(squared_rgb(np.subtract(a[..., :3], b[..., :3], dtype="i2")).sum(dtype="i8")
                for a, b in zip(image[1:], truth[1:]))
 
 
