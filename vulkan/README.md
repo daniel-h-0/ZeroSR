@@ -349,6 +349,7 @@ Both commands start with five six-frame clips of rectangles or ovals.
 `--color` adds ten speeds and directions, `--stress` adds eight textured
 scenes and `--variants` adds eight recolored or softened versions.
 The second command adds 18 grayscale or filtered clips with `--transfer`.
+For a shorter [Detail comparison](#detail-on-prefiltered-input) use `--sampling`.
 Only the 720p input gets softened. Only the scorer sees the 1080p mask.
 
 `--check` requires Bridge and Checked to beat independent Lines 4 on exposed
@@ -647,11 +648,44 @@ Across all 50 RTX clips Bridge improved 44 whole-frame scores over
 Lines 4 on whole-frame temporal error but lost on exposed temporal error
 in 25 clips each. With Detail enabled, whole-frame MSE rose over
 `19f771e` on six softened clips for Bridge and three for Checked.
+The [Detail follow-up](#detail-on-prefiltered-input) addresses those losses.
 
 In two RTX timing runs without Detail, the sign median changed by
 +0.01 and −0.01 ms for Bridge and +0.06 and +0.07 ms for Checked.
 On the slow oval both changed by at most 0.04 ms. Each run used ABBA
 then BAAB, four passes per launch, omitting pass zero and reset frames.
+
+### Detail on prefiltered input
+
+At `2a2e82c`, shared Lines keeps the spatial color on protected ramps
+during turns and pans. It can apply Detail if a smaller slope extends a
+strong edge in the same direction. When strong edges are scarce, Lines
+uses the smoothed ramp estimate. Rebuild Cut, Resolve and Contour
+together. A second display bit records the filter estimate.
+
+```sh
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --sampling --detail --temporal
+```
+
+This adds ten softened clips and four sharp, low-contrast controls to
+the five originals. On the RTX 3080 Laptop GPU and llvmpipe, Bridge+
+and Checked+ beat independent Lines 4+ on whole-frame MSE in all 19.
+Both also won whole-frame temporal MSE on the ten softened clips, but
+each lost temporal MSE on exposed pixels in five of them. `--check`
+reports one loss on both drivers. On `soft-roll-triangle`, Checked+
+covered MSE was 291.21 versus 283.55 on the RTX.
+
+Against `35bad90`, both shared profiles improved all ten softened RTX
+whole-frame scores and tied the other nine. On `soft-triangle`, Bridge+
+fell from 32.31 to 15.38 and Checked+ from 32.80 to 15.84. Covered MSE
+rose by up to 0.292 on `soft-turning-panel`. With Detail off, both
+shared profiles matched their previous output byte for byte on the 49
+generated clips and the recorded sign.
+
+Independent Lines 4 occasionally varied on `thin` under concurrent
+Vulkan load. One comparison differed by one level in four channels.
+Eight isolated RTX runs per build with and without Detail gave one
+hash per profile.
 
 ## Compiled shader statistics
 
