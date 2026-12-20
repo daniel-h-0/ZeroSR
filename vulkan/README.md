@@ -290,8 +290,9 @@ expect 23 records (170,016 bytes). The runner rejects a wrong count or
 mismatched endpoint checksums. For [paired comparisons](../tools/diagnostics/HISTORY.md#run-the-tests),
 keep the model and controller fixed and reset history on both sides.
 
-The [latest Thor replay](#thor-diagonal-coverage-replay-20-december-2026)
-compares shared and independent reconstruction on six synthetic clips.
+The [Thor comparison](#thor-coverage-on-fifty-clips) reports where
+sharing still loses to independent motion. The [timing replay](#thor-replay-with-deferred-color-fitting-20-december-2026)
+measures the cost of color fitting on three clips.
 The [host tests](#color-coverage-on-newly-visible-edges) include additional
 color cases. The sections below follow the implementation history.
 Earlier results use the versions named in each comparison.
@@ -655,6 +656,31 @@ In two RTX timing runs without Detail, the sign median changed by
 On the slow oval both changed by at most 0.04 ms. Each run used ABBA
 then BAAB, four passes per launch, omitting pass zero and reset frames.
 
+### Thor coverage on fifty clips
+
+On Adreno 740 with DD-Turnip 1.7.0, both profiles at `133d58d` improved
+whole-frame error over independent Lines 4 on 49 of 50 clips. The
+remaining clip, `gray-roll-patch`, regressed by 0.00062 for Bridge
+and 0.00087 for Checked. The gains on exposed pixels were less uniform,
+especially from one frame to the next.
+
+| Clips with lower error than independent Lines 4 | Bridge | Checked |
+| --- | ---: | ---: |
+| RGB, whole frame | 49 | 49 |
+| RGB, newly exposed | 48 | 48 |
+| RGB, newly covered | 50 | 49 |
+| Change in RGB error, whole frame | 50 | 50 |
+| Change in RGB error, newly exposed | 26 | 26 |
+| Change in RGB error, newly covered | 42 | 45 |
+
+The two gray triangles and the covered region on `soft-roll-triangle`
+showed the same spatial losses as on desktop. There were no ties.
+Each clip counts once. This
+replay used 49 generated clips and a recorded moving sign, compact
+Grid15Lite at 720p → 1080p, Detail off. The sign used captured DSP
+records and the other clips used host motion. The run covered 1,848
+frames in 260 invocations, including controls and timing passes.
+
 ### Detail on prefiltered input
 
 At `2a2e82c`, shared Lines keeps the spatial color on protected ramps
@@ -686,6 +712,53 @@ Independent Lines 4 occasionally varied on `thin` under concurrent
 Vulkan load. One comparison differed by one level in four channels.
 Eight isolated RTX runs per build with and without Detail gave one
 hash per profile.
+
+### Thor replay with deferred color fitting, 20 December 2026
+
+The shared resolve now fits two color axes only after it rejects a
+motion hint. It revisits the current 3×3 patch in that case. Holds and
+accepted histories skip the color fit. Luma fitting stays unchanged.
+
+This test applied the optimization to `133d58d` in isolation, before
+the Detail update. The integrated build at `d473feb` includes both
+changes and uses different shaders.
+
+On Adreno 740 with DD-Turnip 1.7.0, both shared profiles reproduced
+`133d58d` frame for frame on ten synthetic clips, including startup and
+the sign cut. We compared RGBA bytes in separate single-pass runs.
+The replay used saved 720p motion records, compact Grid15Lite at 1080p,
+the default controller and no Detail.
+
+| Clip | Bridge median ms | Bridge p95 ms | Checked median ms | Checked p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Sign | 20.23 → 18.93 | 23.89 → 22.34 | 18.60 → 16.86 | 22.57 → 20.50 |
+| Fixed camera | 21.27 → 19.97 | 21.50 → 20.21 | 16.31 → 14.76 | 16.51 → 15.00 |
+| Fast panel | 26.50 → 26.88 | 48.15 → 49.35 | 36.65 → 36.87 | 40.94 → 37.19 |
+
+GPU times cover the resident Vulkan passes. Each clip used ABBA for
+Bridge and BAAB for Checked, with the original shader as A. Four passes
+per launch yielded 48 sign frames per version and profile, 30 on each
+other clip, after dropping pass zero and reset frames. Both fast-panel
+medians rose slightly. The two original block medians varied by more
+than the change in each case. This short replay excludes live motion
+generation, display and sustained gameplay.
+
+<details>
+<summary>Tested resolve shaders (SHA-256)</summary>
+
+Turnip reported 48 registers, a maximum of four waves per core and
+zero private loads and stores in all four executables. Estimated SY
+stall cycles fell from 586 to 361 for Bridge and 710 to 475 for
+Checked. Those are compiler estimates.
+
+```text
+A  Line4HistoryResolve.spv  f96240da5c183f8879ab3ce136c59f0a9adb21bad5fc8c114f1748d8ece95e8a
+B  Line4HistoryResolve.spv  e18ef63cf05443c4f62a66daf864d3ba46fa8b6c6e0daa1ded4d7304e395ca60
+A  LineHistoryResolve.spv   03fcf3f71575222403c5b2483e622b07e4f00c52f2cd74940189442ce929091b
+B  LineHistoryResolve.spv   08d161f0870bcca3e6e869aafa502b442fd5402cbbc29767c13446fb06e1d3b0
+```
+
+</details>
 
 ## Compiled shader statistics
 
