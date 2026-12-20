@@ -634,9 +634,11 @@ Across all 50 RTX clips Bridge improved 44 whole-frame scores over
 Lines 4 on whole-frame temporal error but lost on exposed temporal error
 in 25 clips each. With Detail enabled, whole-frame MSE rose over
 `19f771e` on six softened clips for Bridge and three for Checked.
-With Detail off, the RTX median rose by 0.01 ms for Bridge and 0.06 ms
-for Checked on the sign. Changes on the slow oval stayed within 0.02 ms
-(ABBA then BAAB).
+
+In two RTX timing runs without Detail, the sign median changed by
++0.01 and −0.01 ms for Bridge and +0.06 and +0.07 ms for Checked.
+On the slow oval both changed by at most 0.04 ms. Each run used ABBA
+then BAAB, four passes per launch, omitting pass zero and reset frames.
 
 ## Compiled shader statistics
 
