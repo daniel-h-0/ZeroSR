@@ -202,22 +202,27 @@ def texture_cut(call, tmp, height, mode="lines"):
     print(height, mode, "same-palette and translucent panel checks passed.")
 
 
+def write_cut_clip(path, turn):
+    """Write the same stationary grid and camera turn used by both resolve checks."""
+    y, x = np.ogrid[:turn.shape[1], :turn.shape[2]]
+    grid = np.full_like(turn[0], 255)
+    grid[..., :3] = np.where(((x // 4) ^ (y // 6)) % 2, 49, 240)[..., None]
+    with path.open("wb") as stream:
+        for _ in range(7):
+            grid.tofile(stream)
+        turn.tofile(stream)
+
+
 def cut_recovery(call, tmp, height, mode):
     # Hold a high-contrast grid long enough to build stationary-edge
     # evidence. Even with a perfect first frame the running estimate can
     # silently affect subsequent frames of the new shot.
     turn = yaw_frames(height, step=.018, skyline=True)
-    y, x = np.ogrid[:height, :turn.shape[2]]
-    grid = np.full_like(turn[0], 255)
-    grid[..., :3] = np.where(((x // 4) ^ (y // 6)) % 2, 49, 240)[..., None]
     turn.tofile(tmp / "input.rgba")
     cold = call(mode, "16")
     if np.array_equal(cold[1:], call("spatial", "16")[1:]):
         raise AssertionError(mode+" never resumed temporal reconstruction")
-    with (tmp / "input.rgba").open("wb") as stream:
-        for _ in range(7):
-            grid.tofile(stream)
-        turn.tofile(stream)
+    write_cut_clip(tmp / "input.rgba", turn)
     following = call(mode, "16")[-len(turn):]
     for frame, (a, b) in enumerate(zip(following, cold)):
         if not np.array_equal(a, b):

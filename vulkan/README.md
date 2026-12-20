@@ -193,6 +193,13 @@ The desktop comparison used the compact backend on an RTX 5080, changing only th
 
 Of 4,628,275,200 channel comparisons, 292,054 changed by more than one level. The largest change, 20 levels, occurred on Pine at 540p. The [verification suite](verify.py) also checks unsupported profiles, incompatible controller flags and resets.
 
+### Intermittent differences
+
+If a repeated replay changes, [isolate one history resolve](REPEAT_RESOLVE.md).
+The diagnostic compares every byte before contour processing. It reproduced
+intermittent differences on one desktop GPU with Lines at 540p and Lines 4
+at 720p. Keep the full replay checks enabled.
+
 ### Lines 3 repeatability
 
 Lines 3 now compiles only the level 6 contour path used by both hosts.
