@@ -190,13 +190,42 @@ def saturated_grille(x, y, t):
     return rgba(np.where(mask[..., None], foreground, background)), mask
 
 
+def emblem(x, y, t):
+    """Move a smooth emblem across a finely textured, rotating background."""
+    rng = np.random.Generator(np.random.PCG64(10610))
+    phase = rng.uniform(-np.pi, np.pi, 16).astype("f")
+    px, py = rng.uniform(-3.1, 3.2, 2).astype("f")
+    roll = t*float(rng.uniform(-.006, .006))
+    spin = float(rng.uniform(-.028, .035))
+    angle = float(rng.uniform(-1., 1.)) + spin*t
+    sn, cs = np.float32(np.sin(roll)), np.float32(np.cos(roll))
+    u, v = x*cs-y*sn-t*px, y*cs+x*sn-t*py
+    light = 115 + 26*np.cos(.31*u+.14*v+phase[0]) + 23*np.sin(.043*v-.023*u+phase[1])
+    light += 8*np.tanh(4*np.cos(.081*v-.042*u+phase[2])*np.cos(.13*v+phase[3]))
+    light += 18*np.cos(1.65*v+.29*u+phase[4]) + 22*np.sin(1.62*u-.23*v+phase[5])
+    background = np.stack([light+24*np.sin(.021*u+.035*v+phase[6]), light,
+                           light+28*np.cos(.022*v+phase[7])], -1)
+
+    a, b = x-28.7*t-16.4, y+14.4*t+24.85
+    sn, cs = np.float32(np.sin(angle)), np.float32(np.cos(angle))
+    u, v = cs*a-sn*b, sn*a+cs*b
+    mask = (u*u/120**2+v*v/89**2<1) | ((abs(u)<19) & (abs(v)<147))
+    tone = 127-float(rng.uniform(18, 50)) + 5*np.sin(.022*v+phase[10]) + 8*np.sin(.036*u+phase[11])
+    foreground = np.stack([tone+gain*np.cos(phase[12+i]) for i, gain in enumerate((31, 15, 29))], -1)
+    return rgba(np.where(mask[..., None], foreground, background)), mask
+
+
 def scene(height, shape):
     """Sample at pixel centers on each grid. Coordinates use source pixels."""
     y, x = np.ogrid[:height, :height*16//9]
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
-    if shape == "saturated-grille":
-        frames, masks = zip(*(saturated_grille(x, y, i-2.5) for i in range(6)))
+    if shape in ("saturated-grille", "soft-emblem"):
+        render = emblem if shape == "soft-emblem" else saturated_grille
+        frames, masks = zip(*(render(x, y, i-2.5) for i in range(6)))
+        if shape == "soft-emblem" and height == 720:
+            for frame in frames:
+                transform(frame, "soft", .11)
         return np.stack(frames), np.stack(masks)
     shape, variant = VARIANTS.get(shape, (shape, None))
     motion, weight = STRESS_SCENES.get(shape), None
@@ -308,6 +337,7 @@ def main():
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
+    parser.add_argument("--emblem", action="store_true", help="add a filtered pan behind a smooth moving emblem")
     parser.add_argument("--saturation", action="store_true", help="add a moving grille on saturated stripes")
     parser.add_argument("--dense", action="store_true", help="add a dense pan with soft and low-contrast inputs")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
@@ -328,6 +358,8 @@ def main():
         header += " delta_exposed_MSE delta_covered_MSE delta_moving_MSE"
     print(header)
     shapes = ["left", "right", "down", "smooth", "striped"]
+    if args.emblem:
+        shapes.append("soft-emblem")
     if args.saturation:
         shapes.append("saturated-grille")
     if args.dense:

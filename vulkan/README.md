@@ -294,8 +294,9 @@ The [Thor comparison](#thor-coverage-on-fifty-clips) reports where
 sharing still loses to independent motion. The [integrated replay](#combined-thor-replay-with-detail) checks
 Detail and the [isolated timing replay](#thor-replay-with-deferred-color-fitting-20-december-2026)
 measures the cost of color fitting on three clips.
-See [current host results](#color-changes-at-moving-edges) for generated
-clips. Earlier results use the revisions named in each comparison.
+See the host results on [filtered texture](#default-contrast-on-a-filtered-pan)
+and [moving colors](#color-changes-at-moving-edges). Earlier results use
+the revisions named in each comparison.
 
 ### Early motion from the mode 70 worker
 
@@ -353,7 +354,8 @@ scenes and `--variants` adds eight recolored or softened versions.
 The second command adds 18 grayscale or filtered clips with `--transfer`
 and checks [temporal error on exposed pixels](#departing-foreground)
 on seven of the 49.
-Use [`--saturation`](#color-changes-at-moving-edges) for an extra grille case.
+Use [`--saturation`](#color-changes-at-moving-edges) for a grille or
+[`--emblem`](#default-contrast-on-a-filtered-pan) for a filtered pan.
 For a shorter [Detail comparison](#detail-on-prefiltered-input) use `--sampling`.
 Only the 720p input gets softened. Only the scorer sees the 1080p mask.
 
@@ -365,7 +367,6 @@ using the later frame’s exposed and covered regions. Only the optional
 [transition test](#departing-foreground) checks a temporal score.
 Add `--detail` to compare the three Detail (+) profiles against one
 another and plain spatial.
-See the [current host results](#color-changes-at-moving-edges).
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
 exposed RGB MSE using the host mode 70 publisher. Arrows compare the
@@ -622,6 +623,30 @@ On the slow oval both modes added 0.03–0.04 ms, while independent Lines 4
 added 0.07–0.20 ms. In one turning panel run, Bridge rose from 4.18 to
 4.39 ms and Checked from 2.25 to 2.33 ms. Keep sharing opt-in.
 
+### Default contrast on a filtered pan
+
+At `a73d234`, shared Lines can restore contrast on softened texture
+with Detail off. Cut looks for a strong edge that levels off on one side
+and checks for gradients in more than one direction. Two supporting
+samples allow half the usual four-neighbor correction and three allow
+all of it. A repeat keeps the count and a cut clears it. Only the
+display changes. The test adds 1 KiB of group memory and reads six
+more taps per candidate edge. Rebuild the host and shaders together.
+
+```sh
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --emblem --temporal --check
+```
+
+`--emblem` adds a moving silhouette over a rotating pattern. Only the
+720p input is filtered. On llvmpipe with compact Grid15Lite, whole-frame
+RGB MSE fell from **28.59 to 23.03** for Bridge and **30.58 to 25.06** for
+Checked against `1f73031`. Independent Lines 4 scored 27.71. Checked
+covered MSE rose from 5.65 to 5.66, still below independent at 7.16.
+
+Replace `--check` with `--detail` to see the remaining loss. Detail is
+unchanged on this clip. Checked+ scores 14.10 against independent at
+12.64 and Bridge+ at 12.12 on whole frames.
+
 ### Color changes at moving edges
 
 At `1f73031`, shared Lines rechecks two-tone edges that change color
@@ -792,7 +817,7 @@ Shared Lines now accepts shoulders on over a third of steep slopes
 when they cover over 2.5% of all sampled directions. To avoid
 sharpening an unfiltered texture, this extra path also requires at
 least one vote above 60% support among slopes of 0.20 or greater.
-Cut reuses the same samples and adds 256 bytes of group memory.
+This Detail test reuses the same samples and adds 256 bytes of group memory.
 
 ```sh
 python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --dense --detail --temporal --check
@@ -914,7 +939,7 @@ The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone i
 
 ## Lines 4 history clipping
 
-Lines 4 now computes the [local color bound](../history.hlsl#L1456-L1475) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
+Lines 4 now computes the [local color bound](../history.hlsl#L1612-L1624) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
 
 ### Desktop output
 
