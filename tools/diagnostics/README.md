@@ -131,7 +131,7 @@ The [offline adapter](../../vulkan/README.md#optional-zerofg-motion) supports mo
 and modes 52–71, up to the producer version used at build time. The turn, roll
 and occlusion tools accept the same range. Check the producer first. A mode
 number accepted by the scorer can still be newer than the installed producer.
-For the latest shared Lines measurements, see the [Thor replay](../../vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026).
+See [shared Lines results](../../vulkan/README.md#shared-motion-results) for device and quality limits.
 
 [Mode 69 and camera rolls](HISTORY.md#mode-69-and-camera-rolls) covers the timed producer, checks identical endpoint records and replays the same turn with stationary and moving neighbors. Use `roll_check.py` to compare both histories. The results below refer to the named Arena builds.
 

@@ -1,6 +1,6 @@
 # OpenMW reconstruction quality
 
-[87 game cases with Grid](rc1/README.md) · [Historical image gallery](../gallery.md) · [Thor shared-motion replay](../../vulkan/README.md#thor-diagonal-coverage-replay-20-december-2026)
+[87 game cases with Grid](rc1/README.md) · [Historical image gallery](../gallery.md) · [Thor shared-motion replay](../../vulkan/SHARED_HISTORY.md#thor-diagonal-coverage-replay-20-december-2026)
 
 [**Grid and Grid Lite**](grid/README.md) · [Interactive comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Vulkan replay kit](../../tools/grid/README.md)
 
