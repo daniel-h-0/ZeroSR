@@ -1192,12 +1192,6 @@ struct HistorySample {
 #define ZSR_COLOR 1
 #endif
 
-struct EdgeFit {
-    float2 luma;
-    float4 color; // RGB slope times confidence, then the predicted color component
-    bool green;
-};
-
 #ifdef ZSR_LINES
 // Project a two-tone step in the 3x3 patch onto the output pixel. The
 // bright fraction locates the step along the dominant axis. Return the
@@ -1218,12 +1212,10 @@ float3 colorAxis(bool green) {
 
 // The screen-space test needs only two low-resolution frames. A full
 // repeat can keep the reconstructed pixel without flow lookups or inference.
-float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
-    edge=(EdgeFit)0;
+float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 edge) {
+    edge=0;
 #ifdef ZSR_LINES
-    float2 moment=0, low=1, high=-1;
-    float4 chromaMoment=0;
-    float3 colors=0, redBlue=0, greenMagenta=0;
+    float2 moment=0;
 #endif
     float oldLow=1, oldHigh=-1;
     float neutral = 0;
@@ -1261,17 +1253,6 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
 #endif
 #ifdef ZSR_LINES
         moment+=float2(i,j)*k;
-        // A moving color edge can disappear in luma. Reuse the same taps
-        // for two opponent axes, both insensitive to gray texture.
-        [branch] if (knob>0) {
-            float2 hue=float2(rgb.r-rgb.b,rgb.g-.5*(rgb.r+rgb.b));
-            low=min(low,hue);
-            high=max(high,hue);
-            chromaMoment+=float4(i,j,i,j)*hue.xxyy;
-            colors+=rgb;
-            redBlue+=rgb*hue.x;
-            greenMagenta+=rgb*hue.y;
-        }
 #endif
 #ifdef ZSR_COLOR
         dim=max(dim,min(k,other));
@@ -1323,32 +1304,7 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
                 smoothstep(.04,.09,oldSpan)*(1.-smoothstep(.18,.30,oldSpan)));
             float strength=smoothstep(.15,.27,span)*smoothstep(.5,.7,separation);
             strength*=fit.y*fit.z*min(1.,.375/span);
-            edge.luma=float2(first+lo+span*fit.x,strength*evidence);
-        }
-
-        // Use the stronger color step. Projecting its RGB cross-products
-        // onto that axis gives the second moment without another sample.
-        float2 range=high-low;
-        float width=max(range.x,range.y);
-        [branch] if (width>.16) {
-            bool green=range.y>range.x;
-            float3 axis=colorAxis(green);
-            float3 product=green ? greenMagenta : redBlue;
-            float a=green ? low.y : low.x, b=green ? high.y : high.x;
-            float total=dot(colors,axis), squares=dot(product,axis);
-            float residual=(a+b)*total-squares-9.*a*b;
-            float clean=saturate(1.-4.*residual/(9.*width*width));
-            float2 normal=green ? chromaMoment.zw : chromaMoment.xy;
-            float3 fit=edgeCoverage(normal,(total/9.-a)/width,width,offset);
-            // Prefiltering reduces both contrast and separation. Keep
-            // the directional test even for a soft transition.
-            float weight=smoothstep(.16,.27,width)*smoothstep(.50,.75,clean)*fit.y;
-            // Fit each channel to the same coverage. Bound the slope
-            // where the colors differ little along the selected axis.
-            float variance=max(.003,squares-total*total/9.);
-            float3 gain=clamp((product-colors*total/9.)/variance,-1.5,1.5);
-            edge.green=green;
-            edge.color=float4(.65*gain*weight,a+width*fit.x);
+            edge=float2(first+lo+span*fit.x,strength*evidence);
         }
     }
 #endif
@@ -1358,7 +1314,7 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out EdgeFit edge) {
 }
 
 float3 fixedError(int2 p, float2 n) {
-    float4 unused; EdgeFit edge;
+    float4 unused; float2 edge;
     return fixedPatch(p,n,unused,edge).xyz;
 }
 
@@ -1736,10 +1692,51 @@ float3 diagonalLuma(float3 rgb, float2 fit) {
 
 // Registered surfaces keep their temporal color. Only a rejected fit
 // needs a color estimate made entirely from the current input.
-float3 revealedEdge(float3 rgb, EdgeFit edge) {
-    rgb=diagonalLuma(rgb,edge.luma);
-    float signal=dot(rgb,colorAxis(edge.green));
-    return rgb+edge.color.rgb*(edge.color.w-signal);
+// Re-read the current patch only on that path. Keeping both color fits
+// live in fixedPatch costs registers and arithmetic even on full holds.
+float3 revealedEdge(float3 rgb, float2 edge, int2 p, float2 n) {
+    rgb=diagonalLuma(rgb,edge);
+    float2 size; area_tex.GetDimensions(size.x,size.y);
+    int2 cell = int2(((p+0.5)/n)*size);
+    float2 low=1, high=-1;
+    float4 chromaMoment=0;
+    float3 colors=0, redBlue=0, greenMagenta=0;
+    [unroll] for (int j=-1; j<=1; ++j) [unroll] for (int i=-1; i<=1; ++i) {
+        int2 q = clamp(cell+int2(i,j),0,int2(size)-1);
+        float3 tap = area_tex[q].rgb;
+        float2 hue=float2(tap.r-tap.b,tap.g-.5*(tap.r+tap.b));
+        low=min(low,hue);
+        high=max(high,hue);
+        chromaMoment+=float4(i,j,i,j)*hue.xxyy;
+        colors+=tap;
+        redBlue+=tap*hue.x;
+        greenMagenta+=tap*hue.y;
+    }
+    float2 offset=(p+.5)*size/n-cell-.5;
+    // Use the stronger color step. Projecting its RGB cross-products
+    // onto that axis gives the second moment without another sample.
+    float2 range=high-low;
+    float width=max(range.x,range.y);
+    [branch] if (width>.16) {
+        bool green=range.y>range.x;
+        float3 axis=colorAxis(green);
+        float3 product=green ? greenMagenta : redBlue;
+        float a=green ? low.y : low.x, b=green ? high.y : high.x;
+        float total=dot(colors,axis), squares=dot(product,axis);
+        float residual=(a+b)*total-squares-9.*a*b;
+        float clean=saturate(1.-4.*residual/(9.*width*width));
+        float2 normal=green ? chromaMoment.zw : chromaMoment.xy;
+        float3 fit=edgeCoverage(normal,(total/9.-a)/width,width,offset);
+        // Prefiltering reduces both contrast and separation. Keep
+        // the directional test even for a soft transition.
+        float weight=smoothstep(.16,.27,width)*smoothstep(.50,.75,clean)*fit.y;
+        // Fit each channel to the same coverage. Bound the slope
+        // where the colors differ little along the selected axis.
+        float variance=max(.003,squares-total*total/9.);
+        float3 gain=clamp((product-colors*total/9.)/variance,-1.5,1.5);
+        rgb+=.65*gain*weight*(a+width*fit.x-dot(rgb,axis));
+    }
+    return rgb;
 }
 
 // At a fractional footprint, bilinear interpolation can pull the old
@@ -1821,7 +1818,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
     }
 #endif
     float4 panel;
-    EdgeFit edge;
+    float2 edge;
     float4 fixedStats = fixedPatch(id.xy,n,panel,edge);
     float trust = dep[int2(0,0)];
 #ifdef ZSR_RESOLVE
@@ -1906,7 +1903,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
                 float evidence=max(dep[int2(2,0)],max(5.*panel.y,fixedStats.w));
                 float pull=lerp(.20,1.,smoothstep(.10,.60,evidence));
                 float3 base=showA[id.xy].rgb;
-                float3 rgb=revealedEdge(lerp(base,revealedColor(uv,base),pull),edge);
+                float3 rgb=revealedEdge(lerp(base,revealedColor(uv,base),pull),edge,id.xy,n);
 
                 // Allow contour smoothing without a prior or a hold.
                 // A fitted turn would also enable stroke repair, so keep
@@ -1951,7 +1948,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         float pin=screenPin(panel);
         float4 fresh=recurrentPixel(s,q,measured,trust,diversity,auxGate,gate,fine,pin,id.xy,n);
         float activity=s.motion*strokes*(1.-pin);
-        fresh.rgb=diagonalLuma(fresh.rgb,edge.luma);
+        fresh.rgb=diagonalLuma(fresh.rgb,edge);
         out_color[id.xy]=resolvePixel(fresh,src[id.xy],s.hold,activity,measured);
 #else
         float alpha = 1-trust*gate*max(fine,auxGate.y);
@@ -1994,7 +1991,7 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
             float certainty = limitLine(q,s,guide,gate*accept,trust,rgb,alpha);
             activity = max(activity,.30*certainty);
         }
-        rgb=diagonalLuma(rgb,edge.luma);
+        rgb=diagonalLuma(rgb,edge);
 #endif
         out_color[id.xy] = resolvePixel(float4(rgb,alpha),src[id.xy],s.hold,activity,measured);
 #else
