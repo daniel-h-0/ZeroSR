@@ -104,7 +104,7 @@ def main():
     parser.add_argument("publisher", type=Path, help="mode 70 host publisher from the Neuron+ bench")
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
-    parser.add_argument("--check", action="store_true", help="check both sides against controls")
+    parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
     args = parser.parse_args()
     failures = []
@@ -116,17 +116,11 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
         for profile in ("lines4-bridge", "lines-checked"):
-            if scores[profile][0] > scores["lines4"][0]:
-                failures.append((shape, profile, "exposed vs independent Lines 4"))
+            for column, region in enumerate(("exposed", "covered", "moving frames")):
+                if scores[profile][column] >= scores["lines4"][column]:
+                    failures.append((shape, profile, region + " vs independent Lines 4"))
             if scores[profile][1] >= scores["spatial"][1]:
                 failures.append((shape, profile, "covered vs spatial"))
-        # On the five development scenes, Bridge also needs to win on
-        # newly covered pixels and across all moving frames. Report these
-        # comparisons for the wider color sweep without assuming a win.
-        if shape not in COLOR_SCENES:
-            for column, region in ((1, "covered"), (2, "moving frames")):
-                if scores["lines4-bridge"][column] >= scores["lines4"][column]:
-                    failures.append((shape, "lines4-bridge", region + " vs independent Lines 4"))
     if args.check and failures:
         raise AssertionError(failures)
 

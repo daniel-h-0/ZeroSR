@@ -950,6 +950,8 @@ void run_history(Side &s) {
                 if (sharedFit && !R.localFlow) R.localFlow = Tex(m.refined.w,m.refined.h,m.refined.f);
                 Consts fit{}; fit.level = app.skip_refine; fit.flags = app.check_seeds ? 2 : app.share_search;
                 fit.spp = consensus && (pivot2 || app.burst_mode == BurstMode::ComparePivot2);
+                // The Pivot 2 comparison shares the fit. Keep its original seeds on both sides.
+                fit.knob = layerFit && app.check_seeds && app.burst_mode != BurstMode::CompareLines ? 1.f : 0.f;
                 if (app.bridge_search) {
                     if (!R.bridge) R.bridge = Tex(app.iw/16,app.ih/16,DXGI_FORMAT_R32G32_FLOAT);
                     run("LineHistoryBridge", B().T(10,R.pair_grid).T(6,edges[i]).T(7,edges[i^1]).U(1,R.bridge),

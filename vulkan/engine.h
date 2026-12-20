@@ -135,7 +135,7 @@ struct Engine : Spatial {
         Im seed = bridge ? bridgeGrid : checked ? y : med[wide ? 2 : 1];
         dispatch(bridge ? "LineHistoryRefine" : "HistoryRefine", W / 4, H / 4,
                  {{3, seed}, {6, grad[i]}, {7, grad[i ^ 1]}, {10, checked ? grid : y}, {36, local}},
-                 Constants(0, checked ? 2 : 0, pivot2));
+                 Constants(0, checked ? 2 : 0, pivot2, checked && lines ? 1.f : 0.f));
         Constants cameraHint(bridge && hasCameraHint ? 2 : 0);
         if (lines3 || lines4)
             dispatch(lines4 ? "Line4HistoryCamera" : "Line3HistoryCamera", 8, 8,

@@ -82,6 +82,25 @@ float2 chooseMotion(float2 uv, float2 n) {
     return pairCost(uv,n,own,3)<score ? own : best;
 }
 
+// Camera-only records put the camera in both halves of each hint.
+// A separate moving layer may be outside the local fit's reach. Only
+// when the best seed fails, probe up to one hint tile along each axis.
+float2 checkedMotion(float2 uv, float2 n, bool recover) {
+    float2 v=chooseMotion(uv,n);
+    float4 hint=pairHint(uv,n);
+    [branch] if (!recover || any(hint.xy!=hint.zw)) return v;
+    float score=pairCost(uv,n,v,4);
+    [branch] if (score>.16) {
+        [loop] for (int i=0;i<32;++i) {
+            float u=(1+i/4)*((i&2)?-4.:4.);
+            float2 trial=(i&1)?float2(u,0):float2(0,u);
+            float cost=pairCost(uv,n,trial,4);
+            if (cost<score) { score=cost; v=trial; }
+        }
+    }
+    return v;
+}
+
 #ifdef ZSR_LINES
 // Bridge checked 32-pixel endpoint hints to the 4-pixel local fit.
 // A 16-pixel grid amortizes the expensive hint selection and gives
@@ -103,22 +122,7 @@ void HistoryBridge(uint3 id : SV_DispatchThreadID) {
     if (any(id.xy>=grid)) return;
     float2 n; area_tex.GetDimensions(n.x,n.y);
     float2 uv=(id.xy+.5)/grid;
-    float2 v=chooseMotion(uv,n);
-
-    // Camera-only records duplicate the camera into the local hints.
-    // A separate sliding layer can then be outside the two small searches
-    // below. When even the best seed disagrees, probe one hint tile along
-    // each axis here on the sparse grid. Refinement handles subpixel motion.
-    float4 hint=pairHint(uv,n);
-    float score=pairCost(uv,n,v,4);
-    [branch] if (score>.16 && all(hint.xy==hint.zw)) {
-        [loop] for (int i=0;i<32;++i) {
-            float u=(1+i/4)*((i&2)?-4.:4.);
-            float2 trial=(i&1)?float2(u,0):float2(0,u);
-            float cost=pairCost(uv,n,trial,4);
-            if (cost<score) { score=cost; v=trial; }
-        }
-    }
+    float2 v=checkedMotion(uv,n,true);
     v=seekBridge(uv,n,v,3.5);
     v=seekBridge(uv,n,v,1.75);
     [loop] for (int step=0;step<2;++step) {
@@ -165,7 +169,8 @@ void HistoryRefine(uint3 id : SV_DispatchThreadID) {
     float2 v=chooseBridge(uv,n);
 #else
     float2 v;
-    [branch] if (flags==2) v=chooseMotion(uv,n);
+    // Only shared Lines asks for the same recovery used on the Bridge grid.
+    [branch] if (flags==2) v=checkedMotion(uv,n,knob>0);
     else v = flags ? pairHint(uv,n).xy : 2*coarse.SampleLevel(pnt, uv, 0);
 #endif
     float error = 0, textureEnergy = 0;
@@ -1264,14 +1269,17 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 diagonal) {
         float inv=rcp(max(.0001,major));
         float phase=dot(moment,(p+.5)*size/n-cell-.5)*inv;
         float distance=3.*((sum/9.-lo)/span-.5)+phase;
-        // A flat prior often means newly revealed background. Keep the
-        // reveal rule there. On a busy prior require a clean two-tone edge.
+        // A clean two-tone edge has its own support even when it moves
+        // onto a flat patch. For a mixed footprint keep the old contrast
+        // test so revealed texture and overlapping edges stay protected.
         float oldSpan=oldHigh-oldLow;
-        float evidence=smoothstep(.04,.09,oldSpan)*
-            max(smoothstep(.86,.97,separation),1.-smoothstep(.18,.30,oldSpan));
+        float evidence=max(smoothstep(.90,.98,separation),
+            smoothstep(.04,.09,oldSpan)*(1.-smoothstep(.18,.30,oldSpan)));
         float strength=smoothstep(.15,.27,span)*smoothstep(.5,.7,separation);
-        strength*=smoothstep(1.2,2.25,major/span)*smoothstep(.10,.30,minor*inv);
-        diagonal=float2(first+lo+span*saturate(.5+1.45*distance),.65*strength*evidence);
+        strength*=smoothstep(1.2,2.25,major/span)*smoothstep(.08,.30,minor*inv);
+        // Bound the luma step used for the correction at very high contrast.
+        strength*=min(1.,.375/span);
+        diagonal=float2(first+lo+span*saturate(.5+1.45*distance),strength*evidence);
     }
 #endif
     netChange = abs(netChange);
@@ -1288,11 +1296,15 @@ float repeatWeight(float maxChange, float trust) {
     return maxChange<.001 ? trust : 0;
 }
 
-HistorySample historySample(int2 p, float2 n, float2 fixedStats) {
+float reprojectionError(float2 uv, float2 old) {
+    float3 rgb = abs(area_tex.SampleLevel(lin,uv,0).rgb-aux.SampleLevel(lin,old,0).rgb);
+    return max(rgb.r,max(rgb.g,rgb.b));
+}
+
+HistorySample historySample(int2 p, float2 n, float2 fixedStats, float4 field) {
     HistorySample s;
     float2 size; area_tex.GetDimensions(size.x, size.y);
     float2 uv = (p+0.5)/n;
-    float4 field = showB.SampleLevel(lin,uv,0);
     float2 v = field.xy;
 #ifdef ZSR_LINES
     s.uv = uv;
@@ -1310,8 +1322,7 @@ HistorySample historySample(int2 p, float2 n, float2 fixedStats) {
     float3 diff = h-s.base;
     float y = dot(diff,K709);
     float3 dc = abs(diff-y);
-    float3 rgb = abs(area_tex.SampleLevel(lin,uv,0).rgb-aux.SampleLevel(lin,old,0).rgb);
-    float match = max(rgb.r,max(rgb.g,rgb.b));
+    float match = reprojectionError(uv,old);
     float fixedErr = fixedStats.x, fixedMax = fixedStats.y, stable = 0;
     [unroll] for (int j=-1; j<=1; ++j) [unroll] for (int i=-1; i<=1; ++i) {
         stable = max(stable,screenEdges.SampleLevel(lin,uv+float2(i,j)*1.65/size,0).w);
@@ -1654,29 +1665,17 @@ float3 diagonalLuma(float3 rgb, float2 fit) {
     return rgb+fit.y*(fit.x-dot(rgb,K709));
 }
 
-// Shared 32-pixel motion can span a moving silhouette. A local fit that
-// follows the camera is usually still useful during a pan. Override it
-// only if the registration and the reprojected color also fail, and the
-// screen-space change exceeds the contrast left on this surface.
-bool lostSurface(HistorySample s, float4 fixedStats, float span) {
-    float2 camera = projectedMotion(s.uv, indexRef[int2(0,0)], indexRef[int2(1,0)],
-                                    indexRef[int2(2,0)], indexRef[int2(3,0)].z);
-    float2 delta = s.field.xy-camera;
-    return dot(delta,delta)>.25 ||
-           (s.field.z>.026 && s.a.z>.44 && fixedStats.y>span+.03);
-}
-
 // At a fractional footprint, bilinear interpolation can pull the old
 // silhouette back into view even after rejecting temporal history.
 // First favor changed taps when part of the footprint remained stable.
-float3 revealedColor(HistorySample s) {
+float3 revealedColor(float2 uv, float3 base) {
     float2 size; area_tex.GetDimensions(size.x,size.y);
-    float2 pos=s.uv*size-.5;
+    float2 pos=uv*size-.5;
     float2 f=frac(pos);
     float3 sum=0;
     float3 tap[4];
     float oldLow=1, oldHigh=0;
-    float support=0, low=1, high=0;
+    float support=0, changedArea=0, low=1, high=0;
     [unroll] for (int y=0;y<2;++y) [unroll] for (int x=0;x<2;++x) {
         int2 p=clamp(int2(floor(pos))+int2(x,y),0,int2(size)-1);
         float3 color=area_tex[p].rgb;
@@ -1687,7 +1686,9 @@ float3 revealedColor(HistorySample s) {
         oldHigh=max(oldHigh,lum);
         float3 diff=abs(color-prev);
         float change=max(max(diff.x,diff.y),diff.z);
-        float w=(x?f.x:1.-f.x)*(y?f.y:1.-f.y)*smoothstep(.03,.18,change);
+        float area=(x?f.x:1.-f.x)*(y?f.y:1.-f.y);
+        changedArea+=area*(1.-repeatWeight(change,1.));
+        float w=area*smoothstep(.03,.18,change);
         sum+=w*color;
         support+=w;
         low=min(low,change);
@@ -1696,7 +1697,10 @@ float3 revealedColor(HistorySample s) {
     // Cancel the normalization by support against 4*s*(1-s). The
     // correction is a convex blend capped at 36%, including at zero.
     float contrast=smoothstep(.08,.36,high-low)*(1.-smoothstep(.02,.07,low));
-    float3 fresh=s.base+1.44*contrast*(1.-support)*(sum-support*s.base);
+    // On an otherwise stationary surface, a changed corner alone
+    // should not pull the whole footprint toward the moving neighbor.
+    contrast*=saturate(3.*changedArea);
+    float3 fresh=base+1.44*contrast*(1.-support)*(sum-support*base);
 
     // Both sides may have changed. A nearly flat old patch can reveal a
     // textured surface beside a flat one. Require a step on both rows
@@ -1784,25 +1788,42 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         return;
     }
 #endif
-    HistorySample s = historySample(id.xy,n,fixedStats.xy);
+    float2 uv=(id.xy+.5)/n;
+    float4 field=showB.SampleLevel(lin,uv,0);
 #ifdef ZSR_LINES
-    // knob marks checked external motion for this dispatch only. During
-    // a fitted turn a coarse hint can add false detail on gentle ramps.
-    // Keep Grid there, preserving partial holds, separated strokes and
-    // fast roll (cross-axis variation above half a 32-pixel hint tile).
-    [branch] if (knob>0 && s.hold==0 && panel.x<.225 && fixedStats.z<.8 &&
-                 indexRef[int2(3,0)].z>=turnThreshold &&
-                 max(abs(indexRef[int2(0,0)].w),abs(indexRef[int2(1,0)].x))<16.) {
-        out_color[id.xy]=float4(s.base,240./255.);
-        return;
-    }
-    [branch] if (knob>0 && fixedStats.y>.06 && fixedStats.z<.96) {
-        [branch] if (lostSurface(s,fixedStats,panel.x)) {
-            out_color[id.xy]=float4(diagonalLuma(revealedColor(s),diagonal),1);
+    // Shared hints can straddle a silhouette. Check them before fetching
+    // the full history neighborhood, which neither early result needs.
+    [branch] if (knob>0) {
+        float4 a=indexRef[int2(0,0)], b=indexRef[int2(1,0)], fit=indexRef[int2(3,0)];
+        float2 camera=projectedMotion(uv,a,b,indexRef[int2(2,0)],fit.z);
+        float2 delta=field.xy-camera;
+        bool apart=dot(delta,delta)>.25;
+        // During a fitted turn or pan a coarse hint can add false detail
+        // to a ramp. Permit more contrast only within half a source pixel
+        // of camera motion. Keep partial holds, strokes and fast rolls.
+        bool pan=!apart && fit.y>.70 && dot(camera,camera)>1.;
+        bool ramp=panel.x<(apart ? .225 : .30) && fixedStats.z<.8;
+        [branch] if ((fit.z>=turnThreshold || pan) && hold==0 && ramp &&
+                     max(abs(a.w),abs(b.x))<16.) {
+            out_color[id.xy]=float4(showA[id.xy].rgb,240./255.);
             return;
+        }
+        [branch] if (fixedStats.y>.06 && fixedStats.z<.96) {
+            // A matching camera vector can still miss a newly revealed patch.
+            bool lost=apart;
+            [branch] if (!apart && field.z>.026 && fixedStats.y>panel.x+.03) {
+                float2 size; area_tex.GetDimensions(size.x,size.y);
+                lost=reprojectionError(uv,uv+field.xy/size)>.055;
+            }
+            [branch] if (lost) {
+                float3 fresh=revealedColor(uv,showA[id.xy].rgb);
+                out_color[id.xy]=float4(diagonalLuma(fresh,diagonal),1);
+                return;
+            }
         }
     }
 #endif
+    HistorySample s = historySample(id.xy,n,fixedStats.xy,field);
     if (ZSR_RESOLVE_PHASE) {
         float2 auxGate = ambiguous.SampleLevel(lin,(id.xy+.5)/n,0);
 #if defined(ZSR_RESOLVE) && !defined(ZSR_LINES4)
@@ -2208,7 +2229,8 @@ void HistorySamples(uint3 id : SV_DispatchThreadID) {
     if (id.x>=w || id.y>=h) return;
     float2 n; showA.GetDimensions(n.x,n.y);
     uint2 p = id.xy*16 + ((id.xy*uint2(11,7) + level*uint2(7,11)) & 15);
-    HistorySample s = historySample(p,n,fixedError(p,n).xy);
+    float4 field=showB.SampleLevel(lin,(p+.5)/n,0);
+    HistorySample s = historySample(p,n,fixedError(p,n).xy,field);
     if (flags) {
         PhasePatch q = phasePatch(p,n,s);
         cout_[uint3(id.xy,0)] = q.a;
