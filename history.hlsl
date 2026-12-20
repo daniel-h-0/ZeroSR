@@ -543,6 +543,8 @@ static const float turnThreshold = .66;
 #define ZSR_STROKE_REPAIR_BIT 1u
 #define ZSR_FILTERED_EDGE_BIT 2u
 #define ZSR_RECOVERY_SHIFT 2u
+#define ZSR_RECOVERY_MASK 3u
+#define ZSR_EDGE_GUARD_BIT 16u
 uint displayFlags() { return uint(dep[int2(4,0)]); }
 #endif
 #ifdef ZSR_PIVOT
@@ -1227,13 +1229,27 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
         float trace = f.x+f.y;
         bool varied = 8*(f.x*f.y-f.z*f.z)>trace*trace;
         [branch] if (flags && varied && soft && trust>.99 && finalRatio>=.932) {
-            // Above the display bits, store up to three samples.
+            // Keep a two-bit count of supporting samples.
             // Require two before applying any correction. Decay by
             // one if none are found and discard the count on a cut.
-            uint previous = spp>=2 ? displayFlags()>>ZSR_RECOVERY_SHIFT : 0u;
+            uint last = spp>=2 ? displayFlags() : 0u;
+            uint previous = (last>>ZSR_RECOVERY_SHIFT)&ZSR_RECOVERY_MASK;
             uint hits = uint(f.w);
             uint credit = hits ? min(3u,previous+hits) : (previous ? previous-1 : 0u);
             display |= credit<<ZSR_RECOVERY_SHIFT;
+
+            // Fine texture can surround a much smoother silhouette.
+            // With few steep slopes, require a shoulder on every one
+            // and at least one plateau outside those steep samples.
+            bool supported = edges.y>=8 || (edges.x==edges.y && hits>edges.y &&
+                                             (hits>=2 || previous>=2));
+            // Protect edges if they have less curvature than the finer
+            // texture. Once this evidence disappears, wait for a new
+            // recovery interval before switching gains again.
+            bool tentative = peakVotes[0]<5 && hits<=3 && ratio>strong+rsqrt(count);
+            if (credit>=2 && tentative && supported &&
+                (previous<2 || (last & ZSR_EDGE_GUARD_BIT)!=0))
+                display |= ZSR_EDGE_GUARD_BIT;
         }
         // The camera fit disappears on an exact repeat. Keep the
         // presentation flags that belong to the held RGB.
@@ -2323,8 +2339,17 @@ void presentHistory(uint3 id, bool contour) {
 #ifdef ZSR_LINES
     // Fade in the existing four-neighbor correction with two or three
     // samples. The saved RGB and explicit Detail boost stay unchanged.
-    float recovery = saturate(.5*(float(displayFlags()>>ZSR_RECOVERY_SHIFT)-1.));
-    delta *= knob>1 ? 1 : 1-base.a*(1-recovery);
+    uint display = displayFlags();
+    float recovery = saturate(.5*(float((display>>ZSR_RECOVERY_SHIFT)&ZSR_RECOVERY_MASK)-1.));
+    if (knob==1 && (display & ZSR_EDGE_GUARD_BIT)!=0) {
+        // Skip the extra contrast on flat regions. At strong edges,
+        // fade corrections away from the trimmed mean of five taps.
+        float gain = .64*smoothstep(.025,.081,hi-lo);
+        float bounded = clamp(gain*(y-.25*accum),-amount,amount);
+        float toward = (accum-hi-lo-2*y)*sign(bounded);
+        float weight = 1-smoothstep(.04,.20,hi-lo)*(1-smoothstep(0,.008,toward));
+        delta = delta*(1-base.a)+base.a*recovery*bounded*weight;
+    } else delta *= knob>1 ? 1 : 1-base.a*(1-recovery);
 #else
     delta *= knob>1 ? 1 : 1-base.a;
 #endif
