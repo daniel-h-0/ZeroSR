@@ -30,7 +30,7 @@ python -I vulkan\verify.py build\zsr.exe build\shaders --fast
 
 `make.py` takes the portable sections of the lab shaders and combines them with the files in this directory. Some includes in the complete lab source belong to other experiments. Compile through the script to select only the required sections. Keep `shaders.txt` with the 73 validated modules and rebuild them with the executable.
 
-The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks, build and run `direct15/check_model.cpp`, `vulkan/check_coefficients.cpp` and `vulkan/check_dma.cpp` individually with C++17 and `-I.`.
+The baseline verification checks both resolutions, model reconstruction, history, motion records, cuts, scrolling and output integrity. `--fast` adds kernels requiring shaderFloat16, including optional half-precision history networks. Use a supported device. For CPU-only checks on Linux, run [`bash check.sh`](../check.sh) from the repository root with a C++17 compiler and Vulkan headers. This covers model parsing, coefficient packing and DMA-BUF policy in a temporary directory.
 
 ## Grid and Grid Lite
 
@@ -206,11 +206,10 @@ In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan 
 
 ## Optional ZeroFG motion
 
-Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. For modes 67 through 69, build both tools with headers that define `latest_mode` at least as high as the requested mode. [Lines 4 replays](../tools/diagnostics/HISTORY.md#modes-66-to-68) use the standalone producer and the unchanged Arena 0.9.0 build. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). Mode 69 keeps the [same motion record between real endpoints](../tools/diagnostics/HISTORY.md#mode-69-and-camera-rolls) even when the generated frames use camera acceleration. The adapter checks the inverse motion of a roll in both directions. Set `$FG` to its root. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
+Use a separate checkout of [ZeroFG Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident) with compatible headers. The adapter accepts mode 48 and modes 52 through 71, limited to the highest mode in the chosen producer headers. Use the checkout root as `$FG`, the directory containing `bench/`. The host check prints the highest mode compared against full renders. [Lines 4 replays](../tools/diagnostics/HISTORY.md#modes-66-to-68) use the standalone producer and the unchanged Arena 0.9.0 build. For mode 65, use the [matching Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-65-gallery/bench/resident/adaptive/modes.h). Mode 69 keeps the [same motion record between real endpoints](../tools/diagnostics/HISTORY.md#mode-69-and-camera-rolls) even when the generated frames use camera acceleration. The adapter checks the inverse motion of a roll in both directions. Run in a POSIX shell with a fresh 720p clip directory. The adapter writes binary records on standard output.
 
 ```sh
-c++ -std=c++17 -O2 -I. -I"$FG" check_neuron_pair.cpp -pthread -o build/check-pair
-build/check-pair
+bash check.sh "$FG"
 c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
 build/neuron-motion 65 < clip720/input.rgba > clip720/motion.bin
 build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3-bridge 16 build/shared.rgba 1

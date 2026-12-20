@@ -8,6 +8,10 @@ using namespace zr::adaptive;
 namespace mp = motion_pair;
 static_assert(W==mp::width && H==mp::height && nx==mp::columns && ny==mp::rows);
 
+// The producer may be older or newer than the modes verified by this adapter.
+inline constexpr int tested_through=71;
+inline constexpr int last_mode=zr::latest_mode<tested_through ? zr::latest_mode : tested_through;
+
 // Match the host Work::run prefix through the endpoint and cut decision.
 // Draw plans and phase rendering cannot change the fields we export.
 // Modes 60 through 71 can use plan storage for a display overlay. In

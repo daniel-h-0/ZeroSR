@@ -3,6 +3,7 @@
 #include "bench/resident/adaptive/check_meter.h"
 #include <cassert>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -77,7 +78,7 @@ void same_as_full_render(int mode) {
             a[index+3]=b[index+3]=255;
         }
         if (scenario==4) {
-            // Modes 60 through 68 can use the plan for a fixed graphic. Test
+            // Modes 60 through 71 can use the plan for a fixed graphic. Test
             // the very same case on the plan-free endpoint path.
             fixture::diagonal(a,meter_angle,meter_focal);
             fixture::diagonal(b,-meter_angle,meter_focal);
@@ -225,10 +226,13 @@ int main() {
 #if __has_include("bench/resident/adaptive/acceleration.h")
     timed_sequence();
 #endif
-    for (int mode : {56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71}) if (mode<=latest_mode) same_as_full_render(mode);
-    for (int mode : {61,62,63,64,65,66,67,68,69,70,71}) if (mode<=latest_mode) scroll_sequence(mode);
-    for (int mode : {62,63,64,65,66,67,68,69,70,71}) if (mode<=latest_mode) roll_sequence(mode);
     using namespace neuron_pair;
+    for (int mode=56; mode<=last_mode; ++mode) {
+        same_as_full_render(mode);
+        if (mode>=61) scroll_sequence(mode);
+        if (mode>=62) roll_sequence(mode);
+    }
+    std::printf("Neuron+ endpoint comparison through mode %d passed\n",last_mode);
     auto state=std::make_unique<State>();
     auto levels=std::make_unique<Eighth[]>(2);
     Job j{state.get(),nullptr,nullptr,nullptr,0,52,2,false};

@@ -42,6 +42,6 @@ Supply the driver on the target. Cross-compilation verifies neither driver loadi
 
 ## Interoperability
 
-The optional 720p offline adapter accepts Neuron+ modes 70 and 71 when built against a matching checkout. Both refine generated images after the endpoint estimate. The shared motion format and record size are unchanged. Use the [motion checks](../check_neuron_pair.cpp) before relying on a new producer.
+The optional 720p offline adapter accepts Neuron+ modes 70 and 71 when built against a matching checkout. Both refine generated images after the endpoint estimate. The shared motion format and record size are unchanged. On Linux, run [`bash check.sh /path/to/zerofg-neuron-plus`](../check.sh) at the ZeroSR root with a C++17 compiler and Vulkan headers before relying on a new producer. Confirm the printed mode limit covers the modes you plan to use.
 
 For a simple two-process test, reconstruct **only real frames** in ZeroSR and then feed the resulting 1080p RGBA8 stream to the 1080p frame generator. This keeps generated images out of ZeroSR history. It is an offline ordering check and does not measure a shared-buffer compositor.
