@@ -312,7 +312,29 @@ neither the Android size picker nor the display or Vulkan decoder.
 | 1920 × 1200 → 2560 × 1600 | 11.99 |
 | 2880 × 1620 → 3840 × 2160 | 26.59 |
 
-At 75% of 4K, inference alone exceeds the 16.67 ms budget for 60 fps.
+Those measurements used the earlier edge-replication graph. At 75% of
+4K, its inference alone exceeded the 16.67 ms budget for 60 fps.
+
+### Continuous HTP borders, 20 December 2026
+
+The private Android worker now uses inclusive mirror padding for the
+one-pixel border on each continuous Lite convolution. At this width
+the two padding rules read the same sample. Wider padding would need
+its own proof. Neither the weights nor the target footprint changed.
+
+| Original input → requested output | Graph median, ms | Worker round trip, ms |
+|---|---:|---:|
+| 1440 × 810 → 1920 × 1080 | 6.952 → 2.028 | 8.381 → 3.258 |
+| 1536 × 864 → 2048 × 1152 | 7.709 → 2.309 | 9.418 → 3.819 |
+| 1079 × 607 → 1440 × 900 | 3.883 → 1.217 | 4.803 → 1.983 |
+
+The Thor v73 test ran the two padding choices in A/B/B/A order with
+60 measured requests per process. All returned feature planes matched
+the edge-replication control. The 720p fixed graph was unchanged.
+See the [worker protocol and results](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/HTP.md#continuous-grid-lite-on-thor)
+for measured percentiles, test data and startup times. Timings exclude
+Vulkan reconstruction, frame generation and presentation. The v81
+graph passed offline compilation only.
 
 ### Thor continuous projection, 20 December 2026
 
