@@ -353,6 +353,19 @@ def diagnostic_guard(call, tmp, height):
     print(height, "camera, refined field, submission and pair checks passed.", flush=True)
 
 
+def check_submission(label, direct, resident):
+    """Require identical RGBA8 frames. Report the first failing frame."""
+    if direct.shape != resident.shape:
+        raise AssertionError(f"{label} submission shapes differ {direct.shape} vs {resident.shape}")
+    for frame, (a, b) in enumerate(zip(direct, resident, strict=True)):
+        if not np.array_equal(a, b):
+            diff = np.abs(a.astype("i2") - b)
+            raise AssertionError(
+                f"{label} changed across submission strategies at frame {frame}, "
+                f"changed channels {np.count_nonzero(diff)}, peak {diff.max()}"
+            )
+
+
 def roll_guard(call, tmp, height):
     # Check the fast pairs separately. In the middle the turn may be
     # too small to distinguish confidently from other forms of motion.
@@ -362,8 +375,7 @@ def roll_guard(call, tmp, height):
     temporal = call("lines4", "16")
     if not np.array_equal(temporal[0], cold[0]) or np.any(temporal[-2:] != temporal[-3]):
         raise AssertionError("Lines 4 changed startup or drifted after roll")
-    if not np.array_equal(temporal, call("lines4", "wall-16")):
-        raise AssertionError("Lines 4 roll changed across submission strategies")
+    check_submission(f"{height}p lines4 roll", temporal, call("lines4", "wall-16"))
     if np.array_equal(cold[1:3], temporal[1:3]):
         raise AssertionError("Lines 4 lost history on the fast roll")
     # The reference stays inside this process. Report quality separately
@@ -399,8 +411,7 @@ def rotation_guard(call, tmp, height, test_half=False):
         changes[mode] = np.count_nonzero(pivot[2:, ..., 1] != baseline[2:, ..., 1])
         if changes[mode] < 1000:
             raise AssertionError(mode + " inactive during camera turn")
-        if not np.array_equal(call(mode, "wall-16"), pivot):
-            raise AssertionError(mode + " changed across submission strategies")
+        check_submission(f"{height}p {mode} turn", pivot, call(mode, "wall-16"))
     # Stop mid-turn. A newly fitted camera can lose rotation confidence even
     # when the history pixel is held. Its presentation must be held too.
     yaw = yaw_frames(height)
@@ -415,8 +426,7 @@ def rotation_guard(call, tmp, height, test_half=False):
             raise AssertionError("Lines inactive before the stop")
         if np.any(line[5:] != line[4]):
             raise AssertionError("Lines presentation drifted after motion stopped")
-        if not np.array_equal(line, call("lines" + suffix, "wall-16")):
-            raise AssertionError("Lines changed across submission strategies")
+        check_submission(f"{height}p lines{suffix} stop", line, call("lines" + suffix, "wall-16"))
     # The 540p case has a partial row on two pyramid levels. Confirm
     # that sparse search contributes and that repeats preserve the result.
     rapid = yaw_frames(height, step=.22, skyline=True)
@@ -428,15 +438,13 @@ def rotation_guard(call, tmp, height, test_half=False):
             raise AssertionError(mode + " changed startup or drifted during a hold")
         if np.count_nonzero(wide[2:5] != cold[2:5]) < 1000:
             raise AssertionError(mode + " lost reconstruction on the rapid turn")
-        if not np.array_equal(wide, call(mode, "wall-16")):
-            raise AssertionError(mode + " changed across submission strategies")
+        check_submission(f"{height}p {mode} rapid turn", wide, call(mode, "wall-16"))
     stopped.tofile(tmp / "input.rgba")
     if test_half:
         for mode in ("pivot2+", "lines+", "lines-wide+", "lines2+", "lines3+", "lines4+"):
             full = call(mode, "compact")
             half = call(mode, "compact", half=True, height=height)
-            if not np.array_equal(half, call(mode, "wall-compact", half=True)):
-                raise AssertionError(mode + " half controller changed across submission strategies")
+            check_submission(f"{height}p {mode} half", half, call(mode, "wall-compact", half=True))
             if not np.array_equal(full[0], half[0]) or np.any(half[5:] != half[4]):
                 raise AssertionError(mode + " half controller changed startup or drifted after the stop")
             diff = np.abs(half[:5, ..., :3].astype("i2") - full[:5, ..., :3])
@@ -445,8 +453,7 @@ def rotation_guard(call, tmp, height, test_half=False):
                 raise AssertionError(mode + " excessive controller deviation on the test turn")
             if mode in ("lines3+", "lines4+"):
                 packed = call(mode, "compact", packed=True)
-                if not np.array_equal(packed, call(mode, "wall-compact", packed=True)):
-                    raise AssertionError("packed controller changed across submission strategies")
+                check_submission(f"{height}p {mode} packed", packed, call(mode, "wall-compact", packed=True))
                 if not np.array_equal(packed[0], half[0]) or np.any(packed[5:] != packed[4]):
                     raise AssertionError("packed controller changed startup or drifted after the stop")
                 delta = np.abs(packed[:5, ..., :3].astype("i2") - half[:5, ..., :3])
@@ -510,8 +517,7 @@ def grid_guard(call, src, tmp, rgb, side):
             raise AssertionError("Grid history inactive during turn")
         del current
         resident = call("lines4", "wall-compact", network=model, height=height)
-        if not np.array_equal(history, resident):
-            raise AssertionError("Grid output changed across submissions")
+        check_submission(f"{model.name} lines4", history, resident)
         del history, resident
 
     call("spatial", "16", "Grid requires compact", network=model)
@@ -640,8 +646,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
         # Report cross-kernel differences separately from submission errors.
         fast = call(mode, "fast")
         compact = call(mode, "compact")
-        if not np.array_equal(compact, call(mode, "wall-compact")):
-            raise AssertionError(mode + " compact changed across submission strategies")
+        check_submission(f"{model.name} {mode} compact", compact, call(mode, "wall-compact"))
         peak, changes = 0, 0
         for a, b in zip(fast, compact, strict=True):
             diff = np.abs(a.astype("i2") - b)
