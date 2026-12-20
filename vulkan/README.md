@@ -193,6 +193,19 @@ The desktop comparison used the compact backend on an RTX 5080, changing only th
 
 Of 4,628,275,200 channel comparisons, 292,054 changed by more than one level. The largest change, 20 levels, occurred on Pine at 540p. The [verification suite](verify.py) also checks unsupported profiles, incompatible controller flags and resets.
 
+### Lines 3 repeatability
+
+Lines 3 now compiles only the level 6 contour path used by both hosts.
+`python3 -I vulkan/verify.py build/zsr build/shaders --fast` checks
+independent Lines 3 across compact and wall-clock submissions.
+
+A separate RTX 3080 Laptop test under concurrent Vulkan load ran
+`lines3 compact` with Grid15Lite and the default controller 30 times
+on each of the [slow and slow-striped clips](#checking-more-than-one-silhouette).
+Each six-frame output had one hash per clip. At `133d58d`, 14 of the
+60 interleaved launches differed from the most common output for their
+clip. This checks repeatability on one driver and precision setting.
+
 ### Lines 4 register use
 
 The [0.3.0 release](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.3.0) contains the original Lines 4 resolve. The subsequent source revision specializes the shader for level 6 with contour enabled, the configuration both runners use. It reuses four neighboring brightness samples for a small detail correction. This removes the earlier per-channel guard on that term, so clipping and rounding can differ.
