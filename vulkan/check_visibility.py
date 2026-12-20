@@ -95,6 +95,11 @@ CONTRAST = {
 }
 
 
+# Same finely textured pan with two ways of attenuating strong edges.
+# Only the filtered input should need extra Detail.
+DENSE = {"dense-soft-triangle": ("soft", .085), "dense-contrast-triangle": ("contrast", .8)}
+
+
 def transform(frame, kind, weight=None):
     """Transform one quantized RGB frame, preserving the silhouette and alpha."""
     rgb = frame[..., :3].astype("f")
@@ -122,14 +127,17 @@ def transform(frame, kind, weight=None):
     frame[..., :3] = np.clip(np.rint(rgb), 0, 255)
 
 
-def stress_frame(x, y, t, motion):
+def stress_frame(x, y, t, motion, dense=False):
     """A finely textured background behind a separately moving object."""
     roll, px, py, dx, dy, kind, spin = motion
     sn, cs = np.float32(np.sin(t*roll)), np.float32(np.cos(t*roll))
     u, v = x*cs-y*sn-t*px, x*sn+y*cs-t*py
     grid = 10*np.tanh(3*np.sin(.042*u+.065*v)*np.cos(.125*v))
     light = 111+29*np.sin(.31*u+.13*v)+25*np.cos(.035*u+.021*v)+grid
-    light += 23*np.sin(.32*u+1.83*v)+18*np.cos(1.45*u+.23*v)
+    a, b = (27, 21) if dense else (23, 18)
+    light += a*np.sin(.32*u+1.83*v)+b*np.cos(1.45*u+.23*v)
+    if dense:
+        light += 16*np.cos(.29*v+.73*u)+14*np.sin(.67*v-.34*u)
     background = np.stack([light+21*np.sin(v*.052), light, light-30*np.cos(u*.012)], -1)
 
     angle = (-.135 if kind == "panel" else .18) + spin*t
@@ -161,7 +169,10 @@ def scene(height, shape):
     y = (y.astype("f")+.5)*720/height - 360
     shape, variant = VARIANTS.get(shape, (shape, None))
     motion, weight = STRESS_SCENES.get(shape), None
-    if shape in GRAY_TRANSFER:
+    if shape in DENSE:
+        motion = STRESS_SCENES["triangle"]
+        variant, weight = DENSE[shape]
+    elif shape in GRAY_TRANSFER:
         motion, variant = GRAY_TRANSFER[shape], "gray"
     elif shape in SOFT_TRANSFER:
         weight, motion = SOFT_TRANSFER[shape]
@@ -170,7 +181,7 @@ def scene(height, shape):
         weight, motion = CONTRAST[shape]
         variant = "contrast"
     if motion is not None:
-        frames, masks = zip(*(stress_frame(x, y, i-2.5, motion) for i in range(6)))
+        frames, masks = zip(*(stress_frame(x, y, i-2.5, motion, shape in DENSE) for i in range(6)))
         if variant and (variant != "soft" or height == 720):
             for frame in frames:
                 transform(frame, variant, weight)
@@ -266,6 +277,7 @@ def main():
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
+    parser.add_argument("--dense", action="store_true", help="add a dense pan with soft and low-contrast inputs")
     parser.add_argument("--color", action="store_true", help="include additional color scenes")
     parser.add_argument("--stress", action="store_true", help="include eight finely textured backgrounds")
     parser.add_argument("--variants", action="store_true", help="include eight recolored or softened stress clips")
@@ -284,6 +296,8 @@ def main():
         header += " delta_exposed_MSE delta_covered_MSE delta_moving_MSE"
     print(header)
     shapes = ["left", "right", "down", "smooth", "striped"]
+    if args.dense:
+        shapes.extend(DENSE)
     if args.color:
         shapes.extend(COLOR_SCENES)
     if args.stress:

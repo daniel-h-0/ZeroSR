@@ -746,6 +746,26 @@ Vulkan load. One comparison differed by one level in four channels.
 Eight isolated RTX runs per build with and without Detail gave one
 hash per profile.
 
+On densely textured pans, the background can outvote softened edges.
+Shared Lines now accepts shoulders on over a third of steep slopes
+when they cover over 2.5% of all sampled directions. To avoid
+sharpening an unfiltered texture, this extra path also requires at
+least one vote above 60% support among slopes of 0.20 or greater.
+Cut reuses the same samples and adds 256 bytes of group memory.
+
+```sh
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --dense --detail --temporal --check
+```
+
+`--dense` adds two views of one moving triangle. One filters only the
+720p input. The other keeps sharp edges at 80% contrast on both grids.
+On llvmpipe with compact Grid15Lite, changing just the filter estimate
+from `d473feb` lowered whole-frame temporal MSE on the softened clip
+from 58.92 to 30.60 for Bridge+ and from 58.97 to 30.67 for Checked+.
+Independent Lines 4+ scored 31.06. Both shared profiles retained their
+scores on the sharp control. The earlier shader fails the whole-frame
+RGB check on the softened clip.
+
 ### Combined Thor replay with Detail
 
 The integrated `d473feb` includes both the Detail change and deferred
