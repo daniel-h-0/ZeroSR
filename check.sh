@@ -20,7 +20,7 @@ compile() {
     shift
     "${CXX:-c++}" -std=c++17 -O2 -I. "$@" "$name.cpp" -o "$tmp/${name##*/}"
 }
-for name in direct15/check_model vulkan/check_coefficients vulkan/check_dma; do
+for name in direct15/check_model direct15/check_grid vulkan/check_coefficients vulkan/check_dma; do
     compile "$name"
     "$tmp/${name##*/}"
 done

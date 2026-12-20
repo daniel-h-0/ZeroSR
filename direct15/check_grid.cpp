@@ -29,6 +29,22 @@ int main() {
         assert(layers[1].inputs == 8 && layers[1].outputs == 8 && layers[1].slopes[7] == -.25f);
         assert(layers[2].slopes.empty() && layers[2].span == (side == 3 ? 4u : 3u));
         assert(layers[2].weights.size() == head && layers[2].weights.back() == -.25f);
+        // Both runners upload slopes first, then one padded vector per
+        // HWIO row. Distinct weights expose row and channel transposes.
+        for (auto layer : layers) {
+            for (size_t i = 0; i < layer.weights.size(); ++i)
+                layer.weights[i] = float(i + 1) / 128;
+            const auto packed = direct15::gridConstants(layer);
+            const unsigned rows = layer.span * layer.span * layer.inputs;
+            const unsigned stride = layer.outputs == 9 ? 12 : layer.outputs;
+            assert(packed.size() == layer.slopes.size() + rows * stride);
+            assert(std::equal(layer.slopes.begin(), layer.slopes.end(), packed.begin()));
+            for (unsigned i = 0; i < rows; ++i)
+                for (unsigned j = 0; j < stride; ++j) {
+                    const float expected = j < layer.outputs ? layer.weights[i * layer.outputs + j] : 0;
+                    assert(packed[layer.slopes.size() + i * stride + j] == expected);
+                }
+        }
         assert(accepts(header + body, side));
         assert(!accepts(header + body, 7 - side));
         assert(!accepts(header + body, 2));
