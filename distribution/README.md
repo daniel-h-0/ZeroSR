@@ -4,6 +4,12 @@ Keep these builds private. The [source license](../LICENSE.md) excludes weights,
 
 [Windows Arena and video](windows.md) · [Android and Turnip](android.md) · [Quality and performance](../docs/progress/rc1/README.md) · [Model format](../direct15/GRID.md)
 
+Both packagers use the same shader list as [the compiler](../vulkan/make.py). They verify compute entry
+points, Float16 requirements and descriptor bindings against the manifest before creating a ZIP. Keep
+the compiler’s `shaders.sha256` beside `shaders.txt` to catch substituted modules with identical interfaces.
+Regenerate both with `vulkan/make.py` for older builds and after source changes. The kit carries its own
+checksums for all payloads.
+
 The Windows kit contains a live Direct3D 11 comparison and a Vulkan runner. Android includes system and custom-driver Vulkan builds. Both kits include stock, Sintel, Grid and Grid Lite at both scales. Motion estimation runs independently by default. Neither needs Neuron+, a separate training environment or a device service.
 
 | Input | General comparison | Fewer layers | Translucent text baseline |
@@ -33,8 +39,22 @@ Extract and rerun `live.exe --check` in a new folder to rule out inherited model
 
 The same validated shader directory works for Android. In Linux or WSL set `ANDROID_NDK_HOME`, `ADRENOTOOLS` and `LOADER` to absolute paths as in the [Vulkan instructions](../vulkan/README.md). The loader build must include both static archives and the two matching shared hooks. Use a fresh output directory.
 
+For a reproducible loader build, one tested source is `app/src/main/cpp/adrenotools` from DroidDeck
+`c83d4bcec255bae98a2754b84294507ee485f8cd`, including its bundled `lib/linkernsbypass`.
+With NDK 30.0.16248370 and Ninja:
+
+```sh
+cmake -S "$ADRENOTOOLS" -B "$LOADER" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_ANDROID_ARCH_ABI=arm64-v8a -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+cmake --build "$LOADER" --target adrenotools main_hook hook_impl
+```
+
+Package the runners and their dependencies:
+
 ```sh
 bash distribution/android.sh build/android "$ADRENOTOOLS" "$LOADER"
+python3 -I distribution/check_shaders.py build/android build/shaders
 python3 -I distribution/package.py android build/android build/shaders build/ZeroSR-RC1-Android-arm64.zip
 ```
 

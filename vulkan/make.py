@@ -2,6 +2,7 @@
 
 import argparse
 import concurrent.futures
+import hashlib
 import re
 import struct
 import subprocess as sp
@@ -108,11 +109,10 @@ def half_controller(src, text):
     return replace_once(text, '#include "recurrent_weights.hlsl"', block)
 
 
-def bindings(path, *, require_half=None):
+def bindings(raw, *, name, entry, require_half):
     # Reflect OpDecorate Binding operands after dead resource removal.
     # The runner has a single descriptor set. -fvk-*-shift maps the D3D
     # namespaces to disjoint ranges within it.
-    raw = path.read_bytes()
     if len(raw) < 20 or len(raw) % 4:
         raise ValueError("truncated SPIR-V")
     words = struct.unpack(f"<{len(raw) // 4}I", raw)
@@ -121,10 +121,14 @@ def bindings(path, *, require_half=None):
     i = 5
     b = []
     float16 = False
+    kernels = []
     while i < len(words):
         n, opcode = words[i] >> 16, words[i] & 65535
         if not n or i + n > len(words):
             raise ValueError("bad SPIR-V")
+        if opcode == 15 and n >= 5:  # OpEntryPoint, GLCompute
+            label = raw[(i+3)*4:(i+n)*4].split(b"\0", 1)[0]
+            kernels.append((words[i+1], label))
         if opcode == 17 and n == 2 and words[i + 1] == 9:  # OpCapability Float16
             float16 = True
         if opcode == 71:
@@ -139,10 +143,12 @@ def bindings(path, *, require_half=None):
                 if kind == 33:
                     b.append(words[i + 3])
         i += n
-    if require_half is not None and float16 != require_half:
-        raise ValueError(f"unexpected Float16 capability in {path}")
+    if kernels != [(5, entry.encode("ascii"))]:
+        raise ValueError(f"{name}: expected one compute entry point named {entry}")
+    if float16 != require_half:
+        raise ValueError(f"unexpected Float16 capability in {name}")
     if not b or len(b) != len(set(b)):
-        raise ValueError((path, b))
+        raise ValueError((name, b))
     return " ".join(map(str, sorted(b)))
 
 
@@ -186,13 +192,7 @@ def check_history_layout(manifest):
         raise ValueError("Lines requires local motion at t3 and the fitted camera at t15")
 
 
-def build(src, out, dxc, validator):
-    out.mkdir(parents=True, exist_ok=True)
-    file = out / "portable.hlsl"
-    half_file = out / "portable-controller16.hlsl"
-    text = source(src)
-    file.write_text(text, encoding="utf-8")
-    half_file.write_text(half_controller(src, text), encoding="utf-8")
+def shader_jobs():
     jobs = []
     for p in [
         "Pack8",
@@ -245,11 +245,39 @@ def build(src, out, dxc, validator):
     for tag, first, phases in [("First", 1, 0), ("Hidden", 0, 0), ("15", 0, 3), ("20", 0, 2)]:
         jobs.append((f"Grid{tag}_compact", "Grid", first, phases, 16))
 
+    return jobs
+
+
+def precision_flags(name):
+    compact = name.endswith("_compact")
+    return compact, compact or name.endswith("_fast"), name.endswith("HistoryResolve16")
+
+
+def shader_manifest(jobs, read):
+    """Reflect the same ordered set of modules during compilation and packaging."""
+    manifest, checksums = [], []
+    for name, entry, *_ in jobs:
+        _, half, controller = precision_flags(name)
+        raw = read(name)
+        layout = bindings(raw, name=name, entry=entry, require_half=half or controller)
+        checksums.append(f"{hashlib.sha256(raw).hexdigest()}  {name}.spv")
+        manifest.append(f"{name} {entry} {layout}")
+    check_history_layout(manifest)
+    return manifest, checksums
+
+
+def build(src, out, dxc, validator):
+    out.mkdir(parents=True, exist_ok=True)
+    file = out / "portable.hlsl"
+    half_file = out / "portable-controller16.hlsl"
+    text = source(src)
+    file.write_text(text, encoding="utf-8")
+    half_file.write_text(half_controller(src, text), encoding="utf-8")
+    jobs = shader_jobs()
+
     def compile_one(job):
         name, entry, a, b, prec = job
-        compact = name.endswith("_compact")
-        controller = name.endswith("HistoryResolve16")
-        half = compact or name.endswith("_fast")
+        compact, half, controller = precision_flags(name)
         spec = {
             "ZSR_HALF": int(half),
             "ZSR_COMPACT": int(compact),
@@ -308,11 +336,11 @@ def build(src, out, dxc, validator):
         if p.returncode:
             raise RuntimeError(name + " " + (p.stderr + p.stdout)[:1200])
         sp.run([validator, "--target-env", "vulkan1.1", dest], check=True)
-        return f"{name} {entry} {bindings(dest, require_half=half or controller)}"
 
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        manifest = list(pool.map(compile_one, jobs))
-    check_history_layout(manifest)
+        list(pool.map(compile_one, jobs))
+    manifest, checksums = shader_manifest(jobs, lambda name: (out / (name + ".spv")).read_bytes())
+    (out / "shaders.sha256").write_text("\n".join(checksums) + "\n", encoding="ascii")
     (out / "shaders.txt").write_text("\n".join(manifest) + "\n", encoding="ascii")
 
 

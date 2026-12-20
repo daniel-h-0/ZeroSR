@@ -2,10 +2,13 @@
 import argparse
 import hashlib
 from pathlib import Path
-import re
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vulkan"))
+from make import shader_jobs, shader_manifest
+
 MODELS = ("ZeroSR15.z15", "ZeroSR20.z20", "Sintel15.z15", "Sintel20.z20",
           "Grid15.g15", "Grid20.g20", "Grid15Lite.g15", "Grid20Lite.g20", "NOTICE.txt")
 SHADERS = ("live lab crossing sweep grid history lines turn recurrent_camera recurrent "
@@ -28,20 +31,20 @@ def bundle(platform, build, shaders, output):
                      "loader/LICENSE-adrenotools", "loader/LICENSE-linkernsbypass"):
             files[name] = build / name
 
-    manifest = shaders / "shaders.txt"
-    files["shaders/shaders.txt"] = manifest
-    names = [line.split()[0] for line in manifest.read_text("ascii").splitlines() if line.strip()]
-    if len(names) != 73 or len(set(names)) != len(names):
-        raise ValueError("expected all 73 distinct RC1 shader modules")
-    for name in names:
-        if not re.fullmatch("[A-Za-z0-9_]+", name):
-            raise ValueError("invalid shader name")
-        files["shaders/"+name+".spv"] = shaders / (name+".spv")
+    jobs = shader_jobs()
+    files["shaders/shaders.txt"] = shaders / "shaders.txt"
+    for name, *_ in jobs:
+        files[f"shaders/{name}.spv"] = shaders / f"{name}.spv"
 
     data = {key: path.read_bytes() for key, path in sorted(files.items())}
     for name, payload in data.items():
-        if not payload or (name.endswith(".spv") and payload[:4] != bytes.fromhex("03022307")):
+        if not payload:
             raise ValueError("bad payload " + name)
+    expected, checksums = shader_manifest(jobs, lambda name: data[f"shaders/{name}.spv"])
+    if data["shaders/shaders.txt"].decode("ascii").splitlines() != expected:
+        raise ValueError("shader manifest differs from the reflected modules")
+    if (shaders / "shaders.sha256").read_text("ascii").splitlines() != checksums:
+        raise ValueError("shader bytes changed since compilation")
     data["SHA256SUMS.txt"] = "".join(
         hashlib.sha256(value).hexdigest()+"  "+name+"\n" for name, value in data.items()
     ).encode("ascii")
