@@ -219,6 +219,21 @@ Mode 52 remains the default if you omit the argument. Use [the paired scorer](..
 
 Each adjacent pair contributes 7,392 bytes. A 24-frame clip needs 170,016 bytes. The checked path verifies the two endpoints, skips the coarse search and retains local refinement and reset handling. A 24-frame Skiff replay consumed 23 mode 62 records on both Direct3D and Vulkan. The host check also covered the inverse at the edges during positive and negative rolls. [The rotation tests](../tools/diagnostics/README.md#shared-motion) compare independent search with the same motion records. Measure the producer and exchange costs when evaluating live integration.
 
+### Early motion from the mode 70 worker
+
+The [shared motion bench](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/f2fe2ddf20a02d8bd9f1ff5478d4f8182763083d/integration/droiddeck-dev/BUILDING.md#shared-motion-bench)
+uses this checkout with the pinned DroidDeck worker. It compares the original,
+unarmed and armed producers, then feeds the published records into
+`lines4-bridge` and `lines-checked`. Pass `--check-only` to the replay when
+using software Vulkan. This keeps the startup, cut, pixel and stale-pair
+checks and skips the repeated timing passes.
+
+Keep sharing opt-in. On the synthetic moving-sign test at `9b9975a`, the
+Lines 4 bridge lowered RGB mean squared error on newly covered pixels
+from 235.53 to 228.63 but increased it on newly exposed pixels from
+24.09 to 30.70. Compare both regions when changing visibility or history
+rejection. Whole-frame error can hide this regression.
+
 ## Compiled shader statistics
 
 If the Vulkan device exposes pipeline executable statistics, run `python3 vulkan/stats.py build/zsr build/shaders`. Pass individual kernel names from `shaders.txt` to narrow the list. Keep the reported shader and runner hashes with your results. Compare counters on the same driver. Instruction counts alone do not measure frame time.
