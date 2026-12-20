@@ -1224,7 +1224,8 @@ float3 colorAxis(bool green) {
 
 // The screen-space test needs only two low-resolution frames. A full
 // repeat can keep the reconstructed pixel without flow lookups or inference.
-float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 edge) {
+float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 edge,
+                  out float tintChange) {
     edge=0;
 #ifdef ZSR_LINES
     float2 moment=0;
@@ -1320,14 +1321,18 @@ float4 fixedPatch(int2 p, float2 n, out float4 panel, out float2 edge) {
         }
     }
 #endif
-    netChange = abs(netChange);
+    // A brightness shift moves all three channels together. The range
+    // of their signed mean changes isolates a shift in color instead.
+    float high=max(netChange.r,max(netChange.g,netChange.b));
+    float low=min(netChange.r,min(netChange.g,netChange.b));
+    tintChange=(high-low)/9.;
     return float4(fixedErr,fixedMax,separation*smoothstep(.025,.14,span),
-                  max(netChange.r,max(netChange.g,netChange.b))/9);
+                  max(high,-low)/9.);
 }
 
 float3 fixedError(int2 p, float2 n) {
-    float4 unused; float2 edge;
-    return fixedPatch(p,n,unused,edge).xyz;
+    float4 unused; float2 edge; float tintChange;
+    return fixedPatch(p,n,unused,edge,tintChange).xyz;
 }
 
 float repeatWeight(float maxChange, float trust) {
@@ -1836,7 +1841,8 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
 #endif
     float4 panel;
     float2 edge;
-    float4 fixedStats = fixedPatch(id.xy,n,panel,edge);
+    float tintChange;
+    float4 fixedStats = fixedPatch(id.xy,n,panel,edge,tintChange);
     float trust = dep[int2(0,0)];
 #ifdef ZSR_RESOLVE
     const float floorRatio = .819;
@@ -1907,9 +1913,13 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
             return;
         }
         [branch] if (fixedStats.y>.06 && fixedStats.z<.96) {
-            // A matching camera vector can still miss a newly revealed patch.
+            // A moving edge can cover the background while the coarse
+            // vector still agrees with the pan. Verify the actual sample
+            // when a two-tone patch also changes color.
             bool lost=apart;
-            [branch] if (!apart && field.z>.026 && fixedStats.y>panel.x+.03) {
+            bool changed=field.z>.026 && fixedStats.y>panel.x+.03;
+            bool colorStep=pan && fixedStats.z>.70 && tintChange>.08;
+            [branch] if (!apart && (changed || colorStep)) {
                 float2 size; area_tex.GetDimensions(size.x,size.y);
                 lost=reprojectionError(uv,uv+field.xy/size)>.055;
             }
