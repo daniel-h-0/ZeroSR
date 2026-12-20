@@ -163,7 +163,7 @@ struct Engine : Spatial {
         dispatch(lines ? "LineHistoryCut" : matched ? "R2HistoryCut" : "HistoryCut", 8, 8,
                  {{0, current}, {4, age >= 2 ? trust[(t + 2) % 3] : y}, {5, prev},
                   {11, refined[j]}, {15, camera}, {35, trust[j]}},
-                 Constants(wide, 0, age));
+                 Constants(wide, checked && lines && !detail, age));
     }
     void combine(unsigned t, unsigned i) {
         unsigned j = t % 3;

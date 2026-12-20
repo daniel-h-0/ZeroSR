@@ -542,6 +542,7 @@ void HistoryCamera(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
 static const float turnThreshold = .66;
 #define ZSR_STROKE_REPAIR_BIT 1u
 #define ZSR_FILTERED_EDGE_BIT 2u
+#define ZSR_RECOVERY_SHIFT 2u
 uint displayFlags() { return uint(dep[int2(4,0)]); }
 #endif
 #ifdef ZSR_PIVOT
@@ -899,6 +900,7 @@ groupshared float4 detailVotes[64];
 groupshared float4 scrollVotes[64];
 groupshared float4 rampVotes[64];
 groupshared float peakVotes[64];
+groupshared float4 plateauVotes[64];
 groupshared float4 correlationVotes[64];
 groupshared float4 structureVotes[64];
 groupshared float4 screenMoments[64];
@@ -908,12 +910,45 @@ groupshared float2 movingVotes[64];
 groupshared float3 scrollVotes[64];
 #endif
 #endif
+#ifdef ZSR_LINES
+// Look for a strong edge whose shorter slope continues in the same
+// direction, then levels off both across and along the edge. Silhouettes
+// support this pattern. A sinusoid can supply the slope without a plateau.
+float shoulderSupport(int2 p, int2 size, float c, float l, float r, float t, float b) {
+    bool horizontal = max(abs(c-l),abs(c-r)) >= max(abs(c-t),abs(c-b));
+    float a = horizontal ? l : t, z = horizontal ? r : b;
+    bool forward = abs(c-a) > abs(c-z);
+    float near = forward ? z : a;
+    float jump = c - (forward ? a : z), tail = near-c;
+    float slope = abs(jump);
+    [branch] if (slope>.055 && tail*jump>0 && abs(tail)>max(.008,.04*slope) && abs(tail)<.35*slope) {
+        int2 d = (horizontal ? int2(1,0) : int2(0,1)) * (forward ? 1 : -1);
+        if (any(p+3*d<0) || any(p+3*d>=size)) return 0;
+        int2 side = d.yx;
+        // The next two slopes should be small compared with the
+        // shoulder and close to flat within two source code values.
+        float limit = min(.008,abs(tail)/3);
+        float next = dot(src[p+2*d].rgb,K709);
+        float last = dot(src[p+3*d].rgb,K709);
+        float low = dot(src[p+d-side].rgb,K709);
+        float high = dot(src[p+d+side].rgb,K709);
+        float low2 = dot(src[p+2*d-side].rgb,K709);
+        float high2 = dot(src[p+2*d+side].rgb,K709);
+        return abs(near-next)<limit && abs(next-last)<limit &&
+               max(abs(near-low),abs(near-high))<2*limit &&
+               max(abs(next-low2),abs(next-high2))<2*limit;
+    }
+    return 0;
+}
+#endif
+
 float4 detailVotesForLane(float2 size, uint lane) {
 #ifdef ZSR_MATCH
 #ifdef ZSR_LINES
     float4 scroll = 0;
     float4 ramp = 0;
     float peak = 0;
+    float4 plateau = 0;
     float4 moments = 0, structure = 0, screen = 0;
     float4 overlay = 0;
     float2 moving = 0;
@@ -1006,13 +1041,18 @@ float4 detailVotesForLane(float2 size, uint lane) {
 
         // A strong step softened by a filter leaves a smaller slope
         // with the same sign on its flank. Distinguish that from a
-        // low-contrast but abrupt step without fetching more taps.
+        // low-contrast but abrupt step using the existing taps.
         float2 steep=step(.16,.5*(bend+span));
         float2 shoulder=step(.04,inner)*step(inner,.35);
         // A sharp texture can give the weaker steps shoulders too.
         // Test for 60% support among the strongest slopes separately.
         // The signed margin is 5 * (shoulders - .6 * slopes).
         peak += dot(step(.20,.5*(bend+span)),5*shoulder-3);
+        [branch] if (flags) {
+            float2 axis = float2(r-l,b-t);
+            float supportEdge = shoulderSupport(p,int2(size),.5*center,l,r,t,b);
+            plateau += float4(axis*axis,axis.x*axis.y,supportEdge);
+        }
         ramp += float4(dot(inner,weight),weight.x+weight.y,
                        dot(shoulder,steep),steep.x+steep.y);
 #endif
@@ -1023,6 +1063,7 @@ float4 detailVotesForLane(float2 size, uint lane) {
 #ifdef ZSR_LINES
     rampVotes[lane] = ramp;
     peakVotes[lane] = peak;
+    plateauVotes[lane] = plateau;
     correlationVotes[lane] = moments;
     structureVotes[lane] = structure;
     screenMoments[lane] = screen;
@@ -1080,6 +1121,7 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
 #ifdef ZSR_LINES
             rampVotes[lane] += rampVotes[lane+k];
             peakVotes[lane] += peakVotes[lane+k];
+            plateauVotes[lane] += plateauVotes[lane+k];
             correlationVotes[lane] += correlationVotes[lane+k];
             structureVotes[lane] += structureVotes[lane+k];
             screenMoments[lane] += screenMoments[lane+k];
@@ -1178,6 +1220,21 @@ void HistoryCut(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
         bool soft = edges.y<8 ? ramp>.16 : edges.x>.5*edges.y || dense;
         uint display = indexRef[int2(3,0)].z>=turnThreshold ? ZSR_STROKE_REPAIR_BIT : 0u;
         if (soft) display |= ZSR_FILTERED_EDGE_BIT;
+        // Even a sharp grating can have flat shoulders. Require a
+        // two-dimensional gradient field. det / trace^2 reaches 1/4
+        // for isotropic texture and zero for a single direction.
+        float4 f = plateauVotes[0];
+        float trace = f.x+f.y;
+        bool varied = 8*(f.x*f.y-f.z*f.z)>trace*trace;
+        [branch] if (flags && varied && soft && trust>.99 && finalRatio>=.932) {
+            // Above the display bits, store up to three samples.
+            // Require two before applying any correction. Decay by
+            // one if none are found and discard the count on a cut.
+            uint previous = spp>=2 ? displayFlags()>>ZSR_RECOVERY_SHIFT : 0u;
+            uint hits = uint(f.w);
+            uint credit = hits ? min(3u,previous+hits) : (previous ? previous-1 : 0u);
+            display |= credit<<ZSR_RECOVERY_SHIFT;
+        }
         // The camera fit disappears on an exact repeat. Keep the
         // presentation flags that belong to the held RGB.
         if (scrollVotes[0].z==0)
@@ -1906,8 +1963,8 @@ void HistoryResolve(uint3 id : SV_DispatchThreadID) {
         bool ramp=panel.x<(apart ? .225 : .30) && fixedStats.z<.8;
         [branch] if ((fit.z>=turnThreshold || pan) && hold==0 && ramp &&
                      max(abs(a.w),abs(b.x))<16.) {
-            // Keep the spatial RGB. Only a softened source may use
-            // Detail here. With Detail off, both codes display it as is.
+            // Keep the spatial RGB. Code 240 bypasses all contrast
+            // recovery. Code 255 lets the display pass decide.
             bool detail=measured>=.932 && (displayFlags() & ZSR_FILTERED_EDGE_BIT)!=0;
             out_color[id.xy]=float4(showA[id.xy].rgb,detail ? 1 : 240./255.);
             return;
@@ -2263,7 +2320,14 @@ void presentHistory(uint3 id, bool contour) {
         delta = clamp(delta,lo-y-limit*.37,hi-y+limit*.37);
 #endif
     }
+#ifdef ZSR_LINES
+    // Fade in the existing four-neighbor correction with two or three
+    // samples. The saved RGB and explicit Detail boost stay unchanged.
+    float recovery = saturate(.5*(float(displayFlags()>>ZSR_RECOVERY_SHIFT)-1.));
+    delta *= knob>1 ? 1 : 1-base.a*(1-recovery);
+#else
     delta *= knob>1 ? 1 : 1-base.a;
+#endif
 #ifdef ZSR_RESOLVE
 #ifdef ZSR_LINES
     // Detail can overdraw a line already present in the latest frame.

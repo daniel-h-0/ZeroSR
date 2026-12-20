@@ -997,7 +997,12 @@ void run_history(Side &s) {
             }
             B cut;
             if (layerFit) {
-                Consts display{}; display.spp = h.age; display.level = wide_search(); set(display);
+                Consts display{};
+                display.spp = h.age;
+                display.level = wide_search();
+                // A frozen frame can switch Detail off without recomputing the fit.
+                display.flags = app.check_seeds;
+                set(display);
                 cut.T(15,camera).T(4,h.age>=2 ? m.earlierTrust[0] : R.pyr[i][0]);
             }
             run(layerFit ? "LineHistoryCut" : matched ? "R2HistoryCut" :
