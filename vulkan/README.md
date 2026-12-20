@@ -244,6 +244,49 @@ to 30.70. The guard brings it to 20.23. Newly covered error moves from
 retains an advantage on other scenes. Whole-frame scores can hide both
 effects.
 
+### Thor shared-motion results, 20 December 2026
+
+Mode 70 ×2 published 34 complete 720p motion records across six input
+sequences on a v73 cDSP. The observer saw every record before the reply,
+with no stale, torn or foreign record. After checking input integrity,
+the capture harness inserted the two input checksums for file replay.
+The original and guarded consumers replayed the same records on Adreno
+740 with DD-Turnip 1.7.0 and compact Grid15Lite at 1080p. The stock Vulkan
+driver rejected the temporal runner's RGBA32F image requirements. These
+results measure replay separately from generation and display.
+
+On the moving sign, RGB MSE uses the reference mask on eight moving frames.
+GPU times exclude startup, the cut and one warmup pass. Each comparison
+used independent, old, new, new, old, independent order, with 24 timed
+frames per leg. Both shared profiles exactly reset on startup and the cut.
+The two independent outputs were each unchanged by the patch. Independent
+Lines differed from spatial on the cut by 2,325 channels on both revisions.
+
+| Profile | Exposed | Covered | Whole frame | GPU median ms | GPU p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Independent Lines 4 | 24.12 | 235.52 | 17.294 | 18.98 | 40.26 |
+| Lines 4 Bridge | 30.50 → 19.90 | 227.09 → 227.44 | 17.433 → 17.348 | 28.93 → 28.83 | 45.71 → 45.36 |
+| Independent Lines | 24.16 | 235.11 | 17.050 | 24.79 | 34.60 |
+| Lines Checked | 24.12 → 20.12 | 234.57 → 235.01 | 17.141 → 17.165 | 21.03 → 15.77 | 33.48 → 19.78 |
+
+The faster Checked run still exceeded 16.67 ms at p95. With the half
+controller it measured 15.79 ms median. With the packed controller, Bridge
+slowed from 26.47 to 27.18 ms. Keep both opt-in.
+
+Five further synthetic clips used six frames each with camera pitch,
+different foreground velocities and separate 720p and 1080p sampling.
+The table reports exposed RGB MSE only. The guard improved both consumers
+on every clip. Independent Lines 4 still won four comparisons against
+Bridge. Whole-frame error increased for Bridge on both curved objects.
+
+| Foreground | Independent Lines 4 | Bridge | Independent Lines | Checked |
+| --- | ---: | ---: | ---: | ---: |
+| Rectangle moving left | 83.71 | 103.36 → 90.91 | 78.46 | 89.83 → 85.01 |
+| Rectangle moving right | 49.72 | 69.24 → 51.46 | 58.00 | 81.72 → 49.38 |
+| Rectangle moving down | 15.41 | 31.46 → 8.46 | 26.37 | 29.29 → 8.26 |
+| Smooth oval | 12.43 | 21.29 → 15.72 | 16.49 | 20.50 → 13.36 |
+| Textured oval | 15.53 | 20.48 → 19.94 | 20.29 | 22.50 → 19.13 |
+
 ## Compiled shader statistics
 
 If the Vulkan device exposes pipeline executable statistics, run `python3 vulkan/stats.py build/zsr build/shaders`. Pass individual kernel names from `shaders.txt` to narrow the list. Keep the reported shader and runner hashes with your results. Compare counters on the same driver. Instruction counts alone do not measure frame time.

@@ -313,3 +313,26 @@ neither the Android size picker nor the display or Vulkan decoder.
 | 2880 × 1620 → 3840 × 2160 | 26.59 |
 
 At 75% of 4K, inference alone exceeds the 16.67 ms budget for 60 fps.
+
+### Thor continuous projection, 20 December 2026
+
+The Android compositor precomputes the output coefficients once per
+geometry. A stock Adreno 740 comparison used the same patterns, weights
+and effects chain on both sides of that change. At 75% the table gives
+pooled GPU medians in milliseconds before → after, in A, B, B, A order
+with four warmups and 64 samples per leg. The final pass is included in
+the effect. The packed decoder used 12 samples per leg and injected
+precomputed Q8 feature buffers, excluding HTP execution.
+
+| Geometry | Full effect | Lite effect | Full final pass | Packed final pass |
+| --- | ---: | ---: | ---: | ---: |
+| 1440×810 → 1920×1080 | 7.54 → 7.18 | 3.38 → 3.03 | 1.06 → 0.71 | 1.28 → 0.82 |
+| 1536×864 → 2048×1152 | 8.54 → 8.14 | 4.07 → 3.44 | 1.21 → 0.80 | 1.45 → 0.93 |
+
+The 1152p Lite baseline legs differed (4.20 and 3.84 ms). Both exceeded
+the corresponding new medians (3.44 and 3.44). Across the two directions
+of comparison and six geometries including odd and asymmetric sizes,
+Lite matched every pixel. Full differed at two of 9,420,924 comparisons,
+packed at 16 of 9,420,924, all by one level per affected channel.
+The packed path's 73,728 CPU probes per revision gave the same 0.213
+mean absolute error and peak of two. These timings exclude presentation.
