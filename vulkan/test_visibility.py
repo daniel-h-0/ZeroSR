@@ -65,22 +65,72 @@ class Visibility(unittest.TestCase):
         self.assertTrue((mask[:-1] & ~mask[1:]).any(axis=(1, 2)).all())
         self.assertTrue((~mask[:-1] & mask[1:]).any(axis=(1, 2)).all())
 
-    def test_emblem_filters_only_the_source(self):
-        def impulse(x, y, t):
+    def test_hard_filters_only_the_source(self):
+        def impulse(x, y, t, kind, i):
             frame = np.zeros((3, 3, 4), dtype="u1")
             frame[..., 3] = 255
             frame[1, 1, :3] = 255
             return frame, frame[..., 0] > 0
 
-        with patch.object(visibility, "emblem", impulse):
-            source, mask = visibility.scene(720, "soft-emblem")
-            truth, reference = visibility.scene(1080, "soft-emblem")
-        np.testing.assert_array_equal(source[0, 1, :, 0], [28, 143, 28])
-        np.testing.assert_array_equal(truth[0, 1, :, 0], [0, 255, 0])
-        np.testing.assert_array_equal(mask, reference)
+        with patch.object(visibility, "hard_frame", impulse):
+            for name, row in (("soft-emblem", [28, 143, 28]), ("field-08", [22, 168, 22]),
+                              ("novel-01", [22, 168, 22]), ("wall-08", [0, 255, 0])):
+                source, mask = visibility.scene(720, name)
+                truth, reference = visibility.scene(1080, name)
+                np.testing.assert_array_equal(source[0, 1, :, 0], row)
+                np.testing.assert_array_equal(truth[0, 1, :, 0], [0, 255, 0])
+                np.testing.assert_array_equal(mask, reference)
+
+    def test_hard_scenes_repeat_and_preserve_the_emblem(self):
+        self.assertEqual(len(visibility.HARD), 48)
+        for name in ("novel-00", "wall-07", "field-12"):
+            image, mask = visibility.scene(90, name)
+            self.assertTrue((image[..., 3] == 255).all())
+            self.assertTrue((mask[:-1] & ~mask[1:]).any())
+            self.assertTrue((~mask[:-1] & mask[1:]).any())
+            repeat = "soft-emblem" if name == "wall-07" else name
+            other, other_mask = visibility.scene(90, repeat)
+            np.testing.assert_array_equal(image, other)
+            np.testing.assert_array_equal(mask, other_mask)
+
+    def test_hard_total_ignores_startup_and_alpha_without_byte_overflow(self):
+        truth = np.zeros((3, 1, 1, 4), dtype="u1")
+        image = np.full_like(truth, 255)
+        truth[1, 0, 0, :3] = [255, 254, 255]
+        self.assertEqual(visibility.warm_sse(image, truth), 1 + 3*255**2)
+
+    def test_hard_with_emblem_runs_each_geometry_once(self):
+        argv = ["check", "publisher", "zsr", "shaders", "--hard", "--emblem"]
+        mask = np.array([[1, 0], [0, 1]]*3, dtype=bool)[:, None]
+        image = np.full((*mask.shape, 4), 255, dtype="u1")
+
+        def launch(command, **kwargs):
+            if command[0] == Path("publisher"):
+                command[-1].write_bytes(bytes(5*7392))
+            else:
+                out = image.copy()
+                if command[4] == "lines4-bridge":
+                    out[1, 0, 0, 0] -= 1
+                out.tofile(command[-2])
+
+        with patch.object(visibility, "scene", return_value=(image, mask)) as run, patch.object(
+            visibility.subprocess, "run", launch
+        ), patch("builtins.print") as log, patch.object(sys, "argv", argv):
+            visibility.main()
+            log.assert_any_call("hard-whole", "lines4-bridge", "wins", 0, "ties", 0, "losses", 48)
+            log.assert_any_call("hard-whole", "lines-checked", "wins", 0, "ties", 48, "losses", 0)
+            names = [call.args[1] for call in run.call_args_list if call.args[0] == 720]
+            argv.remove("--hard")
+            log.reset_mock()
+            visibility.main()
+            self.assertNotIn("hard-whole", [call.args[0] for call in log.call_args_list])
+        self.assertEqual(len(names), 5+48)
+        self.assertEqual(names.count("soft-emblem"), 1)
+        self.assertEqual(set(names) & visibility.HARD.keys(), set(visibility.HARD) - {"wall-07"})
 
     def test_opt_in_scenes_check_each_profile(self):
-        for flag, target in (("--saturation", "saturated-grille"), ("--emblem", "soft-emblem")):
+        for flag, target in (("--saturation", "saturated-grille"), ("--emblem", "soft-emblem"),
+                             ("--hard", "field-12")):
             with self.subTest(flag=flag):
                 self.check_scene(flag, target)
 

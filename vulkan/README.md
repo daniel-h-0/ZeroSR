@@ -390,6 +390,20 @@ Checked results were within 0.01 RGB MSE of independent on an 8-bit
 scale. These counts describe numerical error. They cannot establish a
 visible difference.
 
+To reproduce the 48 harder cases, run without `--check`. The strict
+per-region test has known failures here.
+
+```sh
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --hard --temporal
+```
+
+The two `hard-whole` rows count wins, ties and losses against independent
+Lines 4 for `novel`, `wall` and `field` (each numbered `-00` through `-15`).
+They exclude the five starting clips. Adding `--emblem` runs `wall-07`
+once under its `soft-emblem` name. Each comparison uses the integer sum
+of squared RGB errors over the same five warm frames. Near-ties can look
+identical in the rounded MSE columns.
+
 At `1f73031`, independent won 21 of those 48 comparisons against Bridge
 and 31 against Checked. Both shared modes improved whole-frame error on
 ten clips and matched the previous output on 38. On one filtered pan,

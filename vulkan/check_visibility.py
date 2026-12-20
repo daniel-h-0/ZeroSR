@@ -190,29 +190,83 @@ def saturated_grille(x, y, t):
     return rgba(np.where(mask[..., None], foreground, background)), mask
 
 
-def emblem(x, y, t):
-    """Move a smooth emblem across a finely textured, rotating background."""
-    rng = np.random.Generator(np.random.PCG64(10610))
+# The three families repeat these sixteen source-pixel displacements.
+# Each seed fixes one clip's texture, camera, object rotation and contrast.
+VELOCITIES = (
+    (1.1, .35), (-2.2, 3.4), (5.2, -3.3), (-8.4, -9.6),
+    (10.5, .55), (19.2, 5.3), (-2.6, -19.7), (28.7, -14.4),
+    (-4.2, 3.6), (.53, -2.45), (3.45, -.8), (-8.2, -7.7),
+    (-12.45, 6.5), (22.6, -1.6), (-4, -25.7), (25.7, 16.9),
+)
+HARD = {f"{kind}-{i:02}": (kind, i)
+        for kind in ("novel", "wall", "field") for i in range(len(VELOCITIES))}
+
+
+def hard_frame(x, y, t, kind, i):
+    """Move a textured cutout independently of a panning or rotating pattern."""
+    seed = {"novel": 1219+13*i, "wall": 5703+701*i, "field": 2039+19*i}[kind]
+    rng = np.random.Generator(np.random.PCG64(seed))
     phase = rng.uniform(-np.pi, np.pi, 16).astype("f")
-    px, py = rng.uniform(-3.1, 3.2, 2).astype("f")
-    roll = t*float(rng.uniform(-.006, .006))
-    spin = float(rng.uniform(-.028, .035))
+    wall = kind == "wall"
+    px, py = rng.uniform(-3.1 if wall else -4.8, 3.2 if wall else 5.2, 2).astype("f")
+    rate = .006 if wall else .014
+    roll = t*float(rng.uniform(-rate, rate)) if i % 5 else 0.
+    spin = float(rng.uniform(-.028, .035)) if i % 3 else 0.
     angle = float(rng.uniform(-1., 1.)) + spin*t
+    if not i % 5:
+        px = py = 0.
     sn, cs = np.float32(np.sin(roll)), np.float32(np.cos(roll))
     u, v = x*cs-y*sn-t*px, y*cs+x*sn-t*py
-    light = 115 + 26*np.cos(.31*u+.14*v+phase[0]) + 23*np.sin(.043*v-.023*u+phase[1])
-    light += 8*np.tanh(4*np.cos(.081*v-.042*u+phase[2])*np.cos(.13*v+phase[3]))
-    light += 18*np.cos(1.65*v+.29*u+phase[4]) + 22*np.sin(1.62*u-.23*v+phase[5])
-    background = np.stack([light+24*np.sin(.021*u+.035*v+phase[6]), light,
-                           light+28*np.cos(.022*v+phase[7])], -1)
+    if wall:
+        light = 115 + 26*np.cos(.31*u+.14*v+phase[0]) + 23*np.sin(.043*v-.023*u+phase[1])
+        light += 8*np.tanh(4*np.cos(.081*v-.042*u+phase[2])*np.cos(.13*v+phase[3]))
+        light += 18*np.cos(1.65*v+.29*u+phase[4]) + 22*np.sin(1.62*u-.23*v+phase[5])
+        background = [light+24*np.sin(.021*u+.035*v+phase[6]), light, light+28*np.cos(.022*v+phase[7])]
+    else:
+        base = 115 if kind == "field" else 127
+        light = base + 33*np.cos(.14*u+.047*v+phase[0]) + 20*np.sin(.088*v+phase[1])
+        light += 17*np.cos(.28*v-.61*u+phase[2]) + 14*np.sin(.39*u+.71*v+phase[3])
+        if kind == "field":
+            light += 26*np.cos(1.84*v+.27*u+phase[4]) + 21*np.sin(1.59*u-.52*v+phase[5])
+        elif i % 4 in (1, 2):
+            light += 13*np.cos(1.41*v+phase[4]) + 9*np.sin(1.61*u-.65*v+phase[5])
+        background = [light+29*np.sin(.02*u+.012*v+phase[6]), light, light+21*np.cos(.21*v+phase[7])]
 
-    a, b = x-28.7*t-16.4, y+14.4*t+24.85
+    dx, dy = VELOCITIES[i]
+    a, b = x-dx*t-16.4, y-dy*t+24.85
     sn, cs = np.float32(np.sin(angle)), np.float32(np.cos(angle))
     u, v = cs*a-sn*b, sn*a+cs*b
-    mask = (u*u/120**2+v*v/89**2<1) | ((abs(u)<19) & (abs(v)<147))
-    tone = 127-float(rng.uniform(18, 50)) + 5*np.sin(.022*v+phase[10]) + 8*np.sin(.036*u+phase[11])
-    foreground = np.stack([tone+gain*np.cos(phase[12+i]) for i, gain in enumerate((31, 15, 29))], -1)
-    return rgba(np.where(mask[..., None], foreground, background)), mask
+    if i % 4 == 0:
+        mask = (abs(u)<147) & (abs(v)<104+19*np.sin(.045*u+phase[8]))
+    elif i % 4 == 1:
+        mask = (abs(u)*.7+abs(v)<127) & ((u-28)**2+(v+7)**2>1225)
+    elif i % 4 == 2:
+        mask = (abs(u)<151) & (abs(v)<97) & ((abs(v)>38) | (np.cos(u*.137)>.05))
+    else:
+        mask = (u*u/120**2+v*v/89**2<1) | ((abs(u)<19) & (abs(v)<147))
+    sign = -1 if i % 3 else 1
+    if kind == "novel":
+        tone = 127 + sign*float(rng.uniform(42, 66)) + 12*np.sin(.028*v+phase[10]) + 8*np.sin(.05*u+phase[11])
+    else:
+        tone = 127 + sign*float(rng.uniform(18, 50)) + 5*np.sin(.022*v+phase[10]) + 8*np.sin(.036*u+phase[11])
+    if i % 5 not in (2, 4):
+        tone += (34 if kind == "novel" else 48)*np.sign(np.sin(.17*v-.04*u)+.6*np.cos(.23*u))
+    foreground = [tone+gain*np.cos(phase[12+j]) for j, gain in enumerate((31, 15, 29))]
+    return rgba(np.where(mask[..., None], np.stack(foreground, -1), np.stack(background, -1))), mask
+
+
+def hard_scene(x, y, height, kind, i):
+    frames, masks = zip(*(hard_frame(x, y, j-2.5, kind, i) for j in range(6)))
+    wall = kind == "wall"
+    gray = i % 5 in ((1, 4) if wall else (0, 3))
+    green = i % 7 == (2 if wall else 0)
+    soften = i % 6 in (1, 4) if wall else i % 7 in (1, 5)
+    for frame in frames:
+        if gray or green:
+            transform(frame, "gray" if gray else "green")
+        if height == 720 and soften:
+            transform(frame, "soft", .11 if wall else .085)
+    return np.stack(frames), np.stack(masks)
 
 
 def scene(height, shape):
@@ -220,12 +274,12 @@ def scene(height, shape):
     y, x = np.ogrid[:height, :height*16//9]
     x = (x.astype("f")+.5)*720/height - 640
     y = (y.astype("f")+.5)*720/height - 360
-    if shape in ("saturated-grille", "soft-emblem"):
-        render = emblem if shape == "soft-emblem" else saturated_grille
-        frames, masks = zip(*(render(x, y, i-2.5) for i in range(6)))
-        if shape == "soft-emblem" and height == 720:
-            for frame in frames:
-                transform(frame, "soft", .11)
+    if shape == "soft-emblem":
+        shape = "wall-07"
+    if shape in HARD:
+        return hard_scene(x, y, height, *HARD[shape])
+    if shape == "saturated-grille":
+        frames, masks = zip(*(saturated_grille(x, y, i-2.5) for i in range(6)))
         return np.stack(frames), np.stack(masks)
     shape, variant = VARIANTS.get(shape, (shape, None))
     motion, weight = STRESS_SCENES.get(shape), None
@@ -300,6 +354,12 @@ def error_scores(image, truth, mask, temporal=False):
     return scores
 
 
+def warm_sse(image, truth):
+    """Exact RGB sum for ranking equal-sized clips before rounding the MSE."""
+    return sum((np.subtract(a[..., :3], b[..., :3], dtype="i4")**2).sum(dtype="i8")
+               for a, b in zip(image[1:], truth[1:]))
+
+
 def measure(args, root, shape):
     path = root / "input.rgba"
     scene(720, shape)[0].tofile(path)
@@ -326,6 +386,8 @@ def measure(args, root, shape):
         if not np.array_equal(cold, image[0]) or not np.all(image[..., 3] == 255):
             raise AssertionError((shape, name, "invalid startup or alpha"))
         scores[profile] = error_scores(image, truth, mask, args.temporal)
+        if args.hard and profile != "spatial" and (shape in HARD or shape == "soft-emblem"):
+            scores.setdefault("warm_sse", {})[profile] = warm_sse(image, truth)
         print(shape, name, *np.round(scores[profile], 4), flush=True)
         out.unlink()
     return scores
@@ -337,6 +399,7 @@ def main():
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
+    parser.add_argument("--hard", action="store_true", help="add 48 textured clips with known shared-motion losses")
     parser.add_argument("--emblem", action="store_true", help="add a filtered pan behind a smooth moving emblem")
     parser.add_argument("--saturation", action="store_true", help="add a moving grille on saturated stripes")
     parser.add_argument("--dense", action="store_true", help="add a dense pan with soft and low-contrast inputs")
@@ -353,6 +416,7 @@ def main():
     args.temporal = args.temporal or args.transitions
     failures = []
     transitions = []
+    hard = []
     header = "shape profile exposed_MSE covered_MSE moving_MSE"
     if args.temporal:
         header += " delta_exposed_MSE delta_covered_MSE delta_moving_MSE"
@@ -360,6 +424,8 @@ def main():
     shapes = ["left", "right", "down", "smooth", "striped"]
     if args.emblem:
         shapes.append("soft-emblem")
+    if args.hard:
+        shapes.extend(key for key in HARD if not args.emblem or key != "wall-07")
     if args.saturation:
         shapes.append("saturated-grille")
     if args.dense:
@@ -382,6 +448,8 @@ def main():
     for shape in dict.fromkeys(shapes):
         with tempfile.TemporaryDirectory() as tmp:
             scores = measure(args, Path(tmp), shape)
+        if "warm_sse" in scores:
+            hard.append(scores["warm_sse"])
         if args.transitions and shape in TRANSITIONS:
             transitions.append(scores)
         for profile in ("lines4-bridge", "lines-checked"):
@@ -391,6 +459,12 @@ def main():
                     failures.append((shape, name, region + " vs independent Lines 4"))
             if scores[profile][1] >= scores["spatial"][1]:
                 failures.append((shape, name, "covered vs spatial"))
+    if hard:
+        for profile in ("lines4-bridge", "lines-checked"):
+            name = profile + "+" if args.detail else profile
+            difference = np.array([row[profile]-row["lines4"] for row in hard])
+            print("hard-whole", name, "wins", (difference<0).sum(),
+                  "ties", (difference==0).sum(), "losses", (difference>0).sum())
     if transitions:
         # Give each motion equal weight. The fourth score is the squared
         # change in RGB error on revealed pixels between warm frames.
