@@ -294,9 +294,8 @@ The [Thor comparison](#thor-coverage-on-fifty-clips) reports where
 sharing still loses to independent motion. The [integrated replay](#combined-thor-replay-with-detail) checks
 Detail and the [isolated timing replay](#thor-replay-with-deferred-color-fitting-20-december-2026)
 measures the cost of color fitting on three clips.
-The [host tests](#color-coverage-on-newly-visible-edges) include additional
-color cases. The sections below follow the implementation history.
-Earlier results use the versions named in each comparison.
+See [current host results](#color-changes-at-moving-edges) for generated
+clips. Earlier results use the revisions named in each comparison.
 
 ### Early motion from the mode 70 worker
 
@@ -345,13 +344,16 @@ and use its output directory as `$out`. From this repository run
 
 ```sh
 python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --color --stress --variants --check
-python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --color --stress --variants --transfer --temporal
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --color --stress --variants --transfer --transitions --check
 ```
 
 Both commands start with five six-frame clips of rectangles or ovals.
 `--color` adds ten speeds and directions, `--stress` adds eight textured
 scenes and `--variants` adds eight recolored or softened versions.
-The second command adds 18 grayscale or filtered clips with `--transfer`.
+The second command adds 18 grayscale or filtered clips with `--transfer`
+and checks [temporal error on exposed pixels](#departing-foreground)
+on seven of the 49.
+Use [`--saturation`](#color-changes-at-moving-edges) for an extra grille case.
 For a shorter [Detail comparison](#detail-on-prefiltered-input) use `--sampling`.
 Only the 720p input gets softened. Only the scorer sees the 1080p mask.
 
@@ -363,7 +365,7 @@ using the later frame’s exposed and covered regions. Only the optional
 [transition test](#departing-foreground) checks a temporal score.
 Add `--detail` to compare the three Detail (+) profiles against one
 another and plain spatial.
-See the [host results](#shared-motion-on-fine-and-soft-edges).
+See the [current host results](#color-changes-at-moving-edges).
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
 exposed RGB MSE using the host mode 70 publisher. Arrows compare the
@@ -620,6 +622,45 @@ On the slow oval both modes added 0.03–0.04 ms, while independent Lines 4
 added 0.07–0.20 ms. In one turning panel run, Bridge rose from 4.18 to
 4.39 ms and Checked from 2.25 to 2.33 ms. Keep sharing opt-in.
 
+### Color changes at moving edges
+
+At `1f73031`, shared Lines rechecks two-tone edges that change color
+during a pan. It compares signed mean changes across RGB in the existing
+3×3 patch. Equal shifts in all three channels skip this extra check.
+
+Both shared profiles beat independent Lines 4 on exposed, covered and
+whole-frame RGB MSE in all [49 generated clips](#checking-more-than-one-silhouette)
+on the RTX 3080 Laptop GPU with Detail off. Each won exposed temporal
+MSE in 37. On 48 other synthetic clips with different shapes and textures,
+independent still won whole-frame MSE in 21 against Bridge and 31 against
+Checked. Arrows compare `241095e` with `1f73031` using compact Grid15Lite
+at 720p → 1080p.
+
+| RGB MSE | Independent | Bridge | Checked |
+| --- | ---: | ---: | ---: |
+| RTX, `soft-roll-triangle` covered | 295.31 | 288.98 → 287.18 | 300.72 → 289.75 |
+| RTX, same with Detail | 283.55 | 279.41 → 277.70 | 291.21 → 279.60 |
+| RTX, `slow-striped` exposed | 103.00 | 73.75 → 71.82 | 74.81 → 71.97 |
+| RTX, grille whole frame | 39.544 | 37.244 → 37.241 | 35.523 → 35.518 |
+| llvmpipe, grille whole frame | 39.534 | 37.230 → 37.227 | 35.519 → 35.514 |
+
+On the RTX grille, Bridge exposed and covered MSE rose by 0.39 and 0.90.
+Checked lost exposed temporal MSE to independent by 78.56. Its covered
+RGB MSE rose by 0.11 on `soft-turning-panel`.
+
+Median RTX time changed by −0.07% to +0.42% across both profiles on
+the sign and three triangles (`soft`, `soft-roll`, `gray-slow`). Each run
+used ABBA then BAAB, six passes per launch, skipping pass zero and resets.
+
+Build both revisions and use the current script to compare their grille
+scores. `--check` tests each profile against independent and spatial.
+
+```sh
+for shaders in build/shaders-241095e build/shaders; do
+  python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr "$shaders" --saturation --temporal --check
+done
+```
+
 ### Departing foreground
 
 A wrong foreground color can raise temporal error even if the next
@@ -633,22 +674,22 @@ python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shader
 
 This adds seven clips to the five originals. Both shared profiles must
 beat independent Lines 4 on mean exposed temporal MSE across the seven,
-weighted equally.
-On the RTX 3080 Laptop GPU, Bridge fell from 300.79 at `d473feb` to 283.74
-and Checked from 301.54 to 284.42, versus 290.43 independent. Adding
-`--detail` passes this comparison but fails the covered RGB check against
-plain spatial on both gray triangles in both profiles.
+weighted equally. On the RTX 3080 Laptop GPU, independent scored 290.43.
+From `d473feb` through `860e7cc` to `1f73031`, Bridge scored
+300.79 → 283.74 → 283.53 and Checked scored 301.54 → 284.42 → 284.09.
+Adding `--detail` passes this comparison but fails the covered RGB check
+against plain spatial on both gray triangles in both profiles.
 
-With Detail off, each profile beat independent on exposed temporal MSE
-in 37 of the [49 generated clips](#checking-more-than-one-silhouette),
-up from 24 at `d473feb`. Exposed RGB MSE rose in 46 clips. Mean increases
-across all 49 were 2.91 for Bridge and 3.06 for Checked. Both still beat
-independent on exposed RGB and whole-frame RGB in all 49.
-Checked lost covered RGB on `soft-roll-triangle`. These results use
-compact Grid15Lite at 720p → 1080p. On 48 separate synthetic clips with
-other textures and outlines, both profiles improved exposed temporal
-MSE over `d473feb` on 18, tied on 27 and lost on three. Independent often
-won whole-frame RGB there.
+With Detail off, `860e7cc` raised each profile’s exposed temporal wins
+over independent from 24 to 37 of the [49 generated clips](#checking-more-than-one-silhouette).
+Against `d473feb`, exposed RGB MSE rose in 46 clips. The average increases
+over all 49 were 2.91 for Bridge and 3.06 for Checked, easing to 2.85 and
+2.97 at `1f73031`. Checked lost covered RGB on `soft-roll-triangle`
+at `860e7cc`.
+
+On 48 other synthetic clips, both profiles at `860e7cc` improved exposed
+temporal MSE over `d473feb` on 18, tied on 27 and lost on three. These
+results use compact Grid15Lite at 720p → 1080p.
 
 ### Shared motion on fine and soft edges
 
@@ -670,8 +711,8 @@ host records. Repeating the sign result requires the recorded pairs.
 | Soft fast triangle, whole | 44.226 | 34.209 → 33.836 | 45.188 → 34.223 |
 | Soft triangle, covered | 212.43 | 212.72 → 200.70 | 213.03 → 202.46 |
 
-On the 18 extra clips both modes won whole-frame MSE. `--transfer --check`
-reports five losses to independent Lines 4 on both drivers. Both modes
+At `133d58d` both modes won whole-frame MSE on the 18 extra clips.
+`--transfer --check` reported five losses on both drivers. Both modes
 lost exposed pixels on `gray-slow-triangle` and `gray-spin-triangle`.
 Checked also lost covered pixels on `soft-roll-triangle`. Against
 `19f771e`, exposed MSE rose most on `gray-spin-patch` (+38.04 for Bridge,
@@ -723,16 +764,16 @@ uses the smoothed ramp estimate. Rebuild Cut, Resolve and Contour
 together. A second display bit records the filter estimate.
 
 ```sh
-python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --sampling --detail --temporal
+python3 -I vulkan/check_visibility.py "$out/pub/new/test" build/zsr build/shaders --sampling --detail --temporal --check
 ```
 
 This adds ten softened clips and four sharp, low-contrast controls to
-the five originals. On the RTX 3080 Laptop GPU and llvmpipe, Bridge+
-and Checked+ beat independent Lines 4+ on whole-frame MSE in all 19.
-Both also won whole-frame temporal MSE on the ten softened clips, but
-each lost temporal MSE on exposed pixels in five of them. `--check`
-reports one loss on both drivers. On `soft-roll-triangle`, Checked+
-covered MSE was 291.21 versus 283.55 on the RTX.
+the five originals. At `2a2e82c` on RTX and llvmpipe, Bridge+ and Checked+
+beat independent Lines 4+ on whole-frame MSE in all 19. They won whole-frame
+temporal MSE on the ten softened clips but lost exposed temporal MSE on
+five. At [`1f73031`](#color-changes-at-moving-edges), both passed `--check`
+on RTX. Only `soft-fast-triangle` and `soft-fast-panel` still lost exposed
+temporal MSE among the ten.
 
 Against `35bad90`, both shared profiles improved all ten softened RTX
 whole-frame scores and tied the other nine. On `soft-triangle`, Bridge+
