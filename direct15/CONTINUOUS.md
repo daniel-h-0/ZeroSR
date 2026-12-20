@@ -1,0 +1,277 @@
+# Continuous Grid Lite and Full
+
+In [DroidDeck Zero 03](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03) choose **75%** or **Custom %** under Follow
+screen or game resolution. Choose Grid Lite, Grid Full or NPU SR for ZeroSR. Use one
+resolution control at a time. The in-game FSR/DLSS replacement and the
+Neuron+ frame generator have independent sizing rules. A game's own mode can
+override the requested dimensions. Check the live Zero summary for the
+actual input, output and corrected frame count.
+
+| Active output rectangle | Requested input at 75% |
+|---|---|
+| 1920 × 1080 | 1440 × 810 |
+| 2048 × 1152 | 1536 × 864 |
+| 2560 × 1600 | 1920 × 1200 |
+| 1080 × 2400 | 810 × 1800 |
+
+The percentage is per axis. Custom accepts 12.50 through 99.99%, within
+DroidDeck's existing 8× limit. For 100% choose native. Follow stores a
+percentage, game settings store the full precision divisor. Existing divider
+choices retain their semantics. DroidDeck still rounds requests to even sides,
+observes its minimum sizes and adapts to the available window. The compositor
+uses the actual scene and destination, including odd sides or a letterboxed
+viewport. It accepts the existing 64-pixel minimum and 4096-pixel output
+limit per axis. No neural correction is requested at unity or if either
+dimension shrinks. An unchanged axis alongside a growing one is supported.
+
+The Kotlin regression covers all 8,750 two-decimal settings in both
+controls on six panels, including portrait Follow. On 1920 × 1080 these
+resolve to 1,262 distinct Follow sizes. For example, 99.98% and 99.99%
+round back to native. The separate game resolution control clamps to
+at least 320 × 240. Very small requests can change aspect ratio there.
+The valid range of the selector describes geometry. Detail quality still
+depends on the source and the trained range of the model.
+
+## Model
+
+The frozen [Grid15 feature extractors](GRID.md) run at source resolution.
+On GPU, exact 3:2 and 2:1 in both dimensions keep their specialized heads and existing
+driver workarounds. Every other upscale uses a new learned head per trunk.
+The Vulkan path writes the ordinary output-sized R8 correction. Diagnostic
+head 5 denotes continuous Grid. The shader and base filter both sample at
+`p = (destination + 0.5) * q - 0.5`, where `q = input / output` per axis.
+There is no intermediate resolution, crop or fixed-ratio image to scale again.
+
+For each of eight channels take the four clamped neighbors around p. Along
+each axis, with fraction f and endpoint values A and B, form three moments
+
+    m[k] = (1-f) f^k A + f (f-1)^k B,  k = 0, 1, 2
+
+Taking both axes gives 9 × 8 values. A corner leaving the support has zero
+weight at the boundary. Each coefficient is a linear combination of learned
+weights for 1, 1−qx² and 1−qy². Only the footprint terms saturate above 4×
+per axis, outside training. Positions always use the original q. First-layer
+differences reject DC and the constant zeroth moment is zero at unity.
+R8 rounds and clips the final correction using the existing 0.46 range.
+
+[Training](continuous.py) solves a regularized least-squares residual against
+the same five-fetch clamped Catmull-Rom base used by the compositor. Each
+head sees 524,288 samples from 128 deterministic analytic fields. Point
+samples and integrated footprints include independent horizontal and vertical
+ratios. No game captures enter training. A 0.75 residual gain was selected
+on development scenes to reduce moving stroke error. It is independent of
+the requested scale. The original model credit and terms are in [NOTICE](NOTICE.txt).
+
+## Reproduction and limits
+
+In this directory use Python 3.10+ with NumPy. The byte plans and archived-frame
+checks also need Pillow. The frozen head in [grid_continuous.h](grid_continuous.h)
+is identical to the Zero 03 Android build. To train a copy and exercise it, run
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+out=$(mktemp -d)
+python3 -B continuous.py "$out/head.h"
+cmp grid_continuous.h "$out/head.h"
+python3 -B -m unittest test_continuous
+python3 -B check_continuous.py
+python3 -B continuous_int8.py "$out/plans" --header "$out/grid_q8.h"
+```
+
+For a cross-check, set `TRIAL` to the Android integration's `jitter_trial`
+directory and add `--check-runtime "$TRIAL"` to the last command.
+It checks both head and HTP headers and the shader decode constants.
+Linux x86-64 NumPy 2.5.5 with scipy-openblas reproduced the shipped
+headers exactly. The system CBLAS build of the same NumPy version
+changed some floating coefficients by up to 2.87e-7, including changes
+in byte-plan calibration. Keep the checked-in coefficients for comparisons.
+
+Optional checks use `check_continuous.py --archive DIRECTORY` for a series
+of 1280 × 720 raw game inputs or `--readback DIRECTORY` for the six
+GPU fixture sets from the Android integration's `suite/host_chain.py`.
+The CPU tests exercise seams, identity, flat fields and rotated detail.
+
+Development metrics are luma PSNR differences in dB against the base filter,
+with 8-bit output rounding. Positive is better. For both 75% examples above
+the same local phases and 32 unseen texture fields give identical results.
+The temporal columns measure the error in successive differences on eight
+synthetic positions. They do not measure presentation jitter or temporal lock.
+
+| 75% | Texture | Lettering | Lettering change | Rotation | Rotation change |
+|---|---:|---:|---:|---:|---:|
+| Lite | +0.64 | +0.46 | +0.03 | +1.16 | +0.91 |
+| Full | +0.74 | +0.93 | +0.00 | +2.24 | +1.53 |
+
+Four archived 1280 × 720 game inputs served as surrogate targets. At 75%
+Lanczos reduction gave +0.60/+1.00 dB, bilinear +0.56/+0.81 and nearest
++0.12/+0.12. At 90% nearest gave −0.07/−0.12. Sampling matters. These are
+reduced captures, not paired native renders. The RTX 3080 Laptop and
+Lavapipe checks differ from the CPU reference by at most two 8-bit levels
+on the six patterned fixtures. See the device measurements below for game results.
+
+## Eight-bit feature experiment
+
+Run `python3 -B continuous_int8.py "$NEW_PLAN_DIR"` with NumPy and Pillow
+to generate two selftest plans and reproduce the CPU evaluation. Each plan
+consumes luma in lane zero of a four-byte input pixel, with the other lanes
+unused. Convolutions require per-layer edge replication
+(`THOR_NPU_ST_BORDER=edge`). The exported output is eight channels of
+features per input pixel. Decode with the last tensor's scale and offset
+before evaluating the same continuous output head on the destination grid.
+
+This separates the static graph size from the panel size. The reference
+processes source tiles with two pixels of overlap on each side for Lite,
+five for Full. A final partial tile shifts inward to align its actual edge
+with the last row or column. For an image narrower than one tile, the reference
+uses the shorter axis as the graph size. Assemble the valid features before
+applying the head so output phase never resets at tile boundaries.
+
+On the CPU the 64 × 64 tiles reproduced the entire 327 × 183 feature map
+for both plans. At 75%, eight-bit features plus the floating head gave
++0.64/+0.71 dB texture, +0.46/+0.93 lettering and +1.19/+2.16 rotation.
+Rotation change improved +0.88/+1.23 dB. The 8-channel output alone costs
+10,616,832 bytes at 1536 × 864 before tile overlap.
+
+## NPU SR
+
+The v73 and v81 package recipes include the matching QAIRT backend and
+`libQnnHtpPrepare.so`. Build with one SDK version throughout. Use the calibration
+check above when changing input encoding or model coefficients, and recompile
+the shader when its decoder changes.
+
+The old 1280 × 720 and 960 × 540 inputs to 1920 × 1080 keep their exact
+ZeroSR15 and ZeroSR20 contexts. For other upscales, both ends negotiate
+side 5 and a compact feature plane. Vulkan packs one luma byte per input
+pixel, including partial words. The HTP worker prepares a graph at that
+shape once per connection. Two edge-padded convolutions and PReLUs run on
+the NPU. The three all-zero input lanes in the selftest plan are omitted.
+This graph uses the whole image. The tiled experiment above is independent.
+
+The compositor uploads eight bytes per source pixel as two adjacent RGBA8
+texels, then evaluates the Lite head in Vulkan at the exact output pixel
+centers. This requires Vulkan storage image support for R8 and enough room
+for a texture twice the source width. The lane uses the existing one-source
+delay and fence checks. It skips the direct cell and same-source timeline
+optimizations. A missing, stale or late result leaves the base spatial
+filter in place. It never selects a GPU feature extractor automatically.
+Check actual coverage after changing resolution. Initial graph preparation
+and texture allocations can take multiple frames. The v81 packaging path
+has not been tested on a v81 device.
+
+## Thor game measurements, 2026-12-20 UTC
+
+A signed private Lab build on the 8283f43 base ran Gloomwood at the
+Fishery gramophone, loading the same normal save each time. The game ran
+near 30 fps with FG, jitter and temporal reconstruction off. The test
+changed only the spatial route inside each session. It used the exact
+1152 × 648 size at 60% and DroidDeck Follow percentage values for the other
+upscales. The first two launches used a test profile with an extra lab-only
+key. The app parked the compositor, so those runs used verified live
+configuration switches. With the current schema the NPU profile
+activated automatically at 85% and 77.5%. The private APK was temporary.
+
+The fractional request yielded 1488 × 836. The game's aspect fit mapped
+this to 1920 × 1079, leaving one row outside the viewport on the 1080p
+panel. The remaining tests filled 1920 × 1080. This respects the existing
+presentation mode.
+
+After three seconds of warm-up per route, the harness repeated the same
+right-stick sequence and sampled SurfaceFlinger on the advancing
+`droiddeck_wayland_game` child. A frozen parent history made the first 60%
+stationary timing unusable. The table uses separate runs with input,
+roughly nine seconds each, deduplicating presentation timestamps and
+excluding history that predated the window. Layer presentation
+rates measure neither input latency nor isolated inference times. The
+30 fps ceiling hides differences above it. The control disables SR.
+“NPU wait” enables the existing bounded wait for a pending matching source.
+
+| Input | Control | Lite | Full | NPU async | NPU wait |
+|---|---:|---:|---:|---:|---:|
+| 60% | 29.60 | 29.68 | 29.72 | 29.71 | 29.77 |
+| 75% | 29.71 | 29.71 | 29.72 | 29.69 | 29.71 |
+| 77.5% | 29.77 | 29.66 | 29.71 | 29.76 | 29.71 |
+| 85% | 29.69 | 29.66 | 29.40 | 29.69 | 29.63 |
+
+Separate half-second S3 windows count new sources and matching corrections,
+so their denominators need not equal the SF samples. Startup and scene
+changes can miss corrections. The first 600 recorded renders at the 85%
+launch included just 346 corrections. In the settled 85% stationary test,
+async covered 224/226 and bounded wait 226/226. With stick input these
+were 270/270 and 272/272. At 85%, the 95th-percentile presentation
+interval was 41.7 ms for Full versus 33.3 ms for the control and NPU.
+At 77.5% the 95th percentile was 41.7 ms for all five paths. Across
+the four camera runs, async covered 1,098/1,098 and wait 1,115/1,115.
+These short trials cannot establish a speed ranking across games.
+
+For a reproducible implementation check, capture one `dump_frames=1`
+input/output pair at strength 1 with temporal off. Use
+`python3 -B check_capture.py npu DIRECTORY` or substitute `lite` or `full`.
+The comparison uses 100,000 seeded positions per capture and the matching
+source. At 60%, 75%, 77.5% and 85%, the
+99th percentile of absolute RGB error was one code value on every path.
+GPU mean absolute errors were 0.035–0.041 and HTP errors 0.131–0.170.
+Comparing the async NPU frames against floating Lite on those same inputs
+gave 0.091–0.119 mean absolute error, p99 one and peak nine codes.
+Those numbers measure implementation agreement. They leave the question
+of fidelity to a native render open.
+
+Independent worker-only measurements with a patterned input and 20 warm
+executions averaged 6.96 ms at 1440 × 810, 8.47 ms at 1632 × 918 and
+7.71 ms at 1536 × 864 for a 2048 × 1152 target. Building and finalizing
+these graphs took about 255–280 ms. Presentation, transfers and Vulkan
+reconstruction are outside these worker times.
+
+### Comparison with native Gloomwood
+
+A fifth launch rendered the same room at 1920 × 1080. With SR disabled,
+it presented 29.76 fps stationary. The reference is the unprocessed
+input to a separate 1:1 pass. The gramophone's gold scrollwork and fine
+grain are visibly softer at 60%. Most of the improvement comes from
+raising the input to 75%. The difference between models is subtler.
+
+Use a fixed crop x=[240,1110), y=[80,950) on the wood and gramophone
+to avoid the flickering lamp and swaying hand. For each frame form
+luma with coefficients (0.2126, 0.7152, 0.0722), subtract a Gaussian blur
+of sigma 1.5 pixels and compute Pearson correlation with native detail
+in the crop. Higher means closer alignment. For each captured input,
+compare the actual output with the CPU five-fetch base using that
+same input, rounded to RGB8. Each cell shows base → device.
+
+| Input | Lite | Full | NPU async | NPU wait |
+|---|---|---|---|---|
+| 60% | .7520 → .7601 | .7523 → .7653 | .7520 → .7568 | .7523 → .7573 |
+| 75% | .8705 → .8767 | .8666 → .8749 | .8696 → .8729 | .8683 → .8712 |
+| 85% | .8825 → .8872 | .8801 → .8864 | .8799 → .8817 | .8846 → .8866 |
+
+The 77.5% viewport was a row shorter, so it is excluded from the
+correlation test. Against bilinear, async scored .7568 vs .7508 at
+60%, .8729 vs .8692 at 75%, and .8817 vs .8825 at 85%. The small
+differences at 85% and between modes are within the variation seen
+between exposures. This single scene cannot establish perceptual or
+temporal superiority. FSR1 and SGSR were outside the comparison.
+
+### Worker range and loading
+
+The game build logged a transient worker failure and reconnect around
+level loading at 85% and 77.5%. The private continuous worker now retains
+its graph through up to 90 seconds of idle time. The shared server and
+fixed models retain 20 seconds. Socket closure still ends the connection.
+This change was tested independently on the Thor after the game runs.
+A single 1488 × 836 graph ran four requests, sat idle for 23 seconds,
+and served 20 more without reconnecting. A full game launch on the
+revised timeout remains unverified.
+
+The same standalone worker test yielded these warm means. Output sizes
+are protocol targets. This test runs feature extraction only. It exercises
+neither the Android size picker nor the display or Vulkan decoder.
+
+| Requested geometry | HTP ms |
+|---|---:|
+| 240 × 135 → 1920 × 1080 | 0.68 |
+| 1488 × 836 → 1920 × 1079 | 7.37 |
+| 1918 × 1078 → 1920 × 1080 | 10.93 |
+| 810 × 1800 → 1080 × 2400 | 10.05 |
+| 1920 × 1200 → 2560 × 1600 | 11.99 |
+| 2880 × 1620 → 3840 × 2160 | 26.59 |
+
+At 75% of 4K, inference alone exceeds the 16.67 ms budget for 60 fps.

@@ -1,5 +1,7 @@
 # Grid and Grid Lite
 
+For other sizes see [Continuous Grid](CONTINUOUS.md). The original fixed-ratio models and the RC1 runner are described below.
+
 These opt-in [Vulkan](../vulkan/README.md) cores predict a luma correction for each output phase from one RGB frame. They run with the existing [Lines 4](../vulkan/README.md#lines-4) reconstruction, including the optional [shared motion](../vulkan/README.md#optional-zerofg-motion) path at 720p. The inputs, reset rules and history buffers stay the same. They leave the Windows lab shortcuts and existing models in place.
 
 | Model | Real input | Depth | Scalars incl. slopes | Nominal convolution MACs per frame |

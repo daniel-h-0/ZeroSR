@@ -1,10 +1,10 @@
 # ZeroSR
 
-**[DroidDeck Zero 02 for Android](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-02)** · [No-root test](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/dd-zero-02/integration/droiddeck/TESTING.md) · [Android source and measurements](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/dd-zero-02/integration/droiddeck)
+**[DroidDeck Zero 03 for Android](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03)** · [Phone checks](https://github.com/daniel-h-0/zerofg-neuron-plus/issues/1#issuecomment-7878419750) · [Matching app source](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/download/dd-zero-03/DroidDeck-Zero-03-source.zip)
 
-Use **Lite + GPU** to try Grid Lite with ZeroFG. To isolate upscaling, switch frame generation off. The game integration uses injected sample positions for temporal reconstruction. On supported phones, **Zero Lab → Status** tests NPU upscaling and Neuron+ together before launching a game.
+Install Zero 03 over Zero 02 in the primary Android profile. Open **Zero Lab → Checks** without a game. Test the system GPU, Turnip when available and **Test NPU SR + Neuron+** on supported devices. Copy the report before retrying. The paired check uses 720p → 1080p regardless of the game resolution setting.
 
-**Development since Zero 02:** [status and known issues](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/README.md) · [faster HTP contexts](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/HTP.md) · [resolve tests and shader timings](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/resolve_tests/README.md) · [Temporal Detail](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/DETAIL.md). No newer build has been released. In that source the game layer switches itself off in at least one DXVK game, so no sample positions reach the temporal resolve there. The status note has the details.
+[**Continuous Grid**](direct15/CONTINUOUS.md) takes the original scene directly to the active output size. At 75% on a 2048 × 1152 panel it uses 1536 × 864. The Lite and Full heads, training code, eight-bit feature plans and accuracy checks live here. The Android compositor and HTP worker live in [the Neuron+ integration](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev).
 
 ## Standalone release candidate
 
@@ -18,7 +18,7 @@ These are private test kits. The [source license](LICENSE.md) excludes release d
 
 **[OpenMW comparisons](docs/progress/README.md)** · [Offline comparison viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena-v0.11.0/ZeroSR-Compass.html) · [Windows tools](tools/README.md) · [Vulkan](vulkan/README.md)
 
-ZeroSR upscales 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
+The standalone RC1 tools upscale 540p and 720p game frames to 1080p. A small network corrects the current image. ZeroSR then aligns samples from up to three earlier frames and reuses part of the previous 1080p reconstruction. Each output corresponds to the current input frame.
 
 [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Model evaluation](docs/experiments.md)
 
