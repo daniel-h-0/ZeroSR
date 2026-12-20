@@ -348,13 +348,17 @@ its own proof. Neither the weights nor the target footprint changed.
 
 | Original input → requested output | Graph median, ms | Worker round trip, ms |
 |---|---:|---:|
-| 1440 × 810 → 1920 × 1080 | 6.952 → 2.028 | 8.381 → 3.258 |
-| 1536 × 864 → 2048 × 1152 | 7.709 → 2.309 | 9.418 → 3.819 |
-| 1079 × 607 → 1440 × 900 | 3.883 → 1.217 | 4.803 → 1.983 |
+| 1440 × 810 → 1920 × 1080 | 6.952 → 2.021 | 8.462 → 3.371 |
+| 1536 × 864 → 2048 × 1152 | 7.711 → 2.307 | 9.365 → 3.908 |
+| 1079 × 607 → 1440 × 900 | 3.883 → 1.223 | 4.817 → 1.957 |
+| 810 × 1800 → 1080 × 2400 | 10.049 → 2.524 | 11.972 → 3.671 |
+| 2880 × 1620 → 3840 × 2160 | 26.717 → 9.728 | 32.969 → 14.830 |
 
-The Thor v73 test ran the two padding choices in A/B/B/A order with
-60 measured requests per process. All returned feature planes matched
-the edge-replication control. The 720p fixed graph was unchanged.
+The extended Thor v73 run used A/B/B/A order and 60 timed requests
+per process. At all 11 sizes the final feature planes matched across
+each A/B pair in this run and a shorter repeat. The 720p fixed graph
+also matched. At 75% of 4K, the new median round trip leaves less than
+2 ms of a 60 fps frame budget. Its p95 was 17.326 ms.
 See the [worker protocol and results](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/HTP.md#continuous-grid-lite-on-thor)
 for measured percentiles, test data and startup times. Timings exclude
 Vulkan reconstruction, frame generation and presentation. The v81
