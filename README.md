@@ -36,12 +36,19 @@ The standalone Android kit is a command-line runner. Zero Lab is part of DroidDe
 
 ## Grid and Grid Lite
 
-In [87 OpenMW and OpenArena cases](docs/progress/rc1/README.md) with Lines 4
-and Detail off, Grid improved full-frame RGB PSNR over stock on all 87 against
-native 1080p (+0.108 dB on average). Grid Lite improved 57. In a separate
-[compass comparison](docs/progress/grid/README.md), Grid increased error on
-translucent lettering in all eight inputs. Compare menus and subtitles as well
-as scenery.
+All four spatial models work with Lines 4. Use `+` for optional Detail
+at display time. Choose a model based on the scene and device.
+
+| Model | Files | When to try it | Measured tradeoff |
+| --- | --- | --- | --- |
+| **Grid** | `Grid20.g20` / `Grid15.g15` | Scenery and fine textures | Beat stock on [87/87 native 1080p comparisons](docs/progress/rc1/README.md), averaging +0.108 dB PSNR. |
+| **Grid Lite** | `Grid20Lite.g20` / `Grid15Lite.g15` | Lower GPU cost | Beat stock on 57/87. Fastest of the three [desktop builds tested](docs/progress/rc1/README.md#desktop-timings) at both sizes. |
+| **Stock** | `ZeroSR20.z20` / `ZeroSR15.z15` | Translucent text or GPUs without `shaderFloat16` | Lowest error near the lower compass in the [eight-input comparison](docs/progress/grid/README.md). |
+| **Sintel** | `Sintel20.z20` / `Sintel15.z15` | A smaller 540p model | Saves [597 million multiply-adds](direct15/SINTEL.md) per 540p frame over stock. Grid won [50/87 comparisons](direct15/GRID.md) against Sintel with a reduced 4K reference. |
+
+The 87 cases used OpenMW and OpenArena with Detail off. In the separate
+compass test, Grid increased error on translucent lettering in all eight
+inputs. Check menus and subtitles as well as scenery.
 
 [Fixed models and training](direct15/GRID.md) · [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Compare your own model](comparison/README.md)
 
