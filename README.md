@@ -6,7 +6,7 @@ align and reuse earlier frames. Frame generation is a separate step.
 
 | Goal | Where to start | Geometry |
 | --- | --- | --- |
-| Scale a game on Android | [DroidDeck Zero 03](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03) · [Scaling controls](direct15/CONTINUOUS.md) | Actual scene to active output |
+| Scale a game on Android | [DroidDeck Zero 04](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04) (no-root APK + rooted Lab 02 ZIP) · [Scaling controls](direct15/CONTINUOUS.md) | Actual scene to active output |
 | Compare fractional scales offline | [Continuous Grid image renderer](direct15/CONTINUOUS.md#render-an-image-on-cpu) | RGB image to any size that keeps or increases each axis |
 | Compare reconstructions on Windows | [RC1 Arena](distribution/windows.md) | 960 × 540 or 1280 × 720 to 1920 × 1080 |
 | Replay raw frames or stream video | [Vulkan build and tests](vulkan/README.md) · [Android runner](distribution/android.md) | Same two fixed input sizes and 1080p output |
@@ -19,12 +19,14 @@ resolution. The [model and measurements](direct15/CONTINUOUS.md) describe roundi
 training limits, GPU and NPU execution, and results on the Thor. The Android
 compositor and worker live in the [Neuron+ integration](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev).
 
-For the private [Zero 03 phone checks](https://github.com/daniel-h-0/zerofg-neuron-plus/issues/1#issuecomment-7878419750),
-install over Zero 02 in the primary Android profile. Open **Zero Lab → Checks**
-without a game. Run the system GPU test, Turnip when available and
+For the private [Zero 04 phone & Lab checks](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04)
+(discussion in [issue #1](https://github.com/daniel-h-0/zerofg-neuron-plus/issues/1#issuecomment-7878419750)),
+install `DroidDeck-Zero-04-arm64.apk` without root alongside regular DroidDeck
+(or use `Zero-Lab-02-8283f43.zip` on a rooted DroidDeck `8283f43` installation).
+Open **Zero Lab → Checks** without a game. Run the individual NPU/GPU checks and
 **Test NPU SR + Neuron+** on supported devices. Copy the report before retrying.
 The paired check always uses 720p to 1080p. It cannot verify a custom game scale.
-[Matching Zero 03 app source](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/download/dd-zero-03/DroidDeck-Zero-03-source.zip)
+[Matching Zero 04 app source](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/download/dd-zero-04/DroidDeck-Zero-04-source.zip) · [Zero 03 archive](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03)
 
 ## Standalone release candidate
 
