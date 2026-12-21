@@ -36,6 +36,15 @@ The standalone Android kit is a command-line runner. Zero Lab is part of DroidDe
 
 ## Grid and Grid Lite
 
+Choose the spatial core by priority (all pair with `Lines 4`; add `+` Detail only as an optional display-only finish):
+
+| Core | Files | Use when | Tradeoff |
+| --- | --- | --- | --- |
+| **Grid** | `Grid20.g20` / `Grid15.g15` | Best overall native-render PSNR | +0.108 dB vs stock against native 1080p (87/87 in [RC1](docs/progress/rc1/README.md)); regresses translucent lower compass in 8/8 [paired checks](docs/progress/grid/README.md). |
+| **Grid Lite** | `Grid20Lite.g20` / `Grid15Lite.g15` | Lowest runtime cost / Android paired default | 57/87 native-reference wins in RC1; same compass tradeoff; fastest Vulkan path. |
+| **Stock** | `ZeroSR20.z20` / `ZeroSR15.z15` | UI/text fidelity or non-`shaderFloat16` baseline | Lowest translucent-compass error among these cores; default baseline for comparisons. |
+| **Sintel** | `Sintel20.z20` / `Sintel15.z15` | Smaller 540p non-Grid model | −597M MACs at 540p vs stock; trails Grid on 50/87 RC1 clips through Lines 4. |
+
 In [87 OpenMW and OpenArena cases](docs/progress/rc1/README.md) with Lines 4
 and Detail off, Grid improved full-frame RGB PSNR over stock on all 87 against
 native 1080p (+0.108 dB on average). Grid Lite improved 57. In a separate
