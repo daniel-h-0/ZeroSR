@@ -128,10 +128,15 @@ class Visibility(unittest.TestCase):
 
         def launch(command, **kwargs):
             if command[0] == Path("publisher"):
+                self.assertNotIn("--pipeline-cache", command)
                 command[-1].write_bytes(bytes(5*7392))
             else:
+                if "--pipeline-cache" in argv:
+                    self.assertEqual(command[1:4], ["--pipeline-cache", "local cache", Path("shaders")])
+                else:
+                    self.assertEqual(command[1], Path("shaders"))
                 out = image.copy()
-                if command[4] == "lines4-bridge":
+                if command[-4] == "lines4-bridge":
                     out[1, 0, 0, 0] -= 1
                 out.tofile(command[-2])
 
@@ -143,6 +148,7 @@ class Visibility(unittest.TestCase):
             log.assert_any_call("hard-whole", "lines-checked", "wins", 0, "ties", 48, "losses", 0)
             names = [call.args[1] for call in run.call_args_list if call.args[0] == 720]
             argv.remove("--hard")
+            argv.extend(["--pipeline-cache", "local cache"])
             log.reset_mock()
             visibility.main()
             self.assertNotIn("hard-whole", [call.args[0] for call in log.call_args_list])

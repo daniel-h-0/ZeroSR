@@ -409,10 +409,11 @@ def measure(args, root, shape):
     truth, mask = scene(1080, shape)
     model = Path(__file__).resolve().parents[1] / "direct15/Grid15Lite.g15"
     scores = {}
+    cache = ["--pipeline-cache", args.pipeline_cache] if args.pipeline_cache is not None else []
     for profile in ("spatial", "lines4", "lines4-bridge", "lines-checked"):
         name = profile + "+" if args.detail and profile != "spatial" else profile
         out = root / (name + ".rgba")
-        subprocess.run([args.zsr, args.shaders, model, root, name, "compact", out, "1"],
+        subprocess.run([args.zsr, *cache, args.shaders, model, root, name, "compact", out, "1"],
                        check=True, stdout=subprocess.DEVNULL)
         image = np.fromfile(out, dtype="u1").reshape(truth.shape)
         # The spatial baseline has no Detail pass. With Detail enabled
@@ -434,6 +435,8 @@ def main():
     parser.add_argument("publisher", type=Path, help="mode 70 host publisher from the Neuron+ bench")
     parser.add_argument("zsr", type=Path)
     parser.add_argument("shaders", type=Path)
+    parser.add_argument("--pipeline-cache", metavar="DIR",
+                        help="pass a private local cache directory to each compatible zsr replay")
     parser.add_argument("--check", action="store_true", help="check both shared profiles against Lines 4 and spatial")
     parser.add_argument("--hard", action="store_true", help="add 48 textured clips with known shared-motion losses")
     parser.add_argument("--emblem", action="store_true", help="add two filtered pans with smooth moving silhouettes")

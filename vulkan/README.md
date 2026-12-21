@@ -47,8 +47,9 @@ The reconstruction error limits and Grid reference are unchanged.
 ## Optional pipeline cache for file replays
 
 On Linux and Android (API 30+ builds), `--pipeline-cache DIR` lets repeated
-file replays reuse Vulkan pipeline data. It is off by default, including for
-timing runs. Reuse can reduce setup time across processes. It does not
+file replays reuse Vulkan pipeline data. The visibility checker forwards
+the same option to its replays. Both leave caching off by default.
+Reuse can reduce setup time across processes. It does not
 measure in-game performance. Leave it off to compare cold startup.
 
 ```sh
@@ -65,6 +66,13 @@ and saved bytes on stderr. A driver may save only a header. A successful
 replay atomically updates `zsr-v1.cache` (32 MiB payload limit). If the
 cache is damaged or incompatible, use a fresh directory. Streams and
 shader statistics do not use this option.
+
+On Adreno 740 with Turnip `d3833b65ac`, a six-frame 720p → 1080p Bridge
+replay took 2.07–2.09 s without a cache. Creating the first 335,109-byte
+payload took 2.07 s including the replay. The two warm launches took
+0.36 and 0.37 s. All 15 outputs across Bridge, Checked with Detail and
+independent Lines 4 matched their uncached controls byte for byte.
+These are process times for `soft-emblem` with compact Grid15Lite.
 
 ## Binary streaming
 
