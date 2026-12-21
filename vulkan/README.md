@@ -410,22 +410,26 @@ another and plain spatial.
 
 ### Shared motion results
 
-Use independent Lines 4 as the baseline. With shared motion, try Bridge
-first. It keeps the Lines 4 controller. Checked uses the older controller.
-All scores here use host mode 70 motion at 720p → 1080p with compact
-Grid15Lite, Detail off. Each clip has equal weight.
+Use independent Lines 4 as the baseline. Bridge reuses the Lines 4
+controller with shared motion. Checked uses an older controller.
 
-| Test at ZeroSR `a73d234` | Bridge | Checked |
+On Adreno 740, both shared profiles reduced whole-frame RGB and temporal
+error on the 49 generated clips in the second command above. The table
+compares each profile with independent Lines 4 at ZeroSR `9c16216`,
+720p → 1080p, compact Grid15Lite, mode 70 motion and Detail off.
+
+| Lower / equal / higher error | Bridge | Checked |
 |---|---:|---:|
-| Lower RGB error than independent on exposed, covered and whole frames, llvmpipe | 49/49 | 49/49 |
-| Lower temporal error on exposed pixels, same clips | 38/49 | 35/49 |
-| Lower / equal / higher whole-frame RGB error, 48 other clips on RTX 3080 Laptop | 17 / 17 / 14 | 13 / 11 / 24 |
+| Newly exposed RGB, 49 clips | 48 / 0 / 1 | 48 / 0 / 1 |
+| Newly covered RGB, 49 clips | 49 / 0 / 0 | 49 / 0 / 0 |
+| Temporal on newly exposed pixels, 49 clips | 37 / 0 / 12 | 37 / 0 / 12 |
+| Whole-frame RGB, 48 harder clips | 18 / 18 / 12 | 13 / 12 / 23 |
 
-The 49 clips use the second command above. The 48-clip comparison
-counts even tiny differences. Of those 48, 29 Bridge results and 26
-Checked results were within 0.01 RGB MSE of independent on an 8-bit
-scale. These counts describe numerical error. They cannot establish a
-visible difference.
+The single exposed loss on `gray-spin-triangle` was about 0.012 mean
+squared error in 8-bit RGB. The strict 49-clip check can therefore fail
+on this GPU. Drop `--check` to collect all scores. The
+[comparison with the previous build](SHARED_HISTORY.md#adreno-740-shared-motion-at-9c16216)
+also covers Detail and a separate timing run.
 
 To reproduce the 48 harder cases, run without `--check`. The strict
 per-region test has known failures here.
@@ -442,12 +446,6 @@ the hard count, so the combined run has 54 distinct clips.
 Each comparison uses the integer sum
 of squared RGB errors over the same five warm frames. Near-ties can look
 identical in the rounded MSE columns.
-
-At `1f73031`, independent won 21 of those 48 comparisons against Bridge
-and 31 against Checked. Both shared modes improved whole-frame error on
-ten clips and matched the previous output on 38. On one filtered pan,
-covered error increased by 0.0019 for Bridge and 0.0159 for Checked.
-Sharing remains opt-in.
 
 The [filtered pan example](SHARED_HISTORY.md#default-contrast-on-a-filtered-pan)
 explains the contrast check and a remaining loss with Detail enabled.

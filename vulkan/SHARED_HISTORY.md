@@ -5,6 +5,52 @@ Start with the [current procedure](README.md#checking-more-than-one-silhouette) 
 shaders, controls and devices. Compare rows within one test. A positive
 result on the desktop does not establish the cost on Thor.
 
+## Adreno 740 shared motion at 9c16216
+
+Comparing ZeroSR `9951519` with `9c16216` on Turnip `d3833b65ac`,
+both shared modes reduced average whole-frame error. **Detail increased
+error on many newly exposed pixels.** Keep independent motion available
+when comparing moving edges.
+
+The 127 clips include the 49 generated cases, 48 harder cases, a moving
+sign and 29 additional variations including the filtered badge. Both
+versions used identical inputs, references and motion per clip. All 254
+independent controls matched byte for byte, with Detail off and on.
+Each cell counts clips with **lower / equal / higher** error in the newer
+build. The replay reports MSE to six decimal places and weights clips
+equally.
+
+| Shared profile | Whole RGB | Exposed RGB | Covered RGB | Temporal on exposed pixels |
+|---|---:|---:|---:|---:|
+| Bridge | 85 / 32 / 10 | 42 / 32 / 53 | 66 / 44 / 17 | 82 / 32 / 13 |
+| Checked | 85 / 32 / 10 | 41 / 32 / 54 | 67 / 45 / 15 | 82 / 32 / 13 |
+| Bridge + Detail | 78 / 32 / 17 | 8 / 32 / 87 | 44 / 51 / 32 | 76 / 32 / 19 |
+| Checked + Detail | 78 / 32 / 17 | 9 / 32 / 86 | 37 / 58 / 32 | 76 / 32 / 19 |
+
+With Detail off the largest whole-frame increase was 0.012 MSE or less.
+On exposed pixels alone, `wall-00` rose by 24.16 for Bridge and 26.73
+for Checked. Across all clips, mean exposed MSE fell by 0.99 and 0.90
+respectively. With Detail on it rose by 1.92 and 2.00.
+
+The last filter change alone (`a73d234` → `9c16216`) improved all five
+regions for both RGB and temporal error on 16 clips per profile without
+Detail. The other 111 outputs matched. Both modes beat independent on
+all three RGB checks across the seven `--emblem` clips. A separate
+software test still found two shifted badges with higher covered error.
+Moving one reference edge inward by 0.18 input pixels reversed both
+rankings while leaving input pixels and motion unchanged.
+
+In 1,683 launches, 64 measured GPU time with Detail off. The timing
+runs used four launches per version, clip and profile. Each launch had
+four passes. We excluded the first pass, the first frame of each pass
+and the sign's cut frame. These medians exclude game rendering and
+process startup.
+
+| GPU time, ms | Bridge, old → new | Checked, old → new |
+|---|---:|---:|
+| Sign, 96 frames per version and profile | 18.87 → 19.44 | 17.03 → 18.16 |
+| Filtered emblem, 60 frames | 28.49 → 30.20 | 22.94 → 25.09 |
+
 ## First host comparison
 
 On an RTX 3080 Laptop GPU, compact Grid15Lite produced the following
