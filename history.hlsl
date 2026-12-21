@@ -2213,21 +2213,12 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
     // Fade in from the early return so a one-level change at the
     // contrast threshold cannot switch on the entire gap correction.
     regular += .43*(lineGap(v,y)*repair)*smoothstep(.015,.043,contrast);
-    // Steer with the full tensor. The signed correction does not pick a
-    // foreground or flip the patch at an axis tie. No history writes.
-    [branch] if (repair>.001) {
-#ifdef ZSR_STROKE_TENSOR
-        float offset=restoreStroke(v,tensor,control,certainty);
-#else
-        // Replays with the original 509-parameter checkpoint.
-        float offset=restoreStroke(v,vert,neg,control,certainty);
-#endif
-        float opacity=repair*smoothstep(.017,.05,contrast);
-        regular=lerp(regular,(knob>1?delta:0.)+offset,opacity);
-    }
 #else
     regular += .43*(lineGap(v,y)*repair);
 #endif
+    // Reduce the silhouette test to one scalar before stroke repair.
+    // Apply its correction last to preserve the addition order.
+    float edgeLift = 0;
     // A smooth plateau opposite texture suggests a filtered silhouette.
     // Use three outer taps per side from the existing contour window.
     // Bound the extra correction by the distance to the nearer inner tap.
@@ -2243,8 +2234,26 @@ float contourDelta(int2 p, int2 n, float y, float contrast, float delta, float c
                          * smoothstep(.04,.08,abs(inner.x-inner.y))*smoothstep(.61,.905,coherence);
         confidence *= strength;
         float cap = max(0.,min(.035,min(y-min(inner.x,inner.y),max(inner.x,inner.y)-y)));
-        regular += confidence*clamp(.4*normal,-cap,cap);
+        edgeLift = confidence*clamp(.4*normal,-cap,cap);
+#ifndef ZSR_LINES4
+        regular += edgeLift;
+#endif
     }
+#ifdef ZSR_LINES4
+    // Steer with the full tensor. The signed correction does not pick a
+    // foreground or flip the patch at an axis tie. No history writes.
+    [branch] if (repair>.001) {
+#ifdef ZSR_STROKE_TENSOR
+        float offset=restoreStroke(v,tensor,control,certainty);
+#else
+        // Replays with the original 509-parameter checkpoint.
+        float offset=restoreStroke(v,vert,neg,control,certainty);
+#endif
+        float opacity=repair*smoothstep(.017,.05,contrast);
+        regular=lerp(regular,(knob>1?delta:0.)+offset,opacity);
+    }
+    regular += edgeLift;
+#endif
 #endif
     return regular;
 }

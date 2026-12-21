@@ -40,8 +40,8 @@ software test still found two shifted badges with higher covered error.
 Moving one reference edge inward by 0.18 input pixels reversed both
 rankings while leaving input pixels and motion unchanged.
 
-In 1,683 launches, 64 measured GPU time with Detail off. The timing
-runs used four launches per version, clip and profile. Each launch had
+The replay had 1,651 scored launches and 32 timing launches. The timing
+runs used Detail off, four launches per version, clip and profile, and
 four passes. We excluded the first pass, the first frame of each pass
 and the sign's cut frame. These medians exclude game rendering and
 process startup.
@@ -50,6 +50,26 @@ process startup.
 |---|---:|---:|
 | Sign, 96 frames per version and profile | 18.87 → 19.44 | 17.03 → 18.16 |
 | Filtered emblem, 60 frames | 28.49 → 30.20 | 22.94 → 25.09 |
+
+### Lines 4 contour scheduling
+
+The follow-up computes the edge correction before stroke repair and
+adds it last. Only `Line4HistoryContour.spv` changed. On the same Adreno,
+all 60 outputs matched the earlier shader byte for byte across 12 clips
+and five settings. These included independent Lines 4, Bridge with and
+without Detail, and Bridge with half and packed precision.
+
+For a separate repeat, A used the earlier shader and B used the new one.
+Each clip ran in ABBA then BAAB order with five passes per launch.
+Bridge used full precision and Detail off. The exclusions above still
+apply. Times cover all GPU passes per frame, in milliseconds. Compare
+columns within this run, because timing varies between runs.
+
+| Clip | Frames per shader | Median A → B | 95th percentile A → B |
+|---|---:|---:|---:|
+| Moving sign | 128 | 19.45 → 18.93 | 22.92 → 22.59 |
+| Filtered emblem | 80 | 30.19 → 30.09 | 31.05 → 30.87 |
+| Filtered badge | 80 | 21.78 → 21.32 | 22.65 → 22.25 |
 
 ## First host comparison
 
