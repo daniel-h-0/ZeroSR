@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600" role="img" aria-labelledby="title desc">
+  <title id="title">What the Lines 3 and 4 filter sees</title>
+  <desc id="desc">For one output pixel the filter walks back along the motion to up to three earlier frames and reads four brightness samples from each. 84 numbers go through three small layers. Four answers decide the brightness and how much of the previous picture is kept.</desc>
+  <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#bdd0e5"/></marker></defs>
+  <rect width="1080" height="600" rx="16" fill="#0d1929"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f2f7ff">
+    <text x="42" y="57" font-size="32" fill="#f2f7ff" font-weight="bold">The recurrent filter of Lines 3 and 4</text>
+    <text x="42" y="94" font-size="20" fill="#bdd0e5">For one output pixel. Each step back uses the motion at the place just reached, not the first one again.</text>
+    <rect x="820" y="150" width="200" height="140" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <circle cx="850" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="896" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="942" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="988" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="850" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="896" cy="218" r="8" fill="#3987e5" stroke="#16263c" stroke-width="2"/>
+    <circle cx="942" cy="218" r="8" fill="#3987e5" stroke="#16263c" stroke-width="2"/>
+    <circle cx="988" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="850" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="896" cy="264" r="8" fill="#3987e5" stroke="#16263c" stroke-width="2"/>
+    <circle cx="942" cy="264" r="8" fill="#3987e5" stroke="#16263c" stroke-width="2"/>
+    <circle cx="988" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <text x="920" y="316" font-size="18" fill="#f2f7ff" text-anchor="middle">this frame</text>
+    <rect x="580" y="150" width="200" height="140" rx="6" fill="#16263c" stroke="#d95926" stroke-width="2"/>
+    <circle cx="610" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="656" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="702" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="748" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="610" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="656" cy="218" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="702" cy="218" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="748" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="610" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="656" cy="264" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="702" cy="264" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="748" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <text x="680" y="316" font-size="18" fill="#bdd0e5" text-anchor="middle">one back</text>
+    <rect x="340" y="150" width="200" height="140" rx="6" fill="#16263c" stroke="#d95926" stroke-width="2"/>
+    <circle cx="370" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="416" cy="172" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="462" cy="172" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="508" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="370" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="416" cy="218" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="462" cy="218" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="508" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="370" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="416" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="462" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="508" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <text x="440" y="316" font-size="18" fill="#bdd0e5" text-anchor="middle">two back</text>
+    <rect x="100" y="150" width="200" height="140" rx="6" fill="#16263c" stroke="#d95926" stroke-width="2"/>
+    <circle cx="130" cy="172" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="176" cy="172" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="222" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="268" cy="172" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="130" cy="218" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="176" cy="218" r="8" fill="#d95926" stroke="#16263c" stroke-width="2"/>
+    <circle cx="222" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="268" cy="218" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="130" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="176" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="222" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <circle cx="268" cy="264" r="4" fill="#405673" stroke="#16263c" stroke-width="2"/>
+    <text x="200" y="316" font-size="18" fill="#bdd0e5" text-anchor="middle">three back</text>
+    <path d="M910 238C851 201 749 196 685 231" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <path d="M663 233C604 196 509 157 445 192" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <path d="M423 194C364 157 230 150 166 185" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <path d="M914 241h14M921 234v14" stroke="#f2f7ff" stroke-width="3" fill="none"/>
+    <path d="M667 236h14M674 229v14" stroke="#f2f7ff" stroke-width="3" fill="none"/>
+    <path d="M427 197h14M434 190v14" stroke="#f2f7ff" stroke-width="3" fill="none"/>
+    <path d="M148 190h14M155 183v14" stroke="#f2f7ff" stroke-width="3" fill="none"/>
+    <text x="42" y="352" font-size="17" fill="#bdd0e5">Cross: the output pixel and where it was. Large dots: the four samples read there.</text>
+    <rect x="42" y="392" width="420" height="170" rx="8" fill="#16263c" stroke="#d95926" stroke-width="2"/>
+    <text x="58" y="422" font-size="20" fill="#f2f7ff" font-weight="bold">84 numbers</text>
+    <text x="58" y="448" font-size="17" fill="#bdd0e5">16 brightness samples and their positions</text>
+    <text x="58" y="471" font-size="17" fill="#bdd0e5">local averages, slopes and curves of them</text>
+    <text x="58" y="494" font-size="17" fill="#bdd0e5">how well the motion fits, how far it turned</text>
+    <text x="58" y="517" font-size="17" fill="#bdd0e5">the previous 1080p picture at this place</text>
+    <path d="M462 477H500" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <rect x="510" y="418.4" width="42" height="117.2" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="531" y="483" font-size="18" fill="#f2f7ff" text-anchor="middle">32</text>
+    <rect x="570" y="428.8" width="42" height="96.4" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="591" y="483" font-size="18" fill="#f2f7ff" text-anchor="middle">24</text>
+    <rect x="630" y="444.4" width="42" height="65.2" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="651" y="483" font-size="18" fill="#f2f7ff" text-anchor="middle">12</text>
+    <path d="M674 477H712" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <rect x="720" y="392" width="318" height="170" rx="8" fill="#16263c" stroke="#199e70" stroke-width="2"/>
+    <text x="736" y="422" font-size="20" fill="#f2f7ff" font-weight="bold">Four answers</text>
+    <text x="736" y="448" font-size="17" fill="#bdd0e5">a shift of the fitted brightness</text>
+    <text x="736" y="471" font-size="17" fill="#bdd0e5">how much of it to use</text>
+    <text x="736" y="494" font-size="17" fill="#bdd0e5">how much old brightness to keep</text>
+    <text x="736" y="517" font-size="17" fill="#bdd0e5">how much old colour to keep</text>
+  </g>
+</svg>
