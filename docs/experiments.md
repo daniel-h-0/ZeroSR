@@ -10,7 +10,7 @@ Run the candidate model on a held-out clip in its own framework. The Windows are
 
 | Topic | Implementation and results |
 |---|---|
-| Optional FSRCNNX comparison | The [portable build](../tools/arena/package.ps1#L14-L25) contains ZeroSR15 and ZeroSR20. FSRCNNX appears as an optional comparison, including the `spatial` rows in [streams.json](streams.json). |
+| Optional FSRCNNX comparison | The [portable build](../tools/arena/package.ps1#L14-L25) contains the ZeroSR, Sintel, Grid and Grid Lite models. FSRCNNX appears as an optional comparison, including the `spatial` rows in [streams.json](streams.json). |
 | Direct model training | We fitted the two compact networks to [ArtCNN predictions and supersampled synthetic targets](../direct15/NOTICE.txt). Training used synthetic scenes and procedural patches. The 2× fit also targeted gradients and consistency under a one-pixel shift. These are single-frame networks. |
 | Temporal training | The temporal controllers learn from synthetic histories. The Lines fit used saved Pivot reconstructions, motion and real sample positions from the renderer. Its training examples predict one update with a supplied history. At runtime, each reconstruction affects the next frame. |
 | Training through successive predictions | Training through a sequence lets the loss reflect how a prediction influences later predictions. It tests a different idea from fitting one update against fixed histories. Compare repeated inference over long clips to expose drift. |
