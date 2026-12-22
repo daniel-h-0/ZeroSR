@@ -22,10 +22,10 @@ compositor and worker live in the [Neuron+ integration](https://github.com/danie
 **Temporal reconstruction in DroidDeck is different.** It does not run the
 Lines reconstruction in this repository. Its temporal stage is part of that
 compositor and works on jittered game frames. The Zero 04 release has a
-four-phase resolve followed by a TSR pass. Since 21 December 2026 a
-[jitter-aware accumulator](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/e57c948801484c86d05372bc963a2f0ee746a857/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/compositor)
-(`jsr_acc*`) is the default in place of both on an unmerged Neuron+ branch.
-No release contains it.
+four-phase resolve followed by a TSR pass. Since 21 December 2026 one
+jitter-aware accumulator replaces both in the Neuron+ sources, built for
+DroidDeck `0525a46`. No release contains it. **[How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md)**
+explains it with drawings and pictures.
 
 For the private [Zero 04 phone & Lab checks](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04)
 (discussion in [issue #1](https://github.com/daniel-h-0/zerofg-neuron-plus/issues/1#issuecomment-7878419750)),

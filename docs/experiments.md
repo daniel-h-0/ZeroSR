@@ -86,7 +86,7 @@ The [CNN1 converter](../tools/arena/cnn_export.py#L1-L15) describes a single-lum
 
 ## Thin-stroke training data
 
-A separate training experiment collects 5 × 5 luma neighborhoods before the Lines 4 display pass. It pairs current observations with four neighbors from the preceding frame using known camera motion. The target comes from a separate render. Arena 0.4.0 applies the fitted [stroke filter](../matched/STROKES.md) to the displayed image only. The published [Lines 4 profile](progress/README.md#lines-4-results) still uses the existing recurrent weights.
+A separate training experiment collects 5 × 5 luma neighborhoods before the Lines 4 display pass. It pairs current observations with four neighbors from the preceding frame using known camera motion. The target comes from a separate render. Arena 0.4.0 introduced the fitted [stroke filter](../matched/STROKES.md) for the displayed image only, and Arena 0.10.0 fitted it anew. The published [Lines 4 profile](progress/README.md#lines-4-results) still uses the existing recurrent weights.
 
 The collection plan covers 19 procedural scenes at two input sizes with one or four samples per pixel, for 76 configurations. Each sequence contains 38 frames. Collection starts at frame 4, retaining up to 2,048 individual neighborhoods and 768 aligned pairs per eligible frame. Only unambiguous rigid regions contribute pairs.
 

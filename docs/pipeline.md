@@ -1,21 +1,12 @@
 # ZeroSR pipeline
 
-> This page explains the fixed 1080p runner, starting with the original Lines controller. For arbitrary input and output geometry see [Continuous Grid](../direct15/CONTINUOUS.md). DroidDeck uses a [different temporal stage](../README.md#android-and-fractional-scaling). [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
+> This page explains the fixed 1080p runner, starting with the original Lines controller. For arbitrary input and output geometry see [Continuous Grid](../direct15/CONTINUOUS.md). DroidDeck uses a [different temporal stage](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md), which has its own illustrated page. [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
 
 [Reconstruction example](how-it-works.md) · [Comparing new models](experiments.md) · [Source and output hashes](streams.json) · [Run Vulkan](../vulkan/README.md)
 
 For 720p input, `ZeroSR15.z15` selects the 1.5× spatial model. The profile `lines-checked+` combines Lines reconstruction, recorded motion (`-checked`) and the Detail pass (`+`). For 540p input, `ZeroSR20.z20` with `lines+` selects 2× scaling and estimates motion from the images.
 
-```text
-Spatial estimate ─────────┐
-Motion and confidence ────┤
-Aligned game samples ─────┤
-Previous 1080p estimate ──┤
-                          ▼
-                  Reconstruct at 1080p
-                          ├── Save for next frame
-                          └── Finish for display
-```
+![Diagram. The game frame feeds the spatial network and the motion search. The reconstruction joins the spatial estimate, samples of up to four game frames and the previous 1080p picture. The result is kept for the next frame, and separately finished for the display.](figures/pipeline.svg)
 
 The diagram shows dependencies. In [GPU replay](../vulkan/engine.h#L192-L240), spatial work runs before motion. When another processor supplies the spatial result, the engine can estimate motion while it waits. Reconstruction needs both. The Windows arena uses [the same profile names](../tools/arena/profiles.h#L5-L16) and the same reconstruction shaders.
 
@@ -29,6 +20,8 @@ The diagram shows dependencies. In [GPU replay](../vulkan/engine.h#L192-L240), s
 | Output pixels per cell | 4 × 4 | 3 × 3 |
 | Learned coefficients | 12,096 | 11,088 |
 | Convolution MACs per frame | 1.568 billion | 2.555 billion |
+
+![Diagram. Four brightness values of a 2 × 2 block become four channels, go through six 3 × 3 convolutions and come out as a block of 3 × 3 or 4 × 4 corrections, which are added to the Catmull–Rom picture.](figures/network.svg)
 
 **Pack.** [FoldY](../live.hlsl#L160-L167) computes luma as `0.2126 R + 0.7152 G + 0.0722 B` in encoded RGB and rounds to 8-bit precision. It packs each 2 × 2 in reading order into four channels. This keeps all four values. Averaging them would erase which corner was dark.
 
@@ -81,8 +74,13 @@ The [engine](../vulkan/engine.h#L7-L48) tracks up to three previous frames. On f
 
 - **Resolve 2, Pivot and Pivot 2** use a [56 → 32 → 16 → 3 network](../matched_weights.hlsl). Its outputs control old color, a luma adjustment and a blend in approximate linear light. Pivot and Pivot 2 change the motion estimate used to obtain these inputs.
 - **Lines** can bring in an [88 → 32 → 16 → 4 network](../line_weights.hlsl). It also sees prior color and camera cues, statistics of the real samples and [a thin stroke fit](../lines.hlsl#L75-L159). A fourth output lets old brightness influence the result without bringing along as much old color. The shader checks whether there is support along the stroke and [limits the adjustment](../lines.hlsl#L160-L187).
-- **Choosing between them.** At a turn score of at least 0.66 the [selection code](../history.hlsl#L1713-L1733) checks local support. In a transition region it evaluates both controllers and blends their answers. The Lines network alone costs 3,392 MACs per evaluated site. Its feature calculations and sampling are additional work.
+- **Lines 3 and Lines 4**, of which Lines 4 is the default, replace both networks by one [84 → 32 → 24 → 12 → 4 filter](../recurrent_weights.hlsl), and the older ones are compiled out. The drawing below shows what it sees.
+- **Choosing between them (before Lines 3).** At a turn score of at least 0.66 the [selection code](../history.hlsl#L1713-L1733) checks local support. In a transition region it evaluates both controllers and blends their answers. The Lines network alone costs 3,392 MACs per evaluated site. Its feature calculations and sampling are additional work.
 - **Screen-fixed color.** During trusted turns a [separate test](../history.hlsl#L1923-L1939) looks for quiet, saturated marks pinned to the screen. It can mix the spatial answer with bilinear RGB from this frame. The maximum mix is 82% at 540p and 52% at 720p. This heuristic can miss neutral text or mistake a scene feature for interface art.
+
+![Diagram. From one output pixel the filter steps back along the motion through three earlier frames and reads four samples in each. 84 numbers go through layers of 32, 24 and 12. Four answers come out.](figures/history.svg)
+
+**The recurrent filter.** [recurrentModel](../recurrent.hlsl#L53-L142) scales the brightness of up to 16 real samples, four from each frame, to their own range. It then measures them: averages under windows of different width, slopes and curves. With the sample positions, the current spatial picture, the motion measures and the previous 1080p picture that makes 84 numbers. The four answers correct the fitted brightness, scale it, and say how much of the previous picture's brightness and colour to keep. [recurrentPixel](../recurrent.hlsl#L224-L320) decides whether to ask it at all. It needs a trusted pair and enough earlier frames. In Lines 4 a shorter history can do on a well-fitted camera turn. Otherwise the pixel gets the spatial estimate, with a small and limited share of the previous picture.
 
 **Lines 4 history clipping.** The learned projection reads the original previous color. A second path limits that color to the range of nearby samples before adding a fraction of the difference to the current frame. Lines 4 now [reads that neighborhood](../recurrent.hlsl#L257-L269) only when the second path can contribute. A short history can blend both paths, so it still needs the limit. [Output comparisons and timing](../vulkan/README.md#lines-4-history-clipping)
 

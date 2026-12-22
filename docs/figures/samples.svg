@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500" role="img" aria-labelledby="title desc">
+  <title id="title">Why earlier frames help</title>
+  <desc id="desc">A thin rope lies between two samples of the current frame. The frame before saw the scene shifted by half a pixel, so its samples, moved along, land between the current ones and one of them hits the rope.</desc>
+  <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#bdd0e5"/></marker></defs>
+  <rect width="1080" height="500" rx="16" fill="#0d1929"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f2f7ff">
+    <text x="42" y="57" font-size="32" fill="#f2f7ff" font-weight="bold">Why earlier frames help</text>
+    <text x="42" y="94" font-size="20" fill="#bdd0e5">One row of the picture. The rope is thinner than the distance between two samples.</text>
+    <rect x="511" y="130" width="28" height="330" rx="3" fill="#5a3a2c"/>
+    <text x="525" y="124" font-size="18" fill="#f2f7ff" text-anchor="middle" font-weight="bold">rope</text>
+    <text x="42" y="181" font-size="19" fill="#f2f7ff" font-weight="bold">This frame</text>
+    <text x="42" y="205" font-size="16" fill="#bdd0e5">misses the rope</text>
+    <path d="M230 180H976.0" stroke="#405673" stroke-width="1.5" fill="none"/>
+    <circle cx="250" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="360" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="470" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="580" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="690" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="800" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="910" cy="180" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <text x="42" y="271" font-size="19" fill="#f2f7ff" font-weight="bold">Last frame</text>
+    <text x="42" y="295" font-size="16" fill="#bdd0e5">moved along</text>
+    <path d="M230 270H976.0" stroke="#405673" stroke-width="1.5" fill="none"/>
+    <circle cx="305" cy="270" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="415" cy="270" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="525" cy="270" r="11" fill="#d95926" stroke="#f2f7ff" stroke-width="2"/>
+    <circle cx="635" cy="270" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="745" cy="270" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="855" cy="270" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <text x="42" y="361" font-size="19" fill="#f2f7ff" font-weight="bold">Together</text>
+    <text x="42" y="385" font-size="16" fill="#bdd0e5">twice as dense</text>
+    <path d="M230 360H976.0" stroke="#405673" stroke-width="1.5" fill="none"/>
+    <circle cx="250" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="360" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="470" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="580" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="690" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="800" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="910" cy="360" r="11" fill="#3987e5" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="305" cy="360" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="415" cy="360" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="525" cy="360" r="11" fill="#d95926" stroke="#f2f7ff" stroke-width="2"/>
+    <circle cx="635" cy="360" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="745" cy="360" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <circle cx="855" cy="360" r="11" fill="#d95926" stroke="#0d1929" stroke-width="2"/>
+    <text x="551" y="432" font-size="17" fill="#f2f7ff">one sample is on the rope</text>
+    <text x="551" y="455" font-size="17" fill="#bdd0e5">if nothing had moved, both rows would coincide</text>
+  </g>
+</svg>

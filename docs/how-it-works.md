@@ -1,6 +1,6 @@
 # ZeroSR frame reconstruction
 
-> The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0. This is the reconstruction in this repository; DroidDeck uses a [different temporal stage](../README.md#android-and-fractional-scaling).
+> The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0. This is the reconstruction in this repository; DroidDeck uses a [different temporal stage](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md).
 
 [Overview](../README.md) · [Inside the pipeline](pipeline.md) · [Comparing new models](experiments.md) · [Arena](../tools/arena/README.md)
 
@@ -29,6 +29,8 @@ This spatial correction can refine an edge. A single frame may give too little i
 ## Motion compensation
 
 If the rope moves half an input pixel to the right, its previous position is half a pixel to the left. Aligning the frames places older samples between the current sample positions. Repeated identical frames add no new sample positions.
+
+![Diagram. The samples of this frame miss a thin rope. The samples of the last frame, moved along with the picture, lie between them, and one of them hits the rope.](figures/samples.svg)
 
 ZeroSR estimates local motion and fits a camera rotation across many patches. Where they disagree, the local estimate can account for an independently moving character. As the character moves away, ZeroSR limits how much of its color carries over to the newly visible background. The HUD can stay fixed throughout the turn.
 
