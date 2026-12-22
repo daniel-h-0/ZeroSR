@@ -1,6 +1,6 @@
 # ZeroSR frame reconstruction
 
-> The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0.
+> The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0. This is the reconstruction in this repository; DroidDeck uses a [different temporal stage](../README.md#android-and-fractional-scaling).
 
 [Overview](../README.md) · [Inside the pipeline](pipeline.md) · [Comparing new models](experiments.md) · [Arena](../tools/arena/README.md)
 

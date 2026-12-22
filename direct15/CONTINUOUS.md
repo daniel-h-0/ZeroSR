@@ -114,7 +114,7 @@ the requested scale. The original model credit and terms are in [NOTICE](NOTICE.
 
 Run from `direct15/` with Python 3.10+ and NumPy. The byte plans and
 archived-frame comparisons also use Pillow. These checks load the
-[checked-in head](grid_continuous.h) used by Zero 03.
+[checked-in head](grid_continuous.h) used by Zero 03 and Zero 04.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
@@ -388,6 +388,8 @@ The packed path's 73,728 CPU probes per revision gave the same 0.213
 mean absolute error and peak of two. These timings exclude presentation.
 
 ### Skyrim at 75% on the Thor, 20 December 2026
+
+> These runs predate the TSR and the accumulator of 21 December. DroidDeck's [temporal stage has changed since](../README.md#android-and-fractional-scaling).
 
 A diagnostic build switched between the original and precomputed
 continuous Grid Lite output heads in one game session. The swapchain

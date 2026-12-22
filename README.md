@@ -19,6 +19,14 @@ resolution. The [model and measurements](direct15/CONTINUOUS.md) describe roundi
 training limits, GPU and NPU execution, and results on the Thor. The Android
 compositor and worker live in the [Neuron+ integration](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev).
 
+**Temporal reconstruction in DroidDeck is different.** It does not run the
+Lines reconstruction in this repository. Its temporal stage is part of that
+compositor and works on jittered game frames. The Zero 04 release has a
+four-phase resolve followed by a TSR pass. Since 21 December 2026 a
+[jitter-aware accumulator](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/e57c948801484c86d05372bc963a2f0ee746a857/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/compositor)
+(`jsr_acc*`) is the default in place of both on an unmerged Neuron+ branch.
+No release contains it.
+
 For the private [Zero 04 phone & Lab checks](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04)
 (discussion in [issue #1](https://github.com/daniel-h-0/zerofg-neuron-plus/issues/1#issuecomment-7878419750)),
 install `DroidDeck-Zero-04-arm64.apk` without root alongside regular DroidDeck
@@ -31,7 +39,7 @@ The paired check always uses 720p to 1080p. It cannot verify a custom game scale
 ## Standalone release candidate
 
 The [private RC1 kits](distribution/README.md) run without a phone service or
-frame generator. On Windows, open **live.exe** to compare stock and Grid with the
+frame generator. You build them from source; no GitHub release carries them. On Windows, open **live.exe** to compare stock and Grid with the
 same Lines 4 reconstruction. **F7** restores that view and **F8** selects Grid Lite.
 For video, see [raw streaming and FFmpeg](distribution/windows.md#reconstruct-video).
 The standalone Android kit is a command-line runner. Zero Lab is part of DroidDeck.
