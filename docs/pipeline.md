@@ -1,6 +1,6 @@
 # ZeroSR pipeline
 
-> This page explains the fixed 1080p runner, starting with the original Lines controller. For arbitrary input and output geometry see [Continuous Grid](../direct15/CONTINUOUS.md). [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
+> This page explains the fixed 1080p runner, starting with the original Lines controller. For arbitrary input and output geometry see [Continuous Grid](../direct15/CONTINUOUS.md). DroidDeck uses a [different temporal stage](../README.md#android-and-fractional-scaling). [Lines 3](progress/README.md#motion-estimation-and-reconstruction) changes the motion fit and uses a single recurrent filter.
 
 [Reconstruction example](how-it-works.md) · [Comparing new models](experiments.md) · [Source and output hashes](streams.json) · [Run Vulkan](../vulkan/README.md)
 
