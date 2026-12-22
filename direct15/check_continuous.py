@@ -10,12 +10,27 @@ else:
     import continuous as c
 
 
-def predict(src, xx, yy, qx, qy, models, extract=c.features):
+def keep(src, x, y):
+    """DroidDeck's jitter_sr.frag holds the correction back where the middle of its five
+    samples stands out from both pairs around it, as a twig before the sky does."""
+    ix, _, wx = c.axes(x, src.shape[1])
+    iy, _, wy = c.axes(y, src.shape[0])
+    taps = src[iy[:, :, None], ix[:, None, :]]
+    fx, fy = (w[:, 2] / (w[:, 1] + w[:, 2]) for w in (wx, wy))
+    rows = taps[:, :, 1]*(1-fx)[:, None] + taps[:, :, 2]*fx[:, None]
+    cols = taps[:, 1]*(1-fy)[:, None] + taps[:, 2]*fy[:, None]
+    mid = rows[:, 1]*(1-fy) + rows[:, 2]*fy
+    lone = np.minimum(abs(mid - .5*(cols[:, 0] + cols[:, 3])), abs(mid - .5*(rows[:, 0] + rows[:, 3])))
+    t = ((lone - .025) / .06).clip(0, 1)
+    return 1 - .95*t*t*(3 - 2*t)
+
+
+def predict(src, xx, yy, qx, qy, models, extract=c.features, scale=1.):
     base, coords = c.samples(src, xx, yy)
     results = [base]
     for model, trunk in zip(models, c.TRUNKS, strict=True):
         delta = c.residual(c.decode(extract(src, trunk), coords, c.project(model, qx, qy)))
-        results.append(base + delta)
+        results.append(base + delta*scale)
     return np.rint(np.array(results).clip(0, 1)*255)
 
 
@@ -134,7 +149,8 @@ def readback(directory, models):
         # Include all borders and sample interior incl. incomplete workgroups.
         ox = np.r_[np.tile(np.arange(ow), 2), np.zeros(oh), np.full(oh, ow-1), rng.integers(ow, size=16384)].astype(int)
         oy = np.r_[np.zeros(ow), np.full(ow, oh-1), np.tile(np.arange(oh), 2), rng.integers(oh, size=16384)].astype(int)
-        ref = predict(src, (ox+.5)*w/ow-.5, (oy+.5)*h/oh-.5, w/ow, h/oh, models)
+        ref = predict(src, (ox+.5)*w/ow-.5, (oy+.5)*h/oh-.5, w/ow, h/oh, models,
+                      scale=keep(src, (ox+.5)*w/ow-.5, (oy+.5)*h/oh-.5))
         got = []
         for mode in ('off','lite','full'):
             image = np.fromfile(case.with_name(case.name.replace('off',mode)), dtype=np.uint8).reshape(oh,ow,4)

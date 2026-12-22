@@ -4,6 +4,7 @@ Start with the [current procedure](README.md#checking-more-than-one-silhouette) 
 [comparison](README.md#shared-motion-results). These tests use different
 shaders, controls and devices. Compare rows within one test. A positive
 result on the desktop does not establish the cost on Thor.
+Thor times here are offline replays with the spatial network on the GPU, not DroidDeck.
 
 ## Adreno 740 shared motion at 9c16216
 
