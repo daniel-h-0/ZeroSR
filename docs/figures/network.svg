@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="470" viewBox="0 0 1080 470" role="img" aria-labelledby="title desc">
+  <title id="title">The spatial network</title>
+  <desc id="desc">Each 2 by 2 block of brightness values becomes four channels. Six convolutions follow. Their 16 or 9 answers are laid out as a block of output pixels and added to the Catmull-Rom picture.</desc>
+  <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#bdd0e5"/></marker></defs>
+  <rect width="1080" height="470" rx="16" fill="#0d1929"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f2f7ff">
+    <text x="42" y="57" font-size="32" fill="#f2f7ff" font-weight="bold">The spatial network</text>
+    <text x="42" y="94" font-size="20" fill="#bdd0e5">It works on the grid of 2 × 2 blocks, so it needs few steps for a wide view: 26 × 26 input pixels.</text>
+    <rect x="48" y="190" width="44" height="44" rx="3" fill="#d95926"/>
+    <text x="70" y="219" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="bold">0</text>
+    <rect x="94" y="190" width="44" height="44" rx="3" fill="#3987e5"/>
+    <text x="116" y="219" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="bold">1</text>
+    <rect x="48" y="236" width="44" height="44" rx="3" fill="#199e70"/>
+    <text x="70" y="265" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="bold">2</text>
+    <rect x="94" y="236" width="44" height="44" rx="3" fill="#405673"/>
+    <text x="116" y="265" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="bold">3</text>
+    <text x="94" y="324" font-size="17" fill="#bdd0e5" text-anchor="middle">2 × 2 input pixels,</text>
+    <text x="94" y="347" font-size="17" fill="#bdd0e5" text-anchor="middle">brightness only</text>
+    <path d="M150 236H190" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <rect x="198" y="218" width="40" height="40" rx="3" fill="#d95926" stroke="#0d1929" stroke-width="1.5"/>
+    <rect x="207" y="209" width="40" height="40" rx="3" fill="#3987e5" stroke="#0d1929" stroke-width="1.5"/>
+    <rect x="216" y="200" width="40" height="40" rx="3" fill="#199e70" stroke="#0d1929" stroke-width="1.5"/>
+    <rect x="225" y="191" width="40" height="40" rx="3" fill="#405673" stroke="#0d1929" stroke-width="1.5"/>
+    <text x="232" y="324" font-size="17" fill="#bdd0e5" text-anchor="middle">4 channels</text>
+    <path d="M278 236H308" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <rect x="316" y="176" width="58" height="120" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="345" y="243" font-size="17" fill="#f2f7ff" text-anchor="middle">3 × 3</text>
+    <text x="345" y="324" font-size="15" fill="#bdd0e5" text-anchor="middle">4 → 16</text>
+    <path d="M374 236h16" stroke="#405673" stroke-width="2" fill="none"/>
+    <rect x="390" y="176" width="58" height="120" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="419" y="243" font-size="17" fill="#f2f7ff" text-anchor="middle">3 × 3</text>
+    <text x="419" y="324" font-size="15" fill="#bdd0e5" text-anchor="middle">16 → 16</text>
+    <path d="M448 236h16" stroke="#405673" stroke-width="2" fill="none"/>
+    <rect x="464" y="176" width="58" height="120" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="493" y="243" font-size="17" fill="#f2f7ff" text-anchor="middle">3 × 3</text>
+    <text x="493" y="324" font-size="15" fill="#bdd0e5" text-anchor="middle">16 → 16</text>
+    <path d="M522 236h16" stroke="#405673" stroke-width="2" fill="none"/>
+    <rect x="538" y="176" width="58" height="120" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="567" y="243" font-size="17" fill="#f2f7ff" text-anchor="middle">3 × 3</text>
+    <text x="567" y="324" font-size="15" fill="#bdd0e5" text-anchor="middle">16 → 16</text>
+    <path d="M596 236h16" stroke="#405673" stroke-width="2" fill="none"/>
+    <rect x="612" y="176" width="58" height="120" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="641" y="243" font-size="17" fill="#f2f7ff" text-anchor="middle">3 × 3</text>
+    <text x="641" y="324" font-size="15" fill="#bdd0e5" text-anchor="middle">16 → 16</text>
+    <path d="M670 236h16" stroke="#405673" stroke-width="2" fill="none"/>
+    <rect x="686" y="176" width="58" height="120" rx="6" fill="#16263c" stroke="#3987e5" stroke-width="2"/>
+    <text x="715" y="243" font-size="17" fill="#f2f7ff" text-anchor="middle">3 × 3</text>
+    <text x="715" y="324" font-size="15" fill="#bdd0e5" text-anchor="middle">16 → 9</text>
+    <text x="530" y="356" font-size="17" fill="#bdd0e5" text-anchor="middle">six convolutions, ReLU between them, no bias</text>
+    <path d="M746 236H786" stroke="#bdd0e5" stroke-width="2" fill="none" marker-end="url(#tip)"/>
+    <rect x="796" y="190" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="810" y="210" font-size="15" fill="#f2f7ff" text-anchor="middle">0</text>
+    <rect x="827" y="190" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="841" y="210" font-size="15" fill="#f2f7ff" text-anchor="middle">1</text>
+    <rect x="858" y="190" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="872" y="210" font-size="15" fill="#f2f7ff" text-anchor="middle">2</text>
+    <rect x="796" y="221" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="810" y="241" font-size="15" fill="#f2f7ff" text-anchor="middle">3</text>
+    <rect x="827" y="221" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="841" y="241" font-size="15" fill="#f2f7ff" text-anchor="middle">4</text>
+    <rect x="858" y="221" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="872" y="241" font-size="15" fill="#f2f7ff" text-anchor="middle">5</text>
+    <rect x="796" y="252" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="810" y="272" font-size="15" fill="#f2f7ff" text-anchor="middle">6</text>
+    <rect x="827" y="252" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="841" y="272" font-size="15" fill="#f2f7ff" text-anchor="middle">7</text>
+    <rect x="858" y="252" width="29" height="29" rx="2" fill="#16263c" stroke="#3987e5" stroke-width="1.5"/>
+    <text x="872" y="272" font-size="15" fill="#f2f7ff" text-anchor="middle">8</text>
+    <text x="842" y="324" font-size="17" fill="#bdd0e5" text-anchor="middle">3 × 3 output pixels</text>
+    <text x="842" y="347" font-size="17" fill="#bdd0e5" text-anchor="middle">(540p: 16 for 4 × 4)</text>
+    <text x="916" y="245" font-size="30" fill="#f2f7ff" text-anchor="middle" font-weight="bold">+</text>
+    <rect x="940" y="190" width="92" height="92" rx="3" fill="#16263c" stroke="#d95926" stroke-width="2"/>
+    <text x="986" y="232" font-size="17" fill="#f2f7ff" text-anchor="middle">Catmull–</text>
+    <text x="986" y="254" font-size="17" fill="#f2f7ff" text-anchor="middle">Rom RGB</text>
+    <text x="42" y="420" font-size="17" fill="#bdd0e5">The numbers are the signed corrections of one block. Each is added alike to red, green and blue of its output pixel.</text>
+  </g>
+</svg>
