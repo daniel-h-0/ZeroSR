@@ -389,7 +389,7 @@ mean absolute error and peak of two. These timings exclude presentation.
 
 ### Skyrim at 75% on the Thor, 20 December 2026
 
-> These runs predate the TSR and the accumulator of 21 December. DroidDeck's [temporal stage has changed since](../README.md#android-and-fractional-scaling).
+> These runs predate the TSR and the accumulator of 21 December. DroidDeck's [temporal stage has changed since](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md).
 
 A diagnostic build switched between the original and precomputed
 continuous Grid Lite output heads in one game session. The swapchain
