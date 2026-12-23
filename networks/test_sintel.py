@@ -18,7 +18,7 @@ except ImportError:
 SOURCE = Path(__file__).resolve().parents[1]
 if np is not None:
     with patch.object(sys, "path", [str(SOURCE), *sys.path]):
-        from direct15 import check, sintel
+        from networks import check, sintel
 
 
 @unittest.skipIf(np is None, "NumPy required")
@@ -28,7 +28,7 @@ class SintelSamples(unittest.TestCase):
             (4, 4, 7488, "Sintel20.z20", "26493df3457fb884f2255b3305d137392341bb3580518f22c8e03dd96d388801"),
             (3, 6, 11088, "Sintel15.z15", "fc4785a27e08e1ee3cd60ab8c7eacfd8673e557a37d3e5146aae72bbc53da37d"),
         ):
-            path = SOURCE / "direct15" / file
+            path = SOURCE / "networks" / file
             weights = check.read(path, side)
             self.assertEqual(len(weights), depth)
             self.assertEqual(sum(t.size for t in weights), count)
@@ -134,7 +134,7 @@ class SpatialCells(unittest.TestCase):
         except ImportError:
             raise unittest.SkipTest("optional PyTorch checks") from None
         with patch.object(sys, "path", [str(SOURCE), *sys.path]):
-            from direct15 import train_sintel
+            from networks import train_sintel
         cls.torch = torch
         cls.cells = train_sintel
 

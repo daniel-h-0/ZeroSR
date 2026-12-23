@@ -2,13 +2,13 @@
 
 This runner reconstructs one 1920 × 1080 RGBA8 frame per input frame. Use
 960 × 540 or 1280 × 720 input. For arbitrary panel sizes use
-[Continuous Grid](../direct15/CONTINUOUS.md) instead. The default replay
+[Continuous Grid](../networks/CONTINUOUS.md) instead. The default replay
 requires no game, frame generator or vendor AI SDK.
 
 [Build](#desktop) · [File replay](#frame-comparison) · [Raw video](#binary-streaming) · [Shared motion](#optional-zerofg-motion) · [Shared results](#shared-motion-results) · [Android builds](#android-and-hexagon)
 
 Run the examples from the repository root. The runner owns its images
-and submits one frame at a time. See [the pipeline](../docs/pipeline.md)
+and submits one frame at a time. See [the pipeline](../docs/offline-pipeline.md)
 for history buffers and vector conventions.
 
 ## Desktop
@@ -54,8 +54,8 @@ measure in-game performance. Leave it off to compare cold startup.
 
 ```sh
 cache=$(mktemp -d)
-build/zsr --pipeline-cache "$cache" build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/first.rgba 1
-build/zsr --pipeline-cache "$cache" build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/second.rgba 1
+build/zsr --pipeline-cache "$cache" build/shaders networks/Grid15Lite.g15 clip720 lines4 compact build/first.rgba 1
+build/zsr --pipeline-cache "$cache" build/shaders networks/Grid15Lite.g15 clip720 lines4 compact build/second.rgba 1
 cmp build/first.rgba build/second.rgba
 ```
 
@@ -84,7 +84,7 @@ a run. Use a new destination for each example. Shell redirection can
 truncate an existing file.
 
 ```sh
-build/zsr --stream build/shaders direct15/Grid15.g15 lines4 < input720.rgba > build/stream.rgba
+build/zsr --stream build/shaders networks/Grid15.g15 lines4 < input720.rgba > build/stream.rgba
 python3 -I vulkan/check_stream.py build/zsr build/shaders
 ```
 
@@ -97,14 +97,14 @@ Use file replay for checked motion or other controller choices.
 
 ## Grid and Grid Lite
 
-[Model design, training and desktop results](../direct15/GRID.md) · [Windows binaries](../tools/grid/README.md) · [OpenMW comparison](../docs/progress/grid/README.md)
+[Model design, training and desktop results](../networks/GRID.md) · [Windows binaries](../tools/grid/README.md) · [OpenMW comparison](../docs/progress/grid/README.md)
 
 Use `compact` or `wall-compact` with a Vulkan device that supports `shaderFloat16`. Grid uses two eight-channel feature buffers at input resolution. Four compute shaders implement the first layer, repeated hidden layers and two scale-specific output layers. For the replay examples, put `input.rgba` in [each clip directory](#frame-comparison).
 
 ```sh
 python3 -I vulkan/verify.py build/zsr build/shaders --grid-only
-build/zsr build/shaders direct15/Grid20.g20 clip540 lines4 compact build/grid540.rgba 1
-build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/lite720.rgba 1
+build/zsr build/shaders networks/Grid20.g20 clip540 lines4 compact build/grid540.rgba 1
+build/zsr build/shaders networks/Grid15Lite.g15 clip720 lines4 compact build/lite720.rgba 1
 ```
 
 `--fast` includes the Grid checks. `--grid-only` limits the run to these four models. Start each model with a fresh history.
@@ -112,9 +112,9 @@ build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/lit
 For CPU checks, leave assertions enabled. PyTorch adds the optional export check.
 
 ```sh
-c++ -std=c++17 -O2 -I. direct15/check_grid.cpp -o build/check_grid
+c++ -std=c++17 -O2 -I. networks/check_grid.cpp -o build/check_grid
 build/check_grid
-python3 -I -m unittest discover -s direct15 -p 'test_grid.py'
+python3 -I -m unittest discover -s networks -p 'test_grid.py'
 ```
 
 ## Motion diagnostics
@@ -125,8 +125,8 @@ bypasses motion and the spatial network.
 Arena 0.7.0 adds camera and field export to the headless Vulkan runner. Build the executable **and all 73 current modules** together. Run these commands from the repository root with two or more consecutive frames in `clip720/input.rgba`. Use the same model, temporal profile and precision as the image run. The output names must be new.
 
 ```sh
-build/zsr --sr-camera build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact camera.f32 1
-build/zsr --sr-field build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact field.f32 1
+build/zsr --sr-camera build/shaders networks/ZeroSR15.z15 clip720 lines4 compact camera.f32 1
+build/zsr --sr-field build/shaders networks/ZeroSR15.z15 clip720 lines4 compact field.f32 1
 ```
 
 | Option | Little-endian float32 per pair | 540p bytes | 720p bytes |
@@ -172,9 +172,9 @@ The separate training study at `86080581` records an adjacent sample neighborhoo
 Place consecutive frames in a directory as `input.rgba`. Use raw RGBA8, row-major from the top left, no padding or headers. Supply only real frames at a fixed size. Each 540p frame has 2,073,600 bytes. Each 720p frame has 3,686,400. Use `clip540/input.rgba` or `clip720/input.rgba` for the examples below. Keep the input and output paths separate.
 
 ```sh
-build/zsr build/shaders direct15/ZeroSR20.z20 clip540 pivot2+ 16 build/baseline.rgba 1
-build/zsr build/shaders direct15/ZeroSR20.z20 clip540 lines3 16 build/lines.rgba 1
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3 16 build/large.rgba 1
+build/zsr build/shaders networks/ZeroSR20.z20 clip540 pivot2+ 16 build/baseline.rgba 1
+build/zsr build/shaders networks/ZeroSR20.z20 clip540 lines3 16 build/lines.rgba 1
+build/zsr build/shaders networks/ZeroSR15.z15 clip720 lines3 16 build/large.rgba 1
 ```
 
 The model extensions `.g15` and `.z15` select 720p, while `.g20` and `.z20` select 540p. Each output is a raw 1920 × 1080 RGBA8 stream with 8,294,400 bytes per frame. Require a fresh output path, successful exit, a completion message and the expected size. Use one pass when saving.
@@ -184,8 +184,8 @@ The model extensions `.g15` and `.z15` select 720p, while `.g20` and `.z20` sele
 - For timing, substitute `-` for the output path and use multiple passes. Discard pass zero and frames 0–3 in every measured pass. Plain GPU timestamps exclude transfers and CPU waits. Keep the same device and driver when comparing modes.
 
 ```sh
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines3 compact - 8
-build/zsr --half-controller build/shaders direct15/ZeroSR15.z15 clip720 lines3 compact - 8
+build/zsr build/shaders networks/ZeroSR15.z15 clip720 lines3 compact - 8
+build/zsr --half-controller build/shaders networks/ZeroSR15.z15 clip720 lines3 compact - 8
 ```
 
 `lines2` is the comparison point for [Lines 3](../docs/progress/README.md). Use `lines3` for the independent search and `lines3-bridge` with checked pair records at 720p. Keep the same direct model and precision on both sides. Add `+` only to compare the optional display finish. Refresh the entire shader directory after updating.
@@ -195,7 +195,7 @@ build/zsr --half-controller build/shaders direct15/ZeroSR15.z15 clip720 lines3 c
 Use `lines4` for independent motion and `lines4-bridge` with a 720p pair stream. Both support the `+` display option. The [initial comparisons](../docs/progress/README.md#lines-4-results) include measured changes on desktop replays. Rebuild the shaders and executable together.
 
 ```sh
-build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact build/lines4.rgba 1
+build/zsr build/shaders networks/ZeroSR15.z15 clip720 lines4 compact build/lines4.rgba 1
 ```
 
 ## Packed controller
@@ -203,7 +203,7 @@ build/zsr build/shaders direct15/ZeroSR15.z15 clip720 lines4 compact build/lines
 `--packed-controller` is an optional variant for Lines 3 and Lines 4, including their bridge and Detail profiles. It requires `shaderFloat16`. Select either this flag or `--half-controller`. The packed variant also keeps normalized samples, window weights and intermediate color statistics at half precision. It retains all 84 network inputs. Projection, history mixing and output formats stay unchanged.
 
 ```sh
-build/zsr --packed-controller build/shaders direct15/ZeroSR15.z15 clip720 lines3 compact - 8
+build/zsr --packed-controller build/shaders networks/ZeroSR15.z15 clip720 lines3 compact - 8
 ```
 
 For Lines 3, offline Turnip compilation with Mesa 26.3.2 targeting Adreno 740 produced the following static counts. The extra loop increases conversion and stall estimates. The six-wave limit is a compiler result. Handheld frame time still needs measurement.
@@ -316,10 +316,10 @@ The example needs mode 70, the desktop build above and a new folder
 
 ```sh
 bash check.sh "$FG"
-c++ -std=c++17 -O2 -I. -I"$FG" neuron_motion.cpp -pthread -o build/neuron-motion
+c++ -std=c++17 -O2 -I. -I"$FG" shared_motion/neuron_motion.cpp -pthread -o build/neuron-motion
 build/neuron-motion 70 < clip720/input.rgba > clip720/motion.bin
-build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4 compact build/independent.rgba 1
-build/zsr build/shaders direct15/Grid15Lite.g15 clip720 lines4-bridge compact build/bridge.rgba 1
+build/zsr build/shaders networks/Grid15Lite.g15 clip720 lines4 compact build/independent.rgba 1
+build/zsr build/shaders networks/Grid15Lite.g15 clip720 lines4-bridge compact build/bridge.rgba 1
 ```
 
 Check the producer exit status before using the file. For 24 frames,
@@ -475,13 +475,13 @@ For a custom driver, keep `libmain_hook.so` and `libhook_impl.so` beside `libvul
 For the optional Hexagon tensor processor path, add `-DZSR_HTP -I"$QAIRT/include/QNN"` to the Android build. The runner dynamically loads the QNN runtime. It needs a compatible compiled context and matching device libraries for execution. Neither those files nor a device-specific graph provider are included.
 
 ```sh
-OPENBLAS_NUM_THREADS=1 python3 -I direct15/quantize.py build/plan720
-OPENBLAS_NUM_THREADS=1 python3 -I direct15/quantize.py build/plan540 --height 540
+OPENBLAS_NUM_THREADS=1 python3 -I networks/quantize.py build/plan720
+OPENBLAS_NUM_THREADS=1 python3 -I networks/quantize.py build/plan540 --height 540
 ```
 
 These commands create calibration plans, weights and manifests for a separate context build. Both models process four luma samples per input cell, using six convolutions and 16 hidden channels. ZeroSR15 produces nine correction channels for each 3 × 3 output block. ZeroSR20 produces sixteen for 4 × 4. The experimental HTP boundary handles the spatial correction. Vulkan still handles motion, history and presentation. Supply `--input 540` before the shader directory for a 540p HTP context or prerecorded correction stream.
 
-Keep [the model notice](../direct15/NOTICE.txt) with the weights. See the [checked results](../docs/results.md) for the scope of the desktop and Android checks.
+Keep [the model notice](../networks/NOTICE.txt) with the weights. See the [checked results](../docs/offline-results.md) for the scope of the desktop and Android checks.
 
 ## Stroke direction in Arena 0.10.0
 
@@ -489,7 +489,7 @@ The [stroke filter](../matched/STROKES.md) changed `Line4HistoryContour` alone i
 
 ## Lines 4 history clipping
 
-Lines 4 now computes the [local color bound](../history.hlsl#L1628-L1640) inside the [fallback](../recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
+Lines 4 now computes the [local color bound](../shaders/history.hlsl#L1628-L1640) inside the [fallback](../shaders/recurrent.hlsl#L257-L269). It skips those reads when the history weight or gate is zero, or the sample lies outside the old frame. The projection uses the original sample. Older controllers still compute the bound earlier because they can use the clipped brightness as an input.
 
 ### Desktop output
 

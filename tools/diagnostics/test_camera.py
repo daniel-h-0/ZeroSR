@@ -58,7 +58,7 @@ class ShaderBuild(unittest.TestCase):
         self.assertNotIn("TurnSamples", text)
         self.assertNotIn("matched_turns", text)
         self.assertNotIn("matched_lab", text)
-        body = (SRC / "lines.hlsl").read_text(encoding="utf-8")
+        body = (SRC / "shaders/lines.hlsl").read_text(encoding="utf-8")
         self.assertIn('#include "line_weights.hlsl"', body)
         self.assertNotIn("Texture2D", body)
         self.assertNotIn("register(", body)
@@ -112,7 +112,7 @@ class ShaderBuild(unittest.TestCase):
         for kind, name, width in (("phase", "phase", 2), ("matched", "match", 3), ("line", "line", 4)):
             self.assertNotIn(f'#include "{kind}_weights.hlsl"', half)
             self.assertIn(f"half{width} {name}Weights(half4 ", half)
-            header = (SRC / f"{kind}_weights.hlsl").read_text(encoding="utf-8").strip()
+            header = (SRC / f"shaders/{kind}_weights.hlsl").read_text(encoding="utf-8").strip()
             start = half.index(f"half{width} {name}Weights(")
             end = half.index("\n}", start) + 2
             restored = half[start:end].replace("half(0)", "0").replace("half", "float")

@@ -20,7 +20,7 @@ def load(name):
 class Boundary(unittest.TestCase):
     def test_boundary_shift_is_limited_to_the_newest_sample(self):
         b = load("boundary")
-        source = (SOURCE.parents[1] / "history.hlsl").read_bytes()
+        source = (SOURCE.parents[1] / "shaders/history.hlsl").read_bytes()
         for axis, amount in (("x", b"-.002,0."), ("y", b"0.,-.002")):
             adjusted = b.shifted(source, axis, -1)
             marker = b"old+float2(" + amount + b")/size"

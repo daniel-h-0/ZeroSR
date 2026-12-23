@@ -487,7 +487,7 @@ def grid_guard(call, src, tmp, rgb, side):
     code = "15" if side == 3 else "20"
     path = tmp / "input.rgba"
     for suffix in ("", "Lite"):
-        model = src / "direct15" / f"Grid{code}{suffix}.g{code}"
+        model = src / "networks" / f"Grid{code}{suffix}.g{code}"
         weights, slopes = grid.read(model, side)
         print("checking", model.name, flush=True)
         rgb.tofile(path)
@@ -594,10 +594,10 @@ def direct_sampler(call, tmp, rgb):
 
 
 def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
-    sys.path.insert(0, str(src / "direct15"))
+    sys.path.insert(0, str(src / "networks"))
     from check import patterns, read, verify
 
-    model = src / "direct15" / "ZeroSR15.z15"
+    model = src / "networks" / "ZeroSR15.z15"
     ws = read(model)
     seq = 0
 
@@ -843,7 +843,7 @@ def exercise(exe, shaders, src, tmp, precisions, *, grid_only=False):
     # The external byte count is equal for both networks, but neither the
     # record tag nor the layout is interchangeable. Test those paths too.
     original = model
-    model = src / "direct15" / "ZeroSR20.z20"
+    model = src / "networks" / "ZeroSR20.z20"
     ws = read(model, 4)
     rgb = patterns(4)
     rgb.tofile(path)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draw the diagrams of docs/pipeline.md and docs/how-it-works.md: python3 docs/figures/make.py"""
+"""Draw the diagrams of docs/offline-pipeline.md and docs/offline-reconstruction.md: python3 docs/figures/make.py
+(overview.svg is a copy; it is drawn in the Neuron+ repository by integration/droiddeck-dev/zerosr/figures/make.py)"""
 from html import escape
 from pathlib import Path
 

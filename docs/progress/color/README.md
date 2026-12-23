@@ -28,7 +28,7 @@ The desktop color chart also had a small regression. Averaged over 12 runs, mean
 
 ## Sensitivity to one neighbor
 
-The [presentation shader](../../../history.hlsl) used the largest color step to choose a correction direction. Two steps at a corner could swap order after a one-level change. The new shader estimates the direction from both horizontal and vertical RGB gradients. It reduces the correction when they disagree. This affects displayed color only. It leaves the history and the network weights alone.
+The [presentation shader](../../../shaders/history.hlsl) used the largest color step to choose a correction direction. Two steps at a corner could swap order after a one-level change. The new shader estimates the direction from both horizontal and vertical RGB gradients. It reduces the correction when they disagree. This affects displayed color only. It leaves the history and the network weights alone.
 
 The [Vulkan test](../../../tools/diagnostics/README.md#color-stability) holds the center fixed and changes one neighbor by one level. In 41,472 constructed corners on the RTX 5080, the largest channel jump fell from **91 to 2**. The number above 15 fell from **6,924 to zero**. The separate RGB stroke test with repair enabled still reached 71 in normal mode.
 

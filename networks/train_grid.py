@@ -13,7 +13,7 @@ from torch.nn import functional as F
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from direct15 import grid, sintel_fit as train, train_sintel as data
+from networks import grid, sintel_fit as train, train_sintel as data
 
 
 def cubic2():

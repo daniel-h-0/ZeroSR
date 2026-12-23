@@ -84,4 +84,4 @@ Add only trusted local files beside `live.exe`, then reopen the viewer:
 | `artcnn_quant_540.txt`, `artcnn_quant_720.txt` | Quantized ArtCNN on **8** |
 | `nets\nets.txt` and matching CNN1 files | **9**, **N**, and compatible history pairs |
 
-Use the [CNN1 converter](../arena/cnn_export.py) for local ArtCNN or FSRCNNX files (**Z** compares C4F16 vs FSRCNNX 16; **Shift+X** compares ArtCNN vs the matching direct model). Third-party weights, SDKs, proprietary DLLs, and vendor-specific DLSS/FSR 4/HelixSR integrations are excluded. If an optional shader fails to compile, remove that pack and relaunch.
+Use the [CNN1 converter](cnn_export.py) for local ArtCNN or FSRCNNX files (**Z** compares C4F16 vs FSRCNNX 16; **Shift+X** compares ArtCNN vs the matching direct model). Third-party weights, SDKs, proprietary DLLs, and vendor-specific DLSS/FSR 4/HelixSR integrations are excluded. If an optional shader fails to compile, remove that pack and relaunch.

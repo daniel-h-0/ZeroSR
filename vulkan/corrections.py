@@ -61,7 +61,7 @@ def read_trace(f, index, frame_sum, expected, phases=9):
 
 def convert(src, clip, packed, output, trace=None):
     sys.path.insert(0, str(src))
-    from direct15 import quantize as lab
+    from networks import quantize as lab
 
     q, plan = lab.sim.Q8.read(packed / "quant.txt", packed / "plan.txt")
     if q.enc[plan[-1]["name"]] != (lab.RADIUS / 127, -128):
