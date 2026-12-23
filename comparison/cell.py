@@ -19,7 +19,7 @@ def local_module(path):
     return mod
 
 
-cpu = local_module(Path(__file__).resolve().parents[1] / "direct15" / "check.py")
+cpu = local_module(Path(__file__).resolve().parents[1] / "networks" / "check.py")
 
 
 def side_for(model):

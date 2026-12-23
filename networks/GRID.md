@@ -28,9 +28,9 @@ filename. The compact backend requires Vulkan `shaderFloat16`.
 
 ```sh
 python3 -I verify.py "$out/zsr" "$out/shaders" --grid-only
-"$out/zsr" "$out/shaders" ../direct15/Grid20.g20 "$small" spatial compact "$out/grid-spatial.rgba" 1
-"$out/zsr" "$out/shaders" ../direct15/Grid20.g20 "$small" lines4 compact "$out/grid-lines.rgba" 1
-"$out/zsr" "$out/shaders" ../direct15/Grid15Lite.g15 "$large" lines4 compact "$out/grid-lite.rgba" 1
+"$out/zsr" "$out/shaders" ../networks/Grid20.g20 "$small" spatial compact "$out/grid-spatial.rgba" 1
+"$out/zsr" "$out/shaders" ../networks/Grid20.g20 "$small" lines4 compact "$out/grid-lines.rgba" 1
+"$out/zsr" "$out/shaders" ../networks/Grid15Lite.g15 "$large" lines4 compact "$out/grid-lite.rgba" 1
 ```
 
 Use `lines4` for independent motion or `lines4-bridge` with a matching
@@ -39,7 +39,7 @@ it off unless stated. Use `wall-compact` for resident wall-clock timing.
 
 ## How it works
 
-The other [direct cores](../docs/pipeline.md#spatial-correction) pack 2 × 2 pixels before the first convolution. Here all hidden features stay on the **original input grid**. A one-pixel shift moves those features by one pixel. This avoids learning four different alignments for every hidden feature. At 1.5× the final layer still needs the parity of the two-pixel cell.
+The other [direct cores](../docs/offline-pipeline.md#spatial-correction) pack 2 × 2 pixels before the first convolution. Here all hidden features stay on the **original input grid**. A one-pixel shift moves those features by one pixel. This avoids learning four different alignments for every hidden feature. At 1.5× the final layer still needs the parity of the two-pixel cell.
 
 * Take display-space Rec.709 luma differences against the central sample in each 3 × 3 neighborhood. The trainer subtracts the first kernel's mean. Subtracting the center color before conversion to half in the shader keeps flat interiors flat.
 * Each hidden output has eight channels with learned negative slopes and no bias. Store two RGBA16F planes, ping-pong between layers, clamp each layer at its own edge.
@@ -98,7 +98,7 @@ RTX 5080, Vulkan timestamps in microseconds, compact convolution, `--packed-cont
 Both Grid sizes and both Lite variants beat the corresponding stock spatial and total medians in every paired round. Full Grid reduces total median by 7.3% at 540p and 2.4% at 720p. Lite reduces it by 10.8% and 8.9%. At 720p the extra 7.48 MiB remains even with Lite. The runner allocates both feature buffers for all four models in the Grid family. Driver memory outside explicit allocations is unmeasured.
 
 ```sh
-"$out/zsr" --packed-controller "$out/shaders" ../direct15/Grid15.g15 "$large" lines4 compact - 5
+"$out/zsr" --packed-controller "$out/shaders" ../networks/Grid15.g15 "$large" lines4 compact - 5
 ```
 
 ### Implementation checks

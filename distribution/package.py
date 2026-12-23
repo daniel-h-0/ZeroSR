@@ -19,7 +19,7 @@ SHADERS = ("live lab crossing sweep grid history lines turn recurrent_camera rec
 def bundle(platform, build, shaders, output):
     files = {"README.md": ROOT / "distribution" / (platform + ".md")}
     for name in MODELS:
-        files[name] = ROOT / "direct15" / name
+        files[name] = ROOT / "networks" / name
     if platform == "windows":
         arena = ROOT / "build" / "arena"
         files["Arena.md"] = arena / "README.md"

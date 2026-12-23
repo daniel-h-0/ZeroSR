@@ -407,7 +407,7 @@ def measure(args, root, shape):
     if motion.stat().st_size != 5*7392:
         raise RuntimeError("incomplete publication")
     truth, mask = scene(1080, shape)
-    model = Path(__file__).resolve().parents[1] / "direct15/Grid15Lite.g15"
+    model = Path(__file__).resolve().parents[1] / "networks/Grid15Lite.g15"
     scores = {}
     cache = ["--pipeline-cache", args.pipeline_cache] if args.pipeline_cache is not None else []
     for profile in ("spatial", "lines4", "lines4-bridge", "lines-checked"):

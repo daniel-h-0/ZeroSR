@@ -1,18 +1,18 @@
-# ZeroSR frame reconstruction
+# The offline reconstruction: a worked example
 
-> The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0. This is the reconstruction in this repository; DroidDeck uses a [different temporal stage](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md).
+> **This is the offline reconstruction ("Lines"), for recorded frames without jitter. No DroidDeck release runs it.** For the temporal stage on a device read [How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/TEMPORAL.md). The images and hashes use [arena v0.1.0](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). [Lines 2 and Lines 3 results](progress/README.md) use v0.2.0.
 
-[Overview](../README.md) · [Inside the pipeline](pipeline.md) · [Comparing new models](experiments.md) · [Arena](../tools/arena/README.md)
+[Overview](../README.md) · [Inside the pipeline](offline-pipeline.md) · [Comparing new models](comparing-networks.md) · [Arena](../tools/arena/README.md)
 
 The diagonal rope in this OpenMW scene is narrower than a pixel in parts of the 540p input. As the camera turns, some sample positions fall on the rope and others on the sky. The input shows a series of dots along the diagonal.
 
 **Input** · 80 × 28 crop from a 960 × 540 frame
 
-<img src="rope-input.png" width="480" alt="The top diagonal to the figure breaks into dots in the low-resolution input." />
+<img src="figures/rope-input.png" width="480" alt="The top diagonal to the figure breaks into dots in the low-resolution input." />
 
 **Reference** · independent 4K render reduced to 1080p
 
-<img src="rope-ref.png" width="480" alt="The same diagonal forms a thin, almost continuous rope against the sky." />
+<img src="figures/rope-ref.png" width="480" alt="The same diagonal forms a thin, almost continuous rope against the sky." />
 
 ZeroSR uses the current and earlier color frames, with optional motion estimates from ZeroFG. It needs no future frame, depth buffer, camera angles or changes to the game’s sampling pattern. Only the scoring step uses the reference.
 
@@ -20,7 +20,7 @@ ZeroSR uses the current and earlier color frames, with optional motion estimates
 
 **Spatial only** · ZeroSR20 · 18.47 RGB error
 
-<img src="rope-spatial.png" width="480" alt="The single-frame upscale resolves the figure but leaves the rope in segments." />
+<img src="figures/rope-spatial.png" width="480" alt="The single-frame upscale resolves the figure but leaves the rope in segments." />
 
 The Catmull–Rom filter interpolates red, green and blue between neighboring pixels. A small network predicts a brightness correction from the input and adds it to all three channels.
 
@@ -45,15 +45,15 @@ Each run ends on frame 21 of the Ebonheart turn. Only the starting frame changes
 
 **Two real frames** · 20–21 · 15.04 RGB error
 
-<img src="rope-two.png" width="480" alt="With one earlier view the gaps shrink, but the top rope still breaks near the figure." />
+<img src="figures/rope-two.png" width="480" alt="With one earlier view the gaps shrink, but the top rope still breaks near the figure." />
 
 **Four real frames** · 18–21 · 13.30 RGB error
 
-<img src="rope-four.png" width="480" alt="After three earlier views the diagonal extends farther down to the figure." />
+<img src="figures/rope-four.png" width="480" alt="After three earlier views the diagonal extends farther down to the figure." />
 
 **Played from the start** · 0–21 · 12.60 RGB error
 
-<img src="rope-warm.png" width="480" alt="The long replay connects more of the diagonal, leaving uneven thickness." />
+<img src="figures/rope-warm.png" width="480" alt="The long replay connects more of the diagonal, leaving uneven thickness." />
 
 | First frame | Frames through 21 | RGB error ↓ |
 |---|---:|---:|
@@ -65,7 +65,7 @@ Each run ends on frame 21 of the Ebonheart turn. Only the starting frame changes
 
 On the first frame, Lines matched the spatial model across the image. The last two runs share the same four most recent inputs, yet their errors differ. Earlier frames still affect the previous reconstruction and other stored state. Restarting the replay resets all of that state together.
 
-The score is root mean square RGB error in the crop, on a 0–255 scale. Lower is better. The crop was selected for a large local difference. [Replay procedure](pipeline.md#ebonheart-replay-procedure) · [Full results](results.md)
+The score is root mean square RGB error in the crop, on a 0–255 scale. Lower is better. The crop was selected for a large local difference. [Replay procedure](offline-pipeline.md#ebonheart-replay-procedure) · [Full results](offline-results.md)
 
 ## RGB values at two adjacent pixels
 
@@ -82,7 +82,7 @@ At **(1079, 583)**, one pixel diagonally above and to the left, the reference gr
 
 **Lines with Detail** · same frame · 13.00
 
-<img src="rope-ly49.png" width="480" alt="The optional finish emphasizes local contrast along the rope and the figure." />
+<img src="figures/rope-ly49.png" width="480" alt="The optional finish emphasizes local contrast along the rope and the figure." />
 
 The `+` in `lines+` enables Detail. The pass increases local contrast and slightly increases error in this crop. ZeroSR saves the reconstruction before this pass for the next frame.
 
@@ -92,15 +92,15 @@ The two ropes are closer together in frame 16. Lines fills part of the gap with 
 
 **Pivot 2 with Detail** · 6.35
 
-<img src="pair-pc20.png" width="480" alt="Two sloping cables with a clear band of pale sky between them." />
+<img src="figures/pair-pc20.png" width="480" alt="Two sloping cables with a clear band of pale sky between them." />
 
 **Lines with Detail** · 9.78
 
-<img src="pair-ly49.png" width="480" alt="Dark flecks appear in the narrow gap between the cables." />
+<img src="figures/pair-ly49.png" width="480" alt="Dark flecks appear in the narrow gap between the cables." />
 
 **Reference**
 
-<img src="pair-ref.png" width="480" alt="Two thin parallel ropes remain separate." />
+<img src="figures/pair-ref.png" width="480" alt="Two thin parallel ropes remain separate." />
 
 The [Balmora HUD comparison](gallery.md#pivot-2-vs-lines-with-detail-enabled) measures both reconstruction error and changes in that error between frames.
 
@@ -111,4 +111,4 @@ The [Balmora HUD comparison](gallery.md#pivot-2-vs-lines-with-detail-enabled) me
 3. Press **F** to freeze the result. Hold **Q** to display side B. Toggle **D** to compare the same frame with and without Detail.
 4. Resume with **F**. Toggle **B** for camera fitting or **M** for temporal processing. Change one setting at a time and allow the history to rebuild.
 
-[Raw replay](../tools/arena/README.md#raw-rgba8-replay) · [Spatial correction](pipeline.md#spatial-correction)
+[Raw replay](../tools/arena/README.md#raw-rgba8-replay) · [Spatial correction](offline-pipeline.md#spatial-correction)

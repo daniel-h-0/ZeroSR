@@ -8,7 +8,7 @@ The upscaler can start its search with a motion field from Neuron+. The producer
 
 [Neuron+ mode 69](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/mode-69-clock/docs/algorithm.md#mode-69-source-timing) can move an intermediate image when the camera accelerates. The motion between two real inputs stays the same. Advance the clock once in the producer. Only real endpoints enter ZeroSR history.
 
-[The host test](../../check_neuron_pair.cpp) compares six diagonal steps spaced 16.0 to 17.0 ms apart. It compares complete records from fresh estimates and timed renders reusing the preceding input. It redraws with the correction disabled to verify a difference in generated pixels. Build the adapter and this check with the matching [Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/mode-69-clock/bench/resident/adaptive). With older headers the clock test is skipped and the exporter rejects modes beyond the compiled range.
+[The host test](../../shared_motion/check_neuron_pair.cpp) compares six diagonal steps spaced 16.0 to 17.0 ms apart. It compares complete records from fresh estimates and timed renders reusing the preceding input. It redraws with the correction disabled to verify a difference in generated pixels. Build the adapter and this check with the matching [Neuron+ headers](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/mode-69-clock/bench/resident/adaptive). With older headers the clock test is skipped and the exporter rejects modes beyond the compiled range.
 
 ### Fixed camera rolls
 
@@ -36,7 +36,7 @@ The output includes hashes of the real inputs, reference, records and prediction
 
 ## Modes 66 to 68
 
-[Scores and hashes](motion-68.json) · [Motion adapter](../../neuron_motion.cpp) · [Camera fixtures](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack)
+[Scores and hashes](motion-68.json) · [Motion adapter](../../shared_motion/neuron_motion.cpp) · [Camera fixtures](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/bench/resident/adaptive/stack)
 
 A more accurate camera estimate can have little effect on the upscaled image. In grid case 24, the camera rolls 32.66° between frames 3 and 4. Mode 66 asked ZeroSR to reset. Modes 67 and 68 supplied a camera field. All four Lines 4 runs, including independent motion, produced identical RGB bytes over seven frames. In Neuron+ itself the error of the generated midpoint fell from 47.43 to 6.16 levels per RGB channel. ZeroSR consumes the motion record and real inputs only.
 
@@ -265,7 +265,7 @@ Modes 62 and 63 changed 240 of 816 records, all on rolls. Their miss counts matc
 
 ### Game replays
 
-Each clip used 24 real 720p frames. Exclude four startup frames and a four-pixel border. Pool RGB squared error per clip before averaging PSNR across clips. The main reference is a separate 4K render reduced to 1080p. The native reference is a separate 1080p render. The [Sintel15](../../direct15/SINTEL.md) runs replace only the spatial model.
+Each clip used 24 real 720p frames. Exclude four startup frames and a four-pixel border. Pool RGB squared error per clip before averaging PSNR across clips. The main reference is a separate 4K render reduced to 1080p. The native reference is a separate 1080p render. The [Sintel15](../../networks/SINTEL.md) runs replace only the spatial model.
 
 | Set and model | Independent dB | Mode 62 dB | Mode 63 dB | Native independent dB | Native mode 63 dB |
 |---|---:|---:|---:|---:|---:|

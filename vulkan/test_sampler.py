@@ -9,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-with patch.object(sys, "path", [str(ROOT / "direct15"), str(ROOT), *sys.path]):
+with patch.object(sys, "path", [str(ROOT / "networks"), str(ROOT), *sys.path]):
     import check
     from vulkan.verify import byte_cubic, direct_sampler
 

@@ -9,7 +9,7 @@ accepts only 540p or 720p input and always outputs 1080p.
 
 ## Android resolution controls
 
-In [DroidDeck Zero 04](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04) (or [Zero 03](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03)) choose **75%** or **Custom %** under Follow
+In [DroidDeck Zero 06](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-06) (any release since Zero 03) choose **75%** or **Custom %** under Follow
 screen or game resolution. Choose Grid Lite, Grid Full or NPU SR for ZeroSR. Use one
 resolution control at a time. The in-game FSR/DLSS replacement and the
 Neuron+ frame generator have independent sizing rules. A game's own mode can
@@ -112,9 +112,9 @@ the requested scale. The original model credit and terms are in [NOTICE](NOTICE.
 
 ## Reproduction and limits
 
-Run from `direct15/` with Python 3.10+ and NumPy. The byte plans and
+Run from `networks/` with Python 3.10+ and NumPy. The byte plans and
 archived-frame comparisons also use Pillow. These checks load the
-[checked-in head](grid_continuous.h) used by Zero 03 and Zero 04.
+[checked-in head](grid_continuous.h) that every release since Zero 03 uses.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
@@ -359,7 +359,7 @@ per process. At all 11 sizes the final feature planes matched across
 each A/B pair in this run and a shorter repeat. The 720p fixed graph
 also matched. At 75% of 4K, the new median round trip leaves less than
 2 ms of a 60 fps frame budget. Its p95 was 17.326 ms.
-See the [worker protocol and results](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/suite/HTP.md#continuous-grid-lite-on-thor)
+See the [worker protocol and results](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/measurements/HTP.md#continuous-grid-lite-on-thor)
 for measured percentiles, test data and startup times. Timings exclude
 Vulkan reconstruction, frame generation and presentation. The v81
 graph passed offline compilation only.
@@ -389,7 +389,7 @@ mean absolute error and peak of two. These timings exclude presentation.
 
 ### Skyrim at 75% on the Thor, 20 December 2026
 
-> These runs predate the TSR and the accumulator of 21 December. DroidDeck's [temporal stage has changed since](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md).
+> These runs predate the TSR and the accumulator of 21 December. DroidDeck's [temporal stage has changed since](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/TEMPORAL.md).
 
 A diagnostic build switched between the original and precomputed
 continuous Grid Lite output heads in one game session. The swapchain

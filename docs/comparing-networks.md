@@ -1,8 +1,8 @@
-# Upscaler evaluation with ZeroSR
+# Comparing your own network
 
 > For controlled comparisons, [export the cut decisions and test an external model](../comparison/README.md). To compare the history filters, run `lines3` and `lines4` with Detail off and keep the spatial model fixed. Use `lines2` to reproduce the earlier baseline.
 
-[Reconstruction example](how-it-works.md) · [Pipeline](pipeline.md) · [Measurements](results.md) · [Windows arena](../tools/arena/README.md)
+[Reconstruction example](offline-reconstruction.md) · [Pipeline](offline-pipeline.md) · [Measurements](offline-results.md) · [Windows arena](../tools/arena/README.md)
 
 Run the candidate model on a held-out clip in its own framework. The Windows arena can replay the predictions through ZeroSR’s motion and history code without a shader port.
 
@@ -11,7 +11,7 @@ Run the candidate model on a held-out clip in its own framework. The Windows are
 | Topic | Implementation and results |
 |---|---|
 | Optional FSRCNNX comparison | The [portable build](../tools/arena/package.ps1#L14-L25) contains the ZeroSR, Sintel, Grid and Grid Lite models. FSRCNNX appears as an optional comparison, including the `spatial` rows in [streams.json](streams.json). |
-| Direct model training | We fitted the two compact networks to [ArtCNN predictions and supersampled synthetic targets](../direct15/NOTICE.txt). Training used synthetic scenes and procedural patches. The 2× fit also targeted gradients and consistency under a one-pixel shift. These are single-frame networks. |
+| Direct model training | We fitted the two compact networks to [ArtCNN predictions and supersampled synthetic targets](../networks/NOTICE.txt). Training used synthetic scenes and procedural patches. The 2× fit also targeted gradients and consistency under a one-pixel shift. These are single-frame networks. |
 | Temporal training | The temporal controllers learn from synthetic histories. The Lines fit used saved Pivot reconstructions, motion and real sample positions from the renderer. Its training examples predict one update with a supplied history. At runtime, each reconstruction affects the next frame. |
 | Training through successive predictions | Training through a sequence lets the loss reflect how a prediction influences later predictions. It tests a different idea from fitting one update against fixed histories. Compare repeated inference over long clips to expose drift. |
 | Spatial and temporal accuracy | The controller learned the error patterns of the direct cores. A different spatial model can change which details it should keep. Compare single frames, then apply the same controller, then consider adapting it. |
@@ -52,9 +52,9 @@ The [field export](../tools/arena/core_lab.h#L277-L304) can supply a second moti
 .\live.exe --sr-field .\clip 540 lines ZeroSR20.z20
 ```
 
-`clip\lines\ZeroSR20.field.f32` contains one record per adjacent pair, starting with frame 1 looking into frame 0. Each record has 16 little-endian float32 camera values followed by a row-major grid of four float32 values per 4 × 4 input cell. At 540p that's 240 × 135 cells and 518,464 bytes per pair. [The shader](../history.hlsl#L889-L892) stores backward X and Y in input pixels, a local matching error and the squared length of the final vector. The last two values are diagnostics. Neither is an occlusion mask.
+`clip\lines\ZeroSR20.field.f32` contains one record per adjacent pair, starting with frame 1 looking into frame 0. Each record has 16 little-endian float32 camera values followed by a row-major grid of four float32 values per 4 × 4 input cell. At 540p that's 240 × 135 cells and 518,464 bytes per pair. [The shader](../shaders/history.hlsl#L889-L892) stores backward X and Y in input pixels, a local matching error and the squared length of the final vector. The last two values are diagnostics. Neither is an occlusion mask.
 
-For a 2× prediction, interpolate the field at the corresponding pixel centers and double both displacement components before sampling the previous 1080p prediction. Test a known horizontal shift to check sign and units. This is the **refined ZeroSR field**. The optional [coarse ZeroFG records](pipeline.md#zerofg-motion-records) have a different layout and resolution.
+For a 2× prediction, interpolate the field at the corresponding pixel centers and double both displacement components before sampling the previous 1080p prediction. Test a known horizontal shift to check sign and units. This is the **refined ZeroSR field**. The optional [coarse ZeroFG records](offline-pipeline.md#zerofg-motion-records) have a different layout and resolution.
 
 ### Training crop size and motion coverage
 
@@ -78,7 +78,7 @@ This test measures geometric access to a previous sample on one turn, one frame 
 
 - **Data.** Keep entire games or routes aside. Identify native low-resolution renders, filtered reductions and video-derived pairs separately. Record frame range, hashes, input antialiasing and reference construction.
 - **Quality.** Use the same target, crop, color space and warm-up for every method. Report luma and RGB scores separately. Keep startup and cut recovery visible alongside steady-state scores.
-- **Stability.** State whether the metric follows motion or uses fixed screen coordinates. For a masked, motion-aligned score, sum the weighted errors and divide by the sum of valid weights. Report valid coverage too. A zero-weight region supplies no evidence. The [screen-space HUD metric](results.md#crop-coordinates-and-references) uses fixed coordinates.
+- **Stability.** State whether the metric follows motion or uses fixed screen coordinates. For a masked, motion-aligned score, sum the weighted errors and divide by the sum of valid weights. Report valid coverage too. A zero-weight region supplies no evidence. The [screen-space HUD metric](offline-results.md#crop-coordinates-and-references) uses fixed coordinates.
 - **Failure cases.** Check thin wires against the sky, gaps between parallel wires, disappearing subtitles, moving foregrounds, sudden stops and newly visible backgrounds. Save examples of both gains and regressions.
 - **Cost.** Count motion, inference, conversion, synchronization and the finish. Separate resident GPU timings from end-to-end time. A recurrent first layer may have to wait for motion that the current spatial pass can overlap.
 

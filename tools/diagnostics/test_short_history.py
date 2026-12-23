@@ -12,7 +12,7 @@ SRC = Path(__file__).resolve().parents[2]
 
 class Projection(unittest.TestCase):
     def test_packed_second_moments(self):
-        path = (SRC / "recurrent.hlsl").read_text(encoding="utf-8")
+        path = (SRC / "shaders/recurrent.hlsl").read_text(encoding="utf-8")
         for line in ("m.j2.y=16.-radius*m.jacobian.x-m.j2.x;",
                      "m.b2.y=m.sum.x-radius*m.brightness.x-m.b2.x;",
                      "m.a2.y=16.-m.sum.y-radius*m.attenuation.x-m.a2.x;",

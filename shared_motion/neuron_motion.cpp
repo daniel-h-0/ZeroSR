@@ -1,5 +1,5 @@
 // Offline adapter only. Link no frame generator code into the live viewer.
-// Build on the host with g++ -std=c++17 -O3 -I"$FG" -pthread neuron_motion.cpp -o neuron_motion
+// Build on the host with g++ -std=c++17 -O3 -I"$FG" -pthread shared_motion/neuron_motion.cpp -o neuron_motion
 // Usage: neuron_motion [48 or 52..71] < input.rgba > motion.bin
 #include "neuron_pair.h"
 #include <cstdio>

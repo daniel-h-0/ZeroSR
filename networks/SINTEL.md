@@ -17,7 +17,7 @@ The [OpenMW viewer](https://github.com/daniel-h-0/ZeroSR/releases/download/arena
 
 ## Replay
 
-From the source checkout’s `direct15` directory, use the Windows replay executable with its normal shader and stock models. Each clip must contain `input.rgba`. Use clean clip output folders. Add a plus sign to the profile name for Detail.
+From the source checkout’s `networks` directory, use the Windows replay executable with its normal shader and stock models. Each clip must contain `input.rgba`. Use clean clip output folders. Add a plus sign to the profile name for Detail.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path "$small\cores","$clip\cores" | Out-Null
@@ -72,7 +72,7 @@ The 720p time difference is inside run variation. These timestamps cover the GPU
 
 **Sintel © copyright Blender Foundation | www.sintel.org**. [Sharing terms](https://durian.blender.org/sharing/) and [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Xiph source PNGs](https://media.xiph.org/sintel/sintel-4k-png/). Only trained coefficients are included. Keep the pictures, sampled patches and intermediate checkpoints outside the source tree.
 
-From the source checkout’s `direct15` directory, use NumPy and Pillow for preparation, plus a CUDA PyTorch build for the fit. The tested training environment was Linux with PyTorch 2.8.0+cu128. Use fresh destination directories. The first command only prints a list. Supply the specified images as eight-digit PNG names in one directory or in `train/w1500/`, `train/w1780/` and the corresponding training and validation subdirectories.
+From the source checkout’s `networks` directory, use NumPy and Pillow for preparation, plus a CUDA PyTorch build for the fit. The tested training environment was Linux with PyTorch 2.8.0+cu128. Use fresh destination directories. The first command only prints a list. Supply the specified images as eight-digit PNG names in one directory or in `train/w1500/`, `train/w1780/` and the corresponding training and validation subdirectories.
 
 ```sh
 python -I sintel.py list

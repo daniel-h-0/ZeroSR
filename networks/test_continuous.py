@@ -13,7 +13,7 @@ except ImportError:
 SRC = Path(__file__).resolve().parents[1]
 if np is not None:
     with patch.object(sys, "path", [str(SRC), *sys.path]):
-        from direct15 import continuous as c, check_continuous as check, render_grid
+        from networks import continuous as c, check_continuous as check, render_grid
 
 
 @unittest.skipIf(np is None, "needs NumPy")
@@ -122,7 +122,7 @@ class ByteFeatures(unittest.TestCase):
         if importlib.util.find_spec("PIL") is None:
             self.skipTest("QNN lab needs Pillow")
         with patch.object(sys, "path", [str(SRC), *sys.path]):
-            from direct15 import continuous_int8 as q8
+            from networks import continuous_int8 as q8
         rng = np.random.default_rng(384)
         with tempfile.TemporaryDirectory() as temp:
             for name in c.TRUNKS:

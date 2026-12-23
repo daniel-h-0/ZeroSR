@@ -29,7 +29,7 @@ def check(exe, shaders, source, neuron=None):
             raw = b"".join(row[i:i+w*4] * height for i in (0, 8, 20))
             (root / "input.rgba").write_bytes(raw)
             for name in (f"Grid{code}.g{code}", f"Grid{code}Lite.g{code}", f"ZeroSR{code}.z{code}"):
-                model = source / "direct15" / name
+                model = source / "networks" / name
                 for mode in ("spatial", "lines4", "lines4+"):
                     dest = root / "out.rgba"
                     subprocess.run([exe, shaders, model, root, mode, "compact", dest, "1"],
