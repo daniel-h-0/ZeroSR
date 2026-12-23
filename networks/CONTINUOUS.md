@@ -9,7 +9,7 @@ accepts only 540p or 720p input and always outputs 1080p.
 
 ## Android resolution controls
 
-In [DroidDeck Zero 07](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-07) (any release since Zero 03) choose **75%** or **Custom %** under Follow
+In [DroidDeck Zero 08](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-08) (any release since Zero 03) choose **75%** or **Custom %** under Follow
 screen or game resolution. Choose Grid Lite, Grid Full or NPU SR for ZeroSR. Use one
 resolution control at a time. The in-game FSR/DLSS replacement and the
 Neuron+ frame generator have independent sizing rules. A game's own mode can
