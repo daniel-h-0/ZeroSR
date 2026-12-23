@@ -40,14 +40,14 @@ Every network predicts only a correction of brightness for a plain upscale of th
 
 | Network | Files | When to use it | Measured |
 | --- | --- | --- | --- |
-| **Grid Lite** | `Grid20Lite.g20`, `Grid15Lite.g15` | The default on the GPU in DroidDeck. Least GPU time | Beat stock on 57 of 87 comparisons. Fastest of the three [builds tested on a PC](docs/progress/rc1/README.md#desktop-timings) |
-| **Grid** (Full) | `Grid20.g20`, `Grid15.g15` | Scenery and fine texture | Beat stock on [87 of 87](docs/progress/rc1/README.md), by 0.108 dB on average |
-| **Stock** | `ZeroSR20.z20`, `ZeroSR15.z15` | What the NPU runs for 540p and 720p to 1080p. Also for translucent text | Lowest error near the lower compass in [eight inputs](docs/progress/grid/README.md) |
-| **Sintel** | `Sintel20.z20`, `Sintel15.z15` | A smaller 540p network | [597 million multiply-adds](networks/SINTEL.md) fewer than stock per 540p frame |
+| **Grid Lite** | `Grid20Lite.g20`, `Grid15Lite.g15` | The default on the GPU in DroidDeck. Least GPU time | Closer to the true picture than the stock network in 57 of 87 test clips. Fastest of the three [builds tested on a PC](docs/progress/rc1/README.md#desktop-timings) |
+| **Grid** (Full) | `Grid20.g20`, `Grid15.g15` | Scenery and fine texture | Closer than stock in [87 of 87](docs/progress/rc1/README.md), by 0.108 dB on average |
+| **Stock**, the original network | `ZeroSR20.z20`, `ZeroSR15.z15` | What the NPU runs for 540p and 720p to 1080p. On a PC also for translucent text | Lowest error around translucent lettering in [eight inputs](docs/progress/grid/README.md) |
+| **Sintel** | `Sintel20.z20`, `Sintel15.z15` | Trained on frames of the film *Sintel*. The 540p one is smaller than stock | [597 million multiply-adds](networks/SINTEL.md) fewer per 540p frame |
 
 20 in a name means 2 × (540p to 1080p), 15 means 1.5 × (720p to 1080p). For [other ratios](networks/CONTINUOUS.md) Grid's last layer is computed for the
-sizes in use. The 87 cases are OpenMW and OpenArena, native 1080p, offline reconstruction with Detail off. In the separate compass test Grid raised the error on
-translucent lettering in all eight inputs, so check menus and subtitles as well as scenery.
+sizes in use. The 87 clips are from OpenMW and OpenArena and were scored on a PC with the offline reconstruction, not with the accumulator that DroidDeck runs. In a separate
+test with a translucent compass, Grid raised the error on its lettering in all eight inputs, so check menus and subtitles as well as scenery.
 
 ## Where to start
 
