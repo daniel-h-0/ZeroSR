@@ -21,9 +21,9 @@ def replace_once(text, old, new):
 
 
 def source(src):
-    lab = (src / "lab.hlsl").read_text(encoding="utf-8")
-    live = (src / "live.hlsl").read_text(encoding="utf-8")
-    his = (src / "history.hlsl").read_text(encoding="utf-8")
+    lab = (src / "shaders" / "lab.hlsl").read_text(encoding="utf-8")
+    live = (src / "shaders" / "live.hlsl").read_text(encoding="utf-8")
+    his = (src / "shaders" / "history.hlsl").read_text(encoding="utf-8")
     # Limit the compilation unit to motion, interpolation and reconstruction.
     # The optional upscalers and the test renderer have no dependencies here.
     text = "\n".join(
@@ -88,10 +88,10 @@ def source(src):
 
 def half_controller(src, text):
     """Only narrow vector math in generated MLPs, including the activations."""
-    text = replace_once(text, '#include "lines.hlsl"', (src / "lines.hlsl").read_text(encoding="utf-8"))
+    text = replace_once(text, '#include "lines.hlsl"', (src / "shaders" / "lines.hlsl").read_text(encoding="utf-8"))
     for name in ("phase", "matched", "line"):
         header = name + "_weights.hlsl"
-        block = (src / header).read_text(encoding="utf-8")
+        block = (src / "shaders" / header).read_text(encoding="utf-8")
         block = re.sub(r"\bfloat([234])\b", r"half\1", block)
         block = block.replace("max(0, ", "max(half(0), ")
         if "half4 " not in block or "max(half(0), " not in block or re.search(r"\bfloat\w*\b", block):
@@ -99,8 +99,8 @@ def half_controller(src, text):
         text = replace_once(text, f'#include "{header}"', block)
     # The generated projection can narrow independently of the sampling
     # code. The packed build selects additional conversions in HLSL.
-    text = replace_once(text, '#include "recurrent.hlsl"', (src / "recurrent.hlsl").read_text(encoding="utf-8"))
-    block = (src / "recurrent_weights.hlsl").read_text(encoding="utf-8")
+    text = replace_once(text, '#include "recurrent.hlsl"', (src / "shaders" / "recurrent.hlsl").read_text(encoding="utf-8"))
+    block = (src / "shaders" / "recurrent_weights.hlsl").read_text(encoding="utf-8")
     block = re.sub(r"\bfloat4\b", "half4", block)
     block = block.replace("0.2 * ", "half(0.2) * ").replace("+ 0.5)", "+ half(0.5))")
     if (block.count("void project") != 21 or "saturate(half(0.2) * " not in block
@@ -325,7 +325,7 @@ def build(src, out, dxc, validator):
             "-O3",
             "-Wno-for-redefinition",
             "-I",
-            str(src),
+            str(src / "shaders"),
         ]
         if half or controller:
             common.append("-enable-16bit-types")

@@ -1,10 +1,10 @@
 # Lines 4 stroke filter
 
-[Reconstruction pipeline](../docs/pipeline.md) · [Training set](../docs/experiments.md#thin-stroke-training-data) · [Arena 0.10.0 results](../docs/progress/steering/README.md)
+[Reconstruction pipeline](../docs/offline-pipeline.md) · [Training set](../docs/comparing-networks.md#thin-stroke-training-data) · [Arena 0.10.0 results](../docs/progress/steering/README.md)
 
 ## Direction and contrast
 
-A thin wire and the gap between two wires can look alike within a few pixels. In Arena 0.9.0 a small change could make the filter switch its decision about which direction to follow or which side was foreground. In 0.10.0 the [display pass](../history.hlsl#L2159-L2259) gives the [stroke filter](../stroke_weights.hlsl) the gradient tensor and all 25 brightness samples. The filter can use both directions when the measurements are close.
+A thin wire and the gap between two wires can look alike within a few pixels. In Arena 0.9.0 a small change could make the filter switch its decision about which direction to follow or which side was foreground. In 0.10.0 the [display pass](../shaders/history.hlsl#L2159-L2259) gives the [stroke filter](../shaders/stroke_weights.hlsl) the gradient tensor and all 25 brightness samples. The filter can use both directions when the measurements are close.
 
 1. Subtract the midpoint of the brightest and darkest samples. Normalize by half the local range with a six-level floor on the full range.
 2. Form 12 pairs of neighbors across the center. Compute their means and absolute differences before blending the horizontal and vertical responses and the two diagonal responses. Compare the peaks and sums on the two arms of each line. When only one arm has a strong peak, the stroke may end here.

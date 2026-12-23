@@ -1,6 +1,6 @@
 # Grid and Grid Lite on OpenMW
 
-[**Download the offline viewer**](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Windows replay kit](../../../tools/grid/README.md) · [Model design and training](../../../direct15/GRID.md) · [Measurements](measurements.json)
+[**Download the offline viewer**](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Windows replay kit](../../../tools/grid/README.md) · [Model design and training](../../../networks/GRID.md) · [Measurements](measurements.json)
 
 Grid improved full-frame quality on six of eight inputs against native 1080p. The translucent compass was less accurate on **all eight**. On HUD at 540p, for example, full-frame PSNR rose by 0.244 dB while the error around the compass increased from 21.90 to 23.22 levels.
 
@@ -25,7 +25,7 @@ PSNR columns show changes from stock in dB. Positive values mean lower squared e
 | Squall | 540p | +0.005 | −0.043 | −0.012 | −0.056 | 18.47 | 19.36 | 19.28 |
 | Squall | 720p | +0.173 | +0.096 | +0.126 | +0.048 | 8.60 | 8.94 | 8.92 |
 
-Average each input equally. Grid gained 0.070 dB against native and 0.033 dB against reduced 4K. Grid Lite gained 0.033 dB against native and lost 0.010 dB against reduced 4K. The stock, Grid and Lite lower compass errors averaged 13.60, 14.31 and 14.32. These short runs include two copies of a moving compass. The [larger desktop study](../../../direct15/GRID.md#desktop-results-on-native-renders) covers different scenes, filters and input conditions.
+Average each input equally. Grid gained 0.070 dB against native and 0.033 dB against reduced 4K. Grid Lite gained 0.033 dB against native and lost 0.010 dB against reduced 4K. The stock, Grid and Lite lower compass errors averaged 13.60, 14.31 and 14.32. These short runs include two copies of a moving compass. The [larger desktop study](../../../networks/GRID.md#desktop-results-on-native-renders) covers different scenes, filters and input conditions.
 
 ## Measurement procedure
 

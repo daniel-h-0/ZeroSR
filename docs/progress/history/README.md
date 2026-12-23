@@ -39,7 +39,7 @@ The wires in frame 5 are a local regression on the same route. The point highlig
 
 For a pixel with only two or three useful views, the old shader compared two 2 × 2 averages. Crossing a texel boundary replaces an entire column or row in the older square. A sample with very little influence on the projected color could therefore change the decision to trust history.
 
-[The new shader](../../../recurrent.hlsl) interpolates the older brightness residual at the projected point. As a column leaves the footprint, its weight falls to zero. After two trusted frame pairs, it accepts a brightness within the current patch’s range, subject to checks for poor motion and color disagreement. At startup or after a cut, it uses the mean and a stricter color check. An occupied buffer can still contain part of the last shot.
+[The new shader](../../../shaders/recurrent.hlsl) interpolates the older brightness residual at the projected point. As a column leaves the footprint, its weight falls to zero. After two trusted frame pairs, it accepts a brightness within the current patch’s range, subject to checks for poor motion and color disagreement. At startup or after a cut, it uses the mean and a stricter color check. An occupied buffer can still contain part of the last shot.
 
 The [boundary probe](../../../tools/diagnostics/README.md#sampling-boundaries) moves only the newest historical lookup by ±0.002 input pixels. This test uses **Detail on**. The viewer uses Detail off. The table below shows frame 10 of Lee at 540p, centered on (296, 522). Each crop repeats every output pixel eight times.
 

@@ -1,8 +1,8 @@
-# Pivot 2 and Lines measurements
+# The offline reconstruction: first measurements
 
-> This page and the PDF record [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). Later motion and cut handling can change stream hashes even for earlier profiles. For later comparisons see [the Arena series](progress/README.md) and [Grid with Lines 4](progress/rc1/README.md).
+> **This is the offline reconstruction ("Lines"), for recorded frames without jitter. No DroidDeck release runs it.** For the temporal stage on a device read [How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/TEMPORAL.md). This page and the PDF record [the original arena](https://github.com/daniel-h-0/ZeroSR/tree/76642c3). Later motion and cut handling can change stream hashes even for earlier profiles. For later comparisons see [the Arena series](progress/README.md) and [Grid with Lines 4](progress/rc1/README.md).
 
-[Illustrated walkthrough](how-it-works.md) · [Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
+[Illustrated walkthrough](offline-reconstruction.md) · [Phone edition](ZeroSR.pdf) · [Source and output hashes](streams.json) · [Vulkan instructions](../vulkan/README.md)
 
 The comparison lab renders the same OpenMW camera path separately at each resolution. The reference called **reduced 4K** averages each 2 × 2 block of a 3840 × 2160 render in display RGB. **Native** is a separate 1920 × 1080 render. Fine geometry can differ between the two. The upscaler receives the low-resolution frames and optional motion estimates. All images here come from *The Elder Scrolls III: Morrowind* in OpenMW.
 
@@ -65,4 +65,4 @@ A separate Windows Vulkan pass used the included runner, Lines with Detail, back
 
 Across 597,196,800 channels the mean is 0.00846. Inspect rare local differences separately. The desktop regression suite passed both sizes with fast kernels enabled. The 49 shader modules passed SPIR-V validation, and the Android arm64 variants compiled with NDK 28.2. No Android execution was part of this export check.
 
-The original headless export came from research revision `060d5184` and entered this repository in `87a15e3`. The [standalone Windows arena](../tools/README.md) followed in `5e699c2`. The [history comparison](how-it-works.md#effect-of-history-length) and [external prediction check](experiments.md#spatial-model-evaluation) use that arena on the original Ebonheart input.
+The original headless export came from research revision `060d5184` and entered this repository in `87a15e3`. The [standalone Windows arena](../tools/README.md) followed in `5e699c2`. The [history comparison](offline-reconstruction.md#effect-of-history-length) and [external prediction check](comparing-networks.md#spatial-model-evaluation) use that arena on the original Ebonheart input.

@@ -2,7 +2,7 @@
 
 Keep these builds private. The [source license](../LICENSE.md) excludes weights, derived tables and release downloads. Keep the model notice with the kit.
 
-[Windows Arena and video](windows.md) · [Android and Turnip](android.md) · [Quality and performance](../docs/progress/rc1/README.md) · [Model format](../direct15/GRID.md)
+[Windows Arena and video](windows.md) · [Android and Turnip](android.md) · [Quality and performance](../docs/progress/rc1/README.md) · [Model format](../networks/GRID.md)
 
 Both packagers use the same shader list as [the compiler](../vulkan/make.py). They verify compute entry
 points, Float16 requirements and descriptor bindings against the manifest before creating a ZIP. Keep

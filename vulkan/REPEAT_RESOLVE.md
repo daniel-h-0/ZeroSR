@@ -18,8 +18,8 @@ for h in (540, 720):
     turn = verify["yaw_frames"](h, step=.018, skyline=True)
     verify["write_cut_clip"](path / "input.rgba", turn)
 PY
-build/repeat_resolve build/shaders direct15/ZeroSR20.z20 build/cut540 540 300
-build/repeat_resolve build/shaders direct15/ZeroSR15.z15 build/cut720 720 400
+build/repeat_resolve build/shaders networks/ZeroSR20.z20 build/cut540 540 300
+build/repeat_resolve build/shaders networks/ZeroSR15.z15 build/cut720 720 400
 ```
 
 Use a fresh pair of clip directories for each build. The final argument
@@ -44,7 +44,7 @@ dispatch and read a single storage buffer. The bitwise check found
 nonzero residuals in 7 of 1,500 fixed-input dispatches and 6 of 1,500
 varying-input dispatches. All write markers passed.
 
-A later scratch test changed the [Lines 4 workgroup](../history.hlsl#L1896-L1897)
+A later scratch test changed the [Lines 4 workgroup](../shaders/history.hlsl#L1896-L1897)
 from 8×8 to 32×12. The checked-in shader still uses 8×8.
 A fence wait returned `VK_ERROR_DEVICE_LOST` and the kernel logged
 NVIDIA Xid 13 for the test process. The interrupted run is excluded.

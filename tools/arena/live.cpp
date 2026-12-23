@@ -36,9 +36,9 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "motion_pair.h"
-#include "direct15/model.h"
-#include "direct15/grid.h"
+#include "shared_motion/motion_pair.h"
+#include "networks/model.h"
+#include "networks/grid.h"
 #pragma comment(lib, "dbghelp.lib")
 
 using Microsoft::WRL::ComPtr;

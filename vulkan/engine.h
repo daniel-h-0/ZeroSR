@@ -1,6 +1,6 @@
 #pragma once
 #include "spatial.h"
-#include "motion_pair.h"
+#include "shared_motion/motion_pair.h"
 
 namespace zsr {
 namespace mp = motion_pair;

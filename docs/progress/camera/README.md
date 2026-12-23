@@ -56,6 +56,6 @@ There are seven replays of five routes. Against reduced 4K, Lee improved at both
 
 ## Camera fit
 
-The [Lines 4 camera pass](../../../turn.hlsl) starts with a geometric estimate. For a pure roll it adjusts only the angle. For a supported mixed turn, substantial roll or curvature can trigger two passes over 1,024 locations. Each pass samples within the same grid cells at different positions, with a tighter tolerance for brightness disagreement on the second pass. The [refinement](../../../recurrent_camera.hlsl) uses the two real images already available to the renderer. It does not jitter the game camera.
+The [Lines 4 camera pass](../../../shaders/turn.hlsl) starts with a geometric estimate. For a pure roll it adjusts only the angle. For a supported mixed turn, substantial roll or curvature can trigger two passes over 1,024 locations. Each pass samples within the same grid cells at different positions, with a tighter tolerance for brightness disagreement on the second pass. The [refinement](../../../shaders/recurrent_camera.hlsl) uses the two real images already available to the renderer. It does not jitter the game camera.
 
 This is a global correction. It can improve a distant surface and hurt a nearer surface at the same time. The linked [Vulkan field example](../../../vulkan/README.md#sampling-boundary-on-lee) shows how even a tiny coordinate change can select a different group of four input pixels.

@@ -13,13 +13,13 @@ Chosen on 19 December 2026. The ZeroFG lab suggested it in its notes and the rep
 
 ## What it covers
 
-Shader, C++ and Python sources, build and test scripts, and the text of the documentation, as far as the contributors wrote them. That includes the motion record format shared with ZeroFG Neuron+ (`motion_pair.h`, `neuron_pair.h` and `neuron_motion.cpp`).
+Shader, C++ and Python sources, build and test scripts, and the text of the documentation, as far as the contributors wrote them. That includes the motion record format shared with ZeroFG Neuron+ (`motion_pair.h`, `neuron_pair.h` and `neuron_motion.cpp` in [shared_motion](shared_motion)).
 
 ## What it does not cover
 
 | Material | Where | Terms |
 |---|---|---|
-| Model weights, and any table or file made from them | Wherever they are. Known examples: the `.z15`, `.z20`, `.g15` and `.g20` files in [direct15](direct15) and every `*_weights.hlsl` file | Not licensed by this file. [direct15/NOTICE.txt](direct15/NOTICE.txt) carries the Sintel and ArtCNN credits that travel with the direct models. Their terms are still to be settled. |
+| Model weights, and any table or file made from them | Wherever they are. Known examples: the `.z15`, `.z20`, `.g15` and `.g20` files in [networks](networks) and every `*_weights.hlsl` file | Not licensed by this file. [networks/NOTICE.txt](networks/NOTICE.txt) carries the Sintel and ArtCNN credits that travel with the direct models. Their terms are still to be settled. |
 | Pictures and the PDF | Every `*.png` and `*.pdf`, all under [docs](docs) | Not licensed by this file. Many show renders of a commercial game. |
 | Release downloads | The Releases page of this repository | Not licensed by this file. |
 | Anything else taken or adapted from another project | Wherever it is | That project's terms. This file licenses only what the contributors wrote. |

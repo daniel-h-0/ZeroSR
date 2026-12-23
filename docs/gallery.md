@@ -92,7 +92,7 @@ Jetty-720 · frame 9 · (36, 428). Mean absolute RGB error in this 192 × 96 reg
 
 ## Lines 4 spatial models
 
-**F6** in the [Windows arena](../tools/arena/README.md) compares the stock model on the left with the [Sintel model](../direct15/SINTEL.md) on the right. Both use Lines 4. The 540p model removes two convolution layers. The 720p model keeps the original dimensions. Both are optional.
+**F6** in the [Windows arena](../tools/arena/README.md) compares the stock model on the left with the [Sintel model](../networks/SINTEL.md) on the right. Both use Lines 4. The 540p model removes two convolution layers. The 720p model keeps the original dimensions. Both are optional.
 
 The [Arena 0.5.0 model comparison](progress/README.md#stock-and-sintel) measured a 0.065–0.087 dB gain for Sintel against reduced 4K. Seven of the 18 original crops got worse. The viewer includes separate stock vs Sintel comparisons for both Arena versions.
 
@@ -125,19 +125,19 @@ Extract the whole ZIP, then open **live.exe** for a live **Lines 2 vs Lines 3** 
 
 The [seven-page PDF](ZeroSR.pdf) covers the original Pivot 2 and Lines profiles. Both used the Detail pass.
 
-Ebonheart, frame 21. The 160 × 56 crop shows a diagonal rope at the same camera pose in all three images. Scores give root mean square RGB error against the reduced 4K reference. [Effect of history length](how-it-works.md#effect-of-history-length)
+Ebonheart, frame 21. The 160 × 56 crop shows a diagonal rope at the same camera pose in all three images. Scores give root mean square RGB error against the reduced 4K reference. [Effect of history length](offline-reconstruction.md#effect-of-history-length)
 
 **Pivot 2 + Detail** · 15.33
 
-<img src="rope-pc20.png" width="480" alt="A diagonal rope breaks into short dashes near the figure." />
+<img src="figures/rope-pc20.png" width="480" alt="A diagonal rope breaks into short dashes near the figure." />
 
 **Lines + Detail** · 13.00
 
-<img src="rope-ly49.png" width="480" alt="More of the diagonal is connected, with a few gaps remaining." />
+<img src="figures/rope-ly49.png" width="480" alt="More of the diagonal is connected, with a few gaps remaining." />
 
 **Reference** · 4K reduced to 1080p
 
-<img src="rope-ref.png" width="480" alt="A finer, continuous diagonal reaches the figure." />
+<img src="figures/rope-ref.png" width="480" alt="A finer, continuous diagonal reaches the figure." />
 
 <details>
 <summary><b>Rope separation</b> · Ebonheart, frame 16</summary>
@@ -146,15 +146,15 @@ Lines introduces speckles between the ropes. Root mean square RGB error rises fr
 
 **Pivot 2**
 
-<img src="pair-pc20.png" width="480" alt="Two near-parallel dark ropes separated by a light gap." />
+<img src="figures/pair-pc20.png" width="480" alt="Two near-parallel dark ropes separated by a light gap." />
 
 **Lines**
 
-<img src="pair-ly49.png" width="480" alt="Two dark ropes with rough pixels between them." />
+<img src="figures/pair-ly49.png" width="480" alt="Two dark ropes with rough pixels between them." />
 
 **Reference**
 
-<img src="pair-ref.png" width="480" alt="Two ropes with a narrow, clean gap." />
+<img src="figures/pair-ref.png" width="480" alt="Two ropes with a narrow, clean gap." />
 
 </details>
 
@@ -165,19 +165,19 @@ Frame 23 shows the fist icon and gold borders. The scores cover frames 4–23.
 
 **FSRCNNX 16** · single frame · 23.82
 
-<img src="hud-fsr0.png" width="468" alt="Single-frame result with bright jagged gold outlines." />
+<img src="figures/hud-fsr0.png" width="468" alt="Single-frame result with bright jagged gold outlines." />
 
 **Pivot 2** · 16.64
 
-<img src="hud-pc20.png" width="468" alt="Pivot 2 result with dark outlines on the equipment slot." />
+<img src="figures/hud-pc20.png" width="468" alt="Pivot 2 result with dark outlines on the equipment slot." />
 
 **Lines** · 10.63
 
-<img src="hud-ly49.png" width="468" alt="Lines result with a smoother outline around the fist." />
+<img src="figures/hud-ly49.png" width="468" alt="Lines result with a smoother outline around the fist." />
 
 **Reference**
 
-<img src="hud-ref.png" width="468" alt="Reference view of three bars and the equipment slots." />
+<img src="figures/hud-ref.png" width="468" alt="Reference view of three bars and the equipment slots." />
 
 Lines reduced average reconstruction error, but the mean absolute change in signed RGB error rose from 0.72 to 0.95 levels per frame.
 
@@ -187,4 +187,4 @@ Lines reduced average reconstruction error, but the mean absolute change in sign
 
 Pivot 2 fits camera rotation and local motion. Lines also checks whether real samples from several frames support a thin stroke. It reduces that influence when the foreground moves independently. A separate check keeps saturated, screen-fixed elements closer to the current frame. The optional Detail pass affects the display only.
 
-Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.236 dB at 720p** over Pivot 2 against reduced 4K. Leaving out the HUD-heavy path reduces those gains to 0.227 and 0.211 dB. Both modes used Detail. The added work cost about 0.4 ms on an RTX 5080 in a separate fast-turn test. [Measurements and caveats](results.md)
+Across nine OpenMW development paths, Lines gained **0.467 dB at 540p** and **0.236 dB at 720p** over Pivot 2 against reduced 4K. Leaving out the HUD-heavy path reduces those gains to 0.227 and 0.211 dB. Both modes used Detail. The added work cost about 0.4 ms on an RTX 5080 in a separate fast-turn test. [Measurements and caveats](offline-results.md)

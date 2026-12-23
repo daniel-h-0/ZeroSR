@@ -1,8 +1,8 @@
 #pragma once
 #include "coefficients.h"
 #include "commands.h"
-#include "direct15/grid.h"
-#include "direct15/model.h"
+#include "networks/grid.h"
+#include "networks/model.h"
 
 namespace zsr {
 constexpr unsigned X = 1920, Y = 1080;

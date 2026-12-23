@@ -20,16 +20,16 @@ compile() {
     shift
     "${CXX:-c++}" -std=c++17 -O2 -I. "$@" "$name.cpp" -o "$tmp/${name##*/}"
 }
-for name in direct15/check_model direct15/check_grid vulkan/check_coefficients vulkan/check_dma; do
+for name in networks/check_model networks/check_grid vulkan/check_coefficients vulkan/check_dma; do
     compile "$name"
     "$tmp/${name##*/}"
 done
 compile vulkan/check_replay_cache
 "$tmp/check_replay_cache" "$tmp/cache"
 if (( $# )); then
-    compile check_neuron_pair -I"$fg" -pthread
+    compile shared_motion/check_neuron_pair -I"$fg" -pthread
     "$tmp/check_neuron_pair"
-    compile neuron_motion -I"$fg" -pthread
+    compile shared_motion/neuron_motion -I"$fg" -pthread
     # Two identical 720p inputs must yield one 32-byte header and a 40x23 grid.
     head -c $((2 * 1280 * 720 * 4)) /dev/zero > "$tmp/inputs"
     "$tmp/neuron_motion" < "$tmp/inputs" > "$tmp/default"

@@ -14,11 +14,11 @@ except ImportError:
     np = None
 
 SRC = Path(__file__).resolve().parents[1]
-ROOT = SRC / "direct15"
+ROOT = SRC / "networks"
 
 if np is not None:
     with patch.object(sys, "path", [str(SRC), *sys.path]):
-        from direct15 import check, grid
+        from networks import check, grid
 
 
 @unittest.skipIf(np is None, "needs NumPy")
@@ -89,7 +89,7 @@ class Grid(unittest.TestCase):
         import json
         import torch
         with patch.object(sys, "path", [str(SRC), *sys.path]):
-            from direct15 import train_grid
+            from networks import train_grid
         with tempfile.TemporaryDirectory() as tmp, torch.random.fork_rng(devices=[]):
             torch.manual_seed(43)
             for side, depth in ((3, 6), (3, 3), (4, 5), (4, 3)):

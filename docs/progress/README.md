@@ -72,7 +72,7 @@ The [JSON](measurements.json) records the hashes, error sums and crop coordinate
 
 ## Stock and Sintel
 
-**F6** in [Arena 0.5.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.5.0) changes only the spatial model between the two sides. Both use Lines 4, independent motion and Detail off. The [Sintel models](../../direct15/SINTEL.md) learn a correction to the current frame from luma patches. The temporal stage then sees a different starting image in each history.
+**F6** in [Arena 0.5.0](https://github.com/daniel-h-0/ZeroSR/releases/tag/arena-v0.5.0) changes only the spatial model between the two sides. Both use Lines 4, independent motion and Detail off. The [Sintel models](../../networks/SINTEL.md) learn a correction to the current frame from luma patches. The temporal stage then sees a different starting image in each history.
 
 The release executable reproduced all five stock Lines 4 streams from 0.4.0 byte for byte on an RTX 5080 using D3D11. The Sintel models increased the full-frame score on each clip against both references. Changes are small. The crops show where the average misses a local loss.
 
@@ -95,7 +95,7 @@ In the 0.5.0 stock vs Sintel comparison, mean absolute RGB error decreased in 11
 | Jetty · frame 7 | ![Jetty stock](jetty-lines4.png) 3.9038 | ![Jetty Sintel](jetty-sintel.png) 3.8334 | ![Jetty reference](jetty-truth.png) |
 | Skiff · frame 11 | ![Skiff stock](skiff-lines4.png) 3.1092 | ![Skiff Sintel](skiff-sintel.png) 3.1967 | ![Skiff reference](skiff-truth.png) |
 
-The [model report](../../direct15/SINTEL.md#evidence-and-failure-cases) covers a wider set of scenes, including moving letters, cuts and multisampled input. The 540p model reduced median GPU time in a separate desktop Vulkan test. The 720p difference fell within run variation. Neither comparison measures handheld performance.
+The [model report](../../networks/SINTEL.md#evidence-and-failure-cases) covers a wider set of scenes, including moving letters, cuts and multisampled input. The 540p model reduced median GPU time in a separate desktop Vulkan test. The 720p difference fell within run variation. Neither comparison measures handheld performance.
 
 ## Lines 4 results
 
@@ -118,10 +118,10 @@ Lines 4 reduced error in 14 of 18 crops compared with Lines 3. All three Jetty f
 
 ### Motion selection and color edges
 
-1. When local motion differs from the camera estimate, [consensus](../../history.hlsl) favors one of the two vectors. A vector between them can land on a third surface.
-2. [Reconstruction](../../recurrent.hlsl) checks the variance within each earlier 2 × 2 footprint for evidence of a thin line. It also checks the current screen-space edge map at the previous sample positions to reduce HUD copies. Both steps affect history.
+1. When local motion differs from the camera estimate, [consensus](../../shaders/history.hlsl) favors one of the two vectors. A vector between them can land on a third surface.
+2. [Reconstruction](../../shaders/recurrent.hlsl) checks the variance within each earlier 2 × 2 footprint for evidence of a thin line. It also checks the current screen-space edge map at the previous sample positions to reduce HUD copies. Both steps affect history.
 3. The display pass estimates color coverage in a 5 × 5 neighborhood where luma alone provides little contrast. This correction stays out of the next frame’s history.
-4. A [learned filter](../../stroke_weights.hlsl) uses those same 25 brightness samples to adjust narrow strokes before display. It makes no change to saved history, the spatial model, recurrent weights or the 720p motion format.
+4. A [learned filter](../../shaders/stroke_weights.hlsl) uses those same 25 brightness samples to adjust narrow strokes before display. It makes no change to saved history, the spatial model, recurrent weights or the 720p motion format.
 
 ### Thin lines and gaps
 
@@ -134,7 +134,7 @@ On the [12-case chart](../../tools/diagnostics/README.md#thin-lines-and-gaps), t
 
 Gust’s rigging error fell from 4.77 to 4.24 luma levels while more gaps lost contrast. The filter can strengthen a rope and also make two neighboring ropes harder to distinguish. The Jetty test here uses a separate 540p render. The gallery uses 720p.
 
-Across ten single-sample OpenMW development routes at 540p, the filter build differed from Lines 3 by −0.002 dB against reduced 4K and +0.070 dB against native 1080p. The average absolute error in frame-to-frame change fell from 2.392 to 2.368 levels. [Training and validation setup](../experiments.md#thin-stroke-training-data)
+Across ten single-sample OpenMW development routes at 540p, the filter build differed from Lines 3 by −0.002 dB against reduced 4K and +0.070 dB against native 1080p. The average absolute error in frame-to-frame change fell from 2.392 to 2.368 levels. [Training and validation setup](../comparing-networks.md#thin-stroke-training-data)
 
 ### Initial Lines 4 measurements
 
@@ -240,12 +240,12 @@ A nearby rail can move faster across the image than the background. Relying on t
 
 On Skiff at 720p, replacing the Lines 2 filter alone reduced PSNR by 0.093 dB. Replacing both the filter and the motion estimator increased PSNR by 0.557 dB relative to Lines 2.
 
-1. [Camera fit](../../recurrent_camera.hlsl). A weak fit triggers four additional alignment steps at 1,024 sites. A reliable rotation estimate or a pure roll can skip this step.
-2. [Local motion](../../history.hlsl). ZeroSR subtracts the camera displacement and groups the 1,024 sites into 64 regions. Random errors tend to cancel within each region. Consistent residual motion increases the weight of the local estimate.
-3. [Color reconstruction](../../recurrent.hlsl). With full history, the network uses four samples from each of four real frames. It processes 84 features in groups of four through hidden layers of 32, 24 and 12 units. The four outputs set a brightness estimate, its strength and the fractions of previous brightness and color to retain. A local fit recovers color. Cuts, repeated frames, flat areas and screen-fixed graphics have separate checks.
-4. [History update](../../live.hlsl). Partial history limits the blend. ZeroSR stores the reconstruction before the optional Detail pass, so sharpening affects only the displayed frame.
+1. [Camera fit](../../shaders/recurrent_camera.hlsl). A weak fit triggers four additional alignment steps at 1,024 sites. A reliable rotation estimate or a pure roll can skip this step.
+2. [Local motion](../../shaders/history.hlsl). ZeroSR subtracts the camera displacement and groups the 1,024 sites into 64 regions. Random errors tend to cancel within each region. Consistent residual motion increases the weight of the local estimate.
+3. [Color reconstruction](../../shaders/recurrent.hlsl). With full history, the network uses four samples from each of four real frames. It processes 84 features in groups of four through hidden layers of 32, 24 and 12 units. The four outputs set a brightness estimate, its strength and the fractions of previous brightness and color to retain. A local fit recovers color. Cuts, repeated frames, flat areas and screen-fixed graphics have separate checks.
+4. [History update](../../shaders/live.hlsl). Partial history limits the blend. ZeroSR stores the reconstruction before the optional Detail pass, so sharpening affects only the displayed frame.
 
-The [fixed controller weights](../../recurrent_weights.hlsl) came from seven-step training on procedural data. The direct 1.5× and 2× models still make the initial image. The separate [external network experiments](../../comparison/RESULTS.md) test other spatial and recurrent models.
+The [fixed controller weights](../../shaders/recurrent_weights.hlsl) came from seven-step training on procedural data. The direct 1.5× and 2× models still make the initial image. The separate [external network experiments](../../comparison/RESULTS.md) test other spatial and recurrent models.
 
 ## OpenMW results
 

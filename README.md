@@ -1,87 +1,73 @@
 # ZeroSR
 
-ZeroSR reconstructs one higher-resolution image for each game frame.
-A spatial model predicts detail from the current image. Temporal modes can also
-align and reuse earlier frames. Frame generation is a separate step.
+ZeroSR turns a small, aliased game picture into a large, steady one. For every real frame of a game it makes one picture at the size of the screen, usually
+1920 × 1080 from 1280 × 720. It never makes extra frames: that is the job of [Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus), which can run after it.
 
-| Goal | Where to start | Geometry |
-| --- | --- | --- |
-| Scale a game on Android | [DroidDeck Zero 04](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04) (no-root APK + rooted Lab 02 ZIP) · [Scaling controls](direct15/CONTINUOUS.md) | Actual scene to active output |
-| Compare fractional scales offline | [Continuous Grid image renderer](direct15/CONTINUOUS.md#render-an-image-on-cpu) | RGB image to any size that keeps or increases each axis |
-| Compare reconstructions on Windows | [RC1 Arena](distribution/windows.md) | 960 × 540 or 1280 × 720 to 1920 × 1080 |
-| Replay raw frames or stream video | [Vulkan build and tests](vulkan/README.md) · [Android runner](distribution/android.md) | Same two fixed input sizes and 1080p output |
+**[Get Zero 06 for Android](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-06)** (DroidDeck `0525a46`; app without root, or overlay with root) · **[How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/TEMPORAL.md)** (the illustrated guide)
 
-## Android and fractional scaling
+![Diagram. The game, the GPU and the NPU are three lanes. The jitter layer in the game shifts each frame. On the GPU the compositor upscales it with a network from the NPU, accumulates frames and sharpens the result. Neuron+ on the NPU makes the frames between two results.](docs/figures/overview.svg)
 
-**75% applies to both axes.** A 2048 × 1152 output requests 1536 × 864 input.
-Check the actual scene and output in the live summary. A game can choose a different
-resolution. The [model and measurements](direct15/CONTINUOUS.md) describe rounding,
-training limits, GPU and NPU execution, and results on the Thor. The Android
-compositor and worker live in the [Neuron+ integration](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev).
+## Where each part lives
 
-**Temporal reconstruction in DroidDeck is different.** It does not run the
-Lines reconstruction in this repository. Its temporal stage is part of that
-compositor and works on jittered game frames. The Zero 04 release has a
-four-phase resolve followed by a TSR pass. Since 21 December 2026 one
-jitter-aware accumulator replaces both in the Neuron+ sources, built for
-DroidDeck `0525a46`. No release contains it. **[How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/thor-npu/ideas/jitter_trial/TEMPORAL.md)**
-explains it with drawings and pictures.
+ZeroSR is spread over two repositories. **This one holds the networks**, how they were trained, and an offline laboratory. **What runs on
+a device is in the Neuron+ repository**, because the two are built into DroidDeck together.
 
-For the private [Zero 04 phone & Lab checks](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-04)
-(discussion in [issue #1](https://github.com/daniel-h-0/zerofg-neuron-plus/issues/1#issuecomment-7878419750)),
-install `DroidDeck-Zero-04-arm64.apk` without root alongside regular DroidDeck
-(or use `Zero-Lab-02-8283f43.zip` on a rooted DroidDeck `8283f43` installation).
-Open **Zero Lab → Checks** without a game. Run the individual NPU/GPU checks and
-**Test NPU SR + Neuron+** on supported devices. Copy the report before retrying.
-The paired check always uses 720p to 1080p. It cannot verify a custom game scale.
-[Matching Zero 04 app source](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/download/dd-zero-04/DroidDeck-Zero-04-source.zip) · [Zero 03 archive](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-03)
+| Stage | What it does | Source |
+|---|---|---|
+| 1. Jitter | Shifts what the game draws by a part of a pixel, a different way each frame | [`zerosr/layer`](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev/zerosr/layer) in the Neuron+ repository |
+| 2. Spatial | Upscales one frame. A small network corrects the brightness of each output pixel | The networks: [`networks/`](networks) here. The code that runs them on a device: [`zerosr/compositor`](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev/zerosr/compositor) and [`zerosr/npu_sr`](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev/zerosr/npu_sr) there |
+| 3. Temporal | Follows what moves and adds each frame's samples to those before (the *accumulator*) | [`zerosr/compositor`](https://github.com/daniel-h-0/zerofg-neuron-plus/tree/main/integration/droiddeck-dev/zerosr/compositor), `jsr_acc*` |
+| 4. Sharpening | Sharpens the picture shown, not the one that is kept | The same |
 
-## Standalone release candidate
+The [overview of the device source](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/README.md) has the folders, settings, tests and measurements.
 
-The [private RC1 kits](distribution/README.md) run without a phone service or
-frame generator. You build them from source; no GitHub release carries them. On Windows, open **live.exe** to compare stock and Grid with the
-same Lines 4 reconstruction. **F7** restores that view and **F8** selects Grid Lite.
-For video, see [raw streaming and FFmpeg](distribution/windows.md#reconstruct-video).
-The standalone Android kit is a command-line runner. Zero Lab is part of DroidDeck.
+## What is in this repository
 
-## Grid and Grid Lite
+| Folder | What it is |
+|---|---|
+| [`networks/`](networks) | The spatial networks with their weights, training, export to the NPU and tests. [Any ratio](networks/CONTINUOUS.md) · [Grid](networks/GRID.md) · [Sintel](networks/SINTEL.md) |
+| [`shaders/`](shaders) | The **offline reconstruction** ("Lines"): another temporal method, for recorded frames without jitter. [How it works](docs/offline-reconstruction.md). **No DroidDeck release runs it** |
+| [`vulkan/`](vulkan/README.md) | A command-line runner for networks and offline reconstruction, on Linux, Windows and Android |
+| [`tools/`](tools/README.md) | The [Windows Arena](tools/arena/README.md), a viewer to compare methods side by side, and the [diagnostics](tools/diagnostics/README.md) |
+| [`comparison/`](comparison/README.md), [`matched/`](matched/STROKES.md) | Scoring other people's networks in the same setup, and a study of thin strokes |
+| [`shared_motion/`](shared_motion) | An experiment: the offline reconstruction reusing Neuron+'s motion, 720p only. [Results](vulkan/README.md#shared-motion-results) |
+| [`distribution/`](distribution/README.md) | Packages of the standalone tools (RC1). You build them from source, no release carries them |
+| [`docs/`](docs/README.md) | Guides to the offline part, and dated results |
 
-All four spatial models work with Lines 4. Use `+` for optional Detail
-at display time. Choose a model based on the scene and device.
+## The networks
 
-| Model | Files | When to try it | Measured tradeoff |
+Every network predicts only a correction of brightness for a plain upscale of the current frame. Colour comes from the frame itself.
+
+| Network | Files | When to use it | Measured |
 | --- | --- | --- | --- |
-| **Grid** | `Grid20.g20` / `Grid15.g15` | Scenery and fine textures | Beat stock on [87/87 native 1080p comparisons](docs/progress/rc1/README.md), averaging +0.108 dB PSNR. |
-| **Grid Lite** | `Grid20Lite.g20` / `Grid15Lite.g15` | Lower GPU cost | Beat stock on 57/87. Fastest of the three [desktop builds tested](docs/progress/rc1/README.md#desktop-timings) at both sizes. |
-| **Stock** | `ZeroSR20.z20` / `ZeroSR15.z15` | Translucent text or GPUs without `shaderFloat16` | Lowest error near the lower compass in the [eight-input comparison](docs/progress/grid/README.md). |
-| **Sintel** | `Sintel20.z20` / `Sintel15.z15` | A smaller 540p model | Saves [597 million multiply-adds](direct15/SINTEL.md) per 540p frame over stock. Grid won [50/87 comparisons](direct15/GRID.md) against Sintel with a reduced 4K reference. |
+| **Grid Lite** | `Grid20Lite.g20`, `Grid15Lite.g15` | The default on the GPU in DroidDeck. Least GPU time | Beat stock on 57 of 87 comparisons. Fastest of the three [builds tested on a PC](docs/progress/rc1/README.md#desktop-timings) |
+| **Grid** (Full) | `Grid20.g20`, `Grid15.g15` | Scenery and fine texture | Beat stock on [87 of 87](docs/progress/rc1/README.md), by 0.108 dB on average |
+| **Stock** | `ZeroSR20.z20`, `ZeroSR15.z15` | What the NPU runs for 540p and 720p to 1080p. Also for translucent text | Lowest error near the lower compass in [eight inputs](docs/progress/grid/README.md) |
+| **Sintel** | `Sintel20.z20`, `Sintel15.z15` | A smaller 540p network | [597 million multiply-adds](networks/SINTEL.md) fewer than stock per 540p frame |
 
-The 87 cases used OpenMW and OpenArena with Detail off. In the separate
-compass test, Grid increased error on translucent lettering in all eight
-inputs. Check menus and subtitles as well as scenery.
+20 in a name means 2 × (540p to 1080p), 15 means 1.5 × (720p to 1080p). For [other ratios](networks/CONTINUOUS.md) Grid's last layer is computed for the
+sizes in use. The 87 cases are OpenMW and OpenArena, native 1080p, offline reconstruction with Detail off. In the separate compass test Grid raised the error on
+translucent lettering in all eight inputs, so check menus and subtitles as well as scenery.
 
-[Fixed models and training](direct15/GRID.md) · [Frame reconstruction](docs/how-it-works.md) · [Pipeline](docs/pipeline.md) · [Compare your own model](comparison/README.md)
+## Where to start
 
-## Shared motion
+| You want to | Go to |
+|---|---|
+| Play with it on Android | [Phone installation](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/app/phone/README.md), or the [overlay for a rooted device](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/app/lab/README.md) |
+| Upscale a picture on a PC | [Continuous Grid on the CPU](networks/CONTINUOUS.md#render-an-image-on-cpu) |
+| Compare methods on Windows | [RC1 Arena](distribution/windows.md), or the [older ready-made builds](docs/gallery.md) |
+| Upscale raw frames or a video | [Vulkan runner](vulkan/README.md), [raw streams and FFmpeg](distribution/windows.md#reconstruct-video) |
+| Try your own network | [Comparing networks](docs/comparing-networks.md) |
 
-Independent Lines 4 is the default. The [720p adapter](vulkan/README.md#optional-zerofg-motion)
-can reuse Neuron+ motion between real frames. In a
-[49-clip Adreno replay](vulkan/README.md#shared-motion-results), Bridge
-and Checked both reduced whole-frame RGB error on all 49 clips. On
-newly exposed pixels, both improved RGB error on 48 and temporal error
-on 37. Independent motion still won 12 whole-frame comparisons against
-Bridge and 23 against Checked in 48 harder clips.
+## Checks
 
-These tests used Grid15Lite at 720p → 1080p with Detail off. Compare
-[Detail separately](vulkan/SHARED_HISTORY.md#adreno-740-shared-motion-at-9c16216)
-on moving edges. DroidDeck’s continuous scaler uses a separate path.
+```sh
+bash check.sh                      # networks, coefficients, replay cache
+bash check.sh NEURON_PLUS_CHECKOUT # and the shared-motion adapter
+for d in networks vulkan tools/diagnostics comparison; do python3 -B -X utf8 -m unittest discover -s $d -p 'test_*.py'; done
+```
 
-## Tools
-
-[Build from source](tools/README.md) · [Diagnostic tests](tools/diagnostics/README.md) · [Earlier Arena builds and image gallery](docs/gallery.md) · [OpenMW comparisons](docs/progress/README.md) · [Original illustrated PDF](docs/ZeroSR.pdf)
-
-Training data, full game recordings, drivers and vendor SDKs are separate.
-Keep the [model notice](direct15/NOTICE.txt) with the weights.
+Training data, full game recordings, drivers and vendor SDKs are not in the repository. Keep the [model notice](networks/NOTICE.txt) with the weights.
 
 ## License
 
