@@ -32,7 +32,7 @@ float mitchell1(float t) {                // Mitchell-Netravali, B = C = 1/3
     out_color[id.xy] = float4(s / (n.x * n.y), 1);
 }
 
-// ---- ArtCNN C4F16 (Artoriuz, MIT): its seven 3 x 3 convolutions, 16 channels, as artcnn_int8.py's forward ----
+// ---- ArtCNN C4F16 (Artoriuz, MIT): its seven 3 x 3 convolutions, 16 channels ----
 // A tensor of 16 channels is a texture array of 4 slices (channel 4 s + j is slice s, component j); the brightness and the
 // network's answer one slice. nq.w > 0: every tensor is snapped to its 8-bit grid (q + offset) * scale as the NPU holds it, with
 // the deployed file's scale and offset; nq.w = 0: floating point, the ReLU applied (nq.z).
@@ -99,7 +99,7 @@ float4 nn_relu(float4 y) { return nq.z > 0 ? max(y, 0) : y; }
             [unroll] for (int j = 0; j < 4; ++j) a += v[j] * nw[(t * 16 + s * 4 + j) * 4];
         }
     }
-    a = saturate(a);                      // the picture's brightness: 0..1 (artcnn_int8.py clips it in both kinds)
+    a = saturate(a);                      // the picture's brightness: 0..1 (clipped in 8 bits and in floating point)
     nout[uint3(id.xy, 0)] = nq.w > 0 ? round(a * 255) / 255 : a;
 }
 // The GPU's last pass, mode 8's npu_up2 / npu_upm (DroidDeck's npu_upscale.frag, PASS 1 and 2): the answer's 2x brightness put in
