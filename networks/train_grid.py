@@ -35,9 +35,6 @@ class Model(nn.Module):
         self.slope = nn.Parameter(torch.full((depth - 1, 8, 1, 1), 0.15))
         self.register_buffer("basis", train.keys(3) if side == 3 else cubic2())
 
-    def __getitem__(self, i):
-        return self.layers[i]  # Update counter in the shared optimizer.
-
     def kernels(self):
         first = self.layers[0].weight
         return [first - first.mean((1, 2, 3), keepdim=True)] + [m.weight for m in self.layers[1:]]

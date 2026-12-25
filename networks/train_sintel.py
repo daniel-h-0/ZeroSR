@@ -27,10 +27,6 @@ WIDTH = 16
 
 
 class Model(train.Direct):
-    def __getitem__(self, i):
-        # The shared optimizer checks the update count of the first layer.
-        return self.layers[i]
-
     def render(self, lo):
         x = F.pixel_unshuffle(lo, 2).contiguous(memory_format=torch.channels_last)
         return F.pixel_shuffle(self(x) + F.conv2d(x, self.basis, padding=1), self.side)

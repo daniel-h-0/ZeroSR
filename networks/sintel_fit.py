@@ -104,6 +104,6 @@ def optimize(net, objective, steps, lr0, tail):
             if not math.isfinite(loss.item()):
                 raise ArithmeticError("non-finite loss")
             print(k + 1, round(loss.item(), 7), round(time.monotonic() - tick, 1), flush=True)
-    if int(opt.state[net[0].weight]["step"].item()) != steps:
+    if int(opt.state[net.layers[0].weight]["step"].item()) != steps:
         raise RuntimeError("unexpected optimizer step count")
     opt.zero_grad(set_to_none=True)
