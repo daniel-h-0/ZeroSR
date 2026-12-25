@@ -138,7 +138,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("directory", type=Path)
     ap.add_argument("--header", type=Path)
-    ap.add_argument("--check-runtime", type=Path, metavar="TRIAL", help="path to the Android jitter_trial directory")
+    ap.add_argument("--check-runtime", type=Path, metavar="TRIAL", help="integration/droiddeck-dev/zerosr in a Neuron+ checkout")
     args = ap.parse_args()
     packs = {name: export(args.directory/Path(name).stem, name) for name in c.TRUNKS}
 

@@ -9,7 +9,7 @@ accepts only 540p or 720p input and always outputs 1080p.
 
 ## Android resolution controls
 
-In [DroidDeck Zero 09](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-09) (any release since Zero 03) choose **75%** or **Custom %** under Follow
+In [DroidDeck Zero](../README.md) (any release since Zero 03) choose **75%** or **Custom %** under Follow
 screen or game resolution. Choose Grid Lite, Grid Full or NPU SR for ZeroSR. Use one
 resolution control at a time. The in-game FSR/DLSS replacement and the
 Neuron+ frame generator have independent sizing rules. A game's own mode can
@@ -138,8 +138,8 @@ system CBLAS changed some coefficients by up to 2.87e-7 and affected
 byte-plan calibration. A failed `cmp` means the fit differs. Keep the
 checked-in coefficients for comparisons.
 
-For a cross-check, set `TRIAL` to the Android integration's `jitter_trial`
-directory and add `--check-runtime "$TRIAL"` to the plan generation
+For a cross-check, set `TRIAL` to `integration/droiddeck-dev/zerosr`
+in a [Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus) checkout and add `--check-runtime "$TRIAL"` to the plan generation
 command. It compares the checked-in head, generated Lite calibration
 and shader decode constants with their Android counterparts.
 
@@ -346,19 +346,10 @@ one-pixel border on each continuous Lite convolution. At this width
 the two padding rules read the same sample. Wider padding would need
 its own proof. Neither the weights nor the target footprint changed.
 
-| Original input → requested output | Graph median, ms | Worker round trip, ms |
-|---|---:|---:|
-| 1440 × 810 → 1920 × 1080 | 6.952 → 2.021 | 8.462 → 3.371 |
-| 1536 × 864 → 2048 × 1152 | 7.711 → 2.307 | 9.365 → 3.908 |
-| 1079 × 607 → 1440 × 900 | 3.883 → 1.223 | 4.817 → 1.957 |
-| 810 × 1800 → 1080 × 2400 | 10.049 → 2.524 | 11.972 → 3.671 |
-| 2880 × 1620 → 3840 × 2160 | 26.717 → 9.728 | 32.969 → 14.830 |
-
-The extended Thor v73 run used A/B/B/A order and 60 timed requests
-per process. At all 11 sizes the final feature planes matched across
-each A/B pair in this run and a shorter repeat. The 720p fixed graph
-also matched. At 75% of 4K, the new median round trip leaves less than
-2 ms of a 60 fps frame budget. Its p95 was 17.326 ms.
+At 1440 × 810 → 1920 × 1080 the median worker round trip fell from 8.46
+to 3.37 ms. At 75% of 4K it fell from 32.97 to 14.83 ms, which leaves
+less than 2 ms of a 60 fps frame budget. Its p95 was 17.326 ms.
+The final feature planes matched at all 11 sizes.
 See the [worker protocol and results](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/measurements/HTP.md#continuous-grid-lite-on-thor)
 for measured percentiles, test data and startup times. Timings exclude
 Vulkan reconstruction, frame generation and presentation. The v81
