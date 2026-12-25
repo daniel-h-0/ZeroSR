@@ -166,8 +166,7 @@ of six clips by mean error across the moving frames.
 The smooth and striped ovals still favored independent motion on
 covered regions. On downward motion Bridge narrowly lost the
 whole-frame comparison (16.183 vs 16.105). Checked beat independent
-Lines 4 on covered pixels only for the sign. The color scenes above
-were tested on the laptop only.
+Lines 4 on covered pixels only for the sign.
 
 On the moving sign, Bridge also improved whole-frame MSE from 17.348
 to 16.712, against 17.294 for independent Lines 4. Checked changed from

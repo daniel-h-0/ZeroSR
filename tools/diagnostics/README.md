@@ -160,12 +160,6 @@ python "$tests/stack_check.py" $live ./build/neuron-motion --wsl --rolling --met
 
 Two mode 62 producer revisions yielded identical records for 1,466 pairs (68 controlled rotations × 6 and 46 game replays × 23). The check covers the motion records only. A separate attempt to skip the second camera fit cost 2.392 and 3.181 dB on two diagonal routes, so the retry remains enabled.
 
-The mode 63 adapter keeps the 7,392-byte layout. With Arena 0.4.0 on the first rolling route, all six mode 63 pairs supplied camera guidance. The 95th-percentile error was 0.165 input pixels over 4,704 samples. This desktop check exercises one turn.
-
-```powershell
-python "$tests/stack_check.py" $live ./build/neuron-motion --wsl --rolling --method lines --bridge --lines4 --modes 62 63
-```
-
 ## HUD removal
 
 [paired_overlay.py](paired_overlay.py) prepares two copies of the same 24-frame clip. One adds a counter on a translucent plate, crosshair, caption and rotating marker. During the two four-frame gaps the inputs match. Differences at that point show how earlier artwork affects later output. Compare each result to an independent reference to tell whether a change helped.

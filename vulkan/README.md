@@ -161,8 +161,6 @@ The [Lee 540p replay](../docs/progress/camera/README.md) provides a concrete exa
 
 The two estimates straddle 88.5. A horizontal shift of less than 0.002 input pixels changes which two columns contribute. Only one neighborhood contains the dark sample with value 67. This observation explains how two close motion estimates can feed different inputs to reconstruction. It does not establish the cause of every edge artifact.
 
-The separate training study at `86080581` records an adjacent sample neighborhood for each active full history near a boundary. The recorded phases and values are checked before half-precision storage. This lets training experiments compare both possible neighborhoods while keeping the other samples fixed. The collector needs the research capture environment and stays outside the Windows package. The released model inputs and weights did not change.
-
 ### Shader cost
 
 `Line4HistoryCamera` replaces the Lines 3 pass for Lines 4 only. It uses the same image bindings and adds no dispatch. In the offline Turnip study for Adreno 740 at `0e1f85d4`, the two camera passes compiled to 7,165 and 7,211 instructions respectively. Both used 48 registers with a limit of four waves and no spill loads or stores. The instruction count does not establish the runtime cost of the additional image reads. The replay and field results above are desktop measurements.
@@ -279,24 +277,11 @@ Only the three resolve shaders below changed among the 69 validated modules. Two
 
 ### Short histories in Arena 0.6.0
 
-The offline Turnip compiler study for Adreno 740 compared the 0.5.0 shaders with the short-history changes in research revision `6ccd3d32`. Four of 68 modules changed. Two uncached compiles agreed. Register counts, maximum waves and spill instruction counts stayed the same for these four modules.
-
-| Shader | Instructions before → after | Registers | Max waves | STP/LDP |
-|---|---:|---:|---:|---:|
-| Line4HistoryConsensus | 1,633 → 1,705 | 13 | 14 | 0/0 |
-| Line4HistoryResolve | 9,514 → 9,597 | 48 | 4 | 0/0 |
-| Line4HistoryResolve16 | 8,786 → 8,879 | 48 | 4 | 0/0 |
-| Line4PackedHistoryResolve16 | 8,376 → 8,447 | 32 | 6 | 0/0 |
+The offline Turnip compiler study for Adreno 740 compared the 0.5.0 shaders with the short-history changes in research revision `6ccd3d32`. Four of 68 modules changed. Two uncached compiles agreed. `Line4HistoryConsensus` grew from 1,633 to 1,705 instructions. The three resolve shaders grew from the counts under [register use](#lines-4-register-use) to the 0.7.0 counts above. Register counts, maximum waves and spill instruction counts stayed the same.
 
 The extra search runs only at a disputed textured edge. The packed projection uses the identity `weight × (dx² + dy² + radius) = 1` to derive the vertical second moments from existing sums. This saves three accumulators and can change rounding. The estimated SY stall count for the packed shader rose from 315 to 351. Only device measurements can establish the cost.
 
 The 0.6.0 desktop build passed SPIR-V validation on 68 modules and `verify.py --fast` on Windows. The new reset check starts a second turn with the same image that ended the first. A producer reset must discard the preceding history and reproduce a fresh run, with Detail both on and off. See [the frame tests](../tools/diagnostics/HISTORY.md#short-histories-in-arena-060).
-
-### Stroke filter cost
-
-Arena 0.4.0 adds a learned stroke adjustment in the existing display pass. Only `Line4HistoryContour` changed among 68 validated SPIR-V modules relative to the optimized build. Offline Turnip compilation for Adreno 740 increased the instruction count for that pass from 1,027 to 1,829. The estimate stayed at eight waves with no spill loads or stores. The adjustment is conditional. Device timing is still open.
-
-In 14 desktop comparisons the warm RGB PSNR difference between D3D11 and Vulkan stayed within 0.0046 dB. The mean packed versus half difference stayed under 0.002 channel levels, but an individual channel differed by 29 on Skiff at 720p.
 
 ## Optional ZeroFG motion
 
@@ -348,13 +333,6 @@ the changed taps. On a flat previous patch, this bias grows with the
 fraction of the pixel that changed. Both real images are already bound.
 The correction adds no pass, allocation or motion fields. Independent
 motion, exact holds and cut resets bypass it.
-
-On the earlier llvmpipe sign replay, the Lines 4 bridge at
-`9b9975a` increased exposed RGB mean squared error from 24.09 (independent)
-to 30.70. The first guard at `080806b` brought it to 20.23. Newly covered error moved from
-228.63 to 229.27, still below independent at 235.53. Independent motion
-retains an advantage on other scenes. Whole-frame scores can hide both
-effects.
 
 ### Checking more than one silhouette
 
