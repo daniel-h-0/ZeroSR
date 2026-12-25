@@ -3,7 +3,7 @@
 ZeroSR turns a small, aliased game picture into a large, steady one. For every real frame of a game it makes one picture at the size of the screen, usually
 1920 × 1080 from 1280 × 720. It never makes extra frames: that is the job of [Neuron+](https://github.com/daniel-h-0/zerofg-neuron-plus), which can run after it.
 
-**[Get Zero 12 for Android](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-12)** (DroidDeck `2943af0`; app without root, or overlay with root) · **[How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/TEMPORAL.md)** (the illustrated guide)
+**[Get Zero 13 for Android](https://github.com/daniel-h-0/zerofg-neuron-plus/releases/tag/dd-zero-13)** (DroidDeck `cc7a51d`; app without root, or overlay with root) · **[How ZeroSR adds up frames](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/TEMPORAL.md)** (the illustrated guide)
 
 ![Diagram. The game, the GPU and the NPU are three lanes. The jitter layer in the game shifts each frame. On the GPU the compositor upscales it with a network from the NPU, accumulates frames and sharpens the result. Neuron+ on the NPU makes the frames between two results.](docs/figures/overview.svg)
 
