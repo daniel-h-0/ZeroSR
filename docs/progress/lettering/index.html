@@ -4,47 +4,7 @@
 <meta name="color-scheme" content="dark">
 <title>ZeroSR · Moving text in OpenMW</title>
 <link rel="icon" href="data:,">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#101516;color:#f1f6f4;font:15px/1.5 system-ui,sans-serif;--a:#81e4cc;--b:#f6ba80;--dim:#b6c7c7;--line:#364546}
-main{max-width:960px;margin:auto;padding:18px 24px 32px}nav,header,.row,.labels,.switch{display:flex;align-items:center;gap:8px}header,.labels,.spread{justify-content:space-between}
-header{border-bottom:1px solid var(--line);padding:0 0 12px}strong{color:var(--a);font-weight:850;font-size:19px;letter-spacing:-.6px}
-small,.mono,output{font:13px/1.5 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--dim)}
-h1,h2,p{margin:0}h1{font-size:clamp(22px,3.6vw,30px);letter-spacing:-.8px;line-height:1.18;margin:15px 0 11px}h2{font-size:16px;letter-spacing:-.3px}p{color:var(--dim)}
-button,select{border-radius:7px;border:1px solid #425354;background:#1c2527;color:inherit;font:inherit;font-weight:600;padding:8px 14px;min-height:42px;cursor:pointer}
-button:hover,select:hover{border-color:var(--a)}button[aria-pressed=true],#play{background:var(--a);color:#102521;border-color:var(--a)}
-select{min-width:0;flex:1}input{accent-color:var(--a);cursor:pointer;min-width:0;margin:0;width:100%;height:26px}
-:focus-visible{outline:3px solid #ffcf84;outline-offset:2px}
-#note{margin:10px 0 14px;max-width:84ch;min-height:2.9em}
-#tools{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
-#tools button{font-size:14px;padding:6px 12px}
-.labels{margin:12px 0 6px;line-height:1.2}.labels span{font-size:13px;color:var(--dim)}
-.labels b{font-size:14px;font-weight:650}#c540,#m540{color:var(--b)}#c720,#m720{color:var(--a)}
-canvas{display:block;width:100%;background:#192021;border-radius:4px;image-rendering:pixelated}
-#views{min-height:100px}#views[aria-busy=true]{opacity:.4}
-#cleared{font-size:13px;margin:12px 0}#cleared label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
-#mark{width:17px;height:17px}
-#panbox{margin-top:10px}#panbox label{white-space:nowrap}#panbox[hidden]{display:none}
-#transport{margin:16px 0 8px}#transport button{font-size:14px}#play{min-width:80px}
-#frame{color:#f1f6f4;font-size:15px;white-space:nowrap}
-#chart{position:relative;height:74px;margin-top:6px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
-#chart button{border-radius:2px 2px 0 0;min-height:0;height:100%;border:1px solid transparent;display:flex;gap:8%;align-items:end;padding:3px 10% 0;background:#1d2828}
-#chart button:hover,#chart button[aria-current=true]{background:#344748;border-color:#dae8e7}#chart i{display:block;flex:1;background:var(--b)}#chart i+i{background:var(--a)}
-#stats{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-#info{font-size:13px;margin:6px 0 0;color:var(--dim)}
-table{width:100%;margin:8px 0 12px;border-collapse:collapse;font-size:14px}
-th,td{padding:7px 0;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid #2d3a3a}
-th:first-child,td:first-child{text-align:left}th{font-weight:550;color:var(--dim)}
-footer{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;color:var(--dim);font-size:13px}
-@media(max-width:600px){
-main{padding:12px}body{font-size:14px}nav,.row,.switch{gap:5px}
-button,select{padding:8px;font-size:14px}nav button{min-width:41px}
-#tools button{font-size:13px;padding:6px 8px}#tools{gap:7px}#tools .switch:first-child{flex:1;width:100%}#tools .switch:first-child button{flex:1}
-#tools .switch:last-child{flex:1;justify-content:flex-end}#tools button{white-space:nowrap}
-#play{min-width:60px}#transport button{padding:8px}#transport{gap:6px}#frame{font-size:12px}
-#chart{height:54px;gap:1px}#chart button{padding:0;gap:1px}
-#note{margin:9px 0 11px}small,.mono{font-size:11px}.labels b,.labels span{font-size:12px}
-table{font-size:13px}th:first-child{max-width:140px}}
-</style></head>
+<link rel="stylesheet" href="../moving-text.css"></head>
 <body><main>
 <header><strong>ZeroSR</strong><small>OPENMW · LINES 4 · 1080p</small></header>
 <h1>Moving text and exposed background</h1>
@@ -73,112 +33,8 @@ table{font-size:13px}th:first-child{max-width:140px}}
 <p id="explain"></p></section>
 <footer>Windows D3D11 · RTX 5080 · shaders from b5b8361 · stock models · independent motion · Detail off. OpenMW drew the test strings over the same camera route at each resolution. “Text off” removes only those strings. Change ×4 amplifies the absolute RGB difference between the paired renders. Scores always use the original full text region, even when zoomed. Playback runs at six frames per second for inspection. Use ← and → to step, or space to play.</footer>
 </main>
+<script>const names=["540p", "720p"]</script>
 <script>
 const items=[{"title":"Marker · Compass reversal","note":"Frame 12 has the most large changes behind the moving compass. Select Change ×4 to locate them, then Text on to see their actual brightness.","start":12,"w":780,"h":54,"files":["marker-north-on540.png","marker-north-off540.png","marker-north-on720.png","marker-north-off720.png","marker-north-native.png","marker-north-clean.png"],"scores":[{"pixels":76753,"mae":19.55660272823212,"links":72911,"jump":21.894137556747264,"vacated":16305,"vacated_mae":1.5650661146887457,"frame_mae":[null,null,null,null,20.24427761582509,20.698159718969553,22.50573196251952,21.91464761656681,22.583140208333326,19.026618494399578,18.712438385416664,20.082329181865553,19.73060078186083,17.832842209484106,17.726862617309695,17.317889468196036,17.330789517601044,17.289870940839197,19.461591395045627,19.475391188738268,19.525539869621902,19.469030925684482,20.272122242503258,19.92151921773142],"vacated_delta":1.618460594909537,"vacated_over20":113},{"pixels":76753,"mae":8.750002092426353,"links":72911,"jump":10.04972251649271,"vacated":16305,"vacated_mae":0.335513069610549,"frame_mae":[null,null,null,null,9.648884643414886,9.609948373666407,10.174701405517958,10.958530867413385,10.083345104166664,8.511178744464702,8.544200989583333,8.636105263157896,8.366418868908001,6.327723606044815,6.308556673618352,7.494146089676747,8.9418029726206,9.246785613760752,8.088024876140809,8.41386637122002,8.768054132985657,8.928874524119946,8.932859608865709,9.009450169491524],"vacated_delta":0.3419809874271696,"vacated_over20":0}],"points":[[[],[],[],[],[],[24789,25569],[25859,27141,27142,27921],[18065,20646,22451,24813,25593,26109,26374,26888],[18837,21708,21951,22224,23268,24022,24048,27165,27166,27945],[18096,19656,21187,21973,23016,23284,26379,26382],[18114,22498,22763,23542,24060,25614],[18132,18912,19692,19925,19933,20164,20167,20472,20948,20949,20950,21218,21737,22778,23296,24611,24615,27195,27730,27964,28749],[18150,18930,19795,19950,19951,20490,20730,20731,20966,20967,20968,21239,21247,21270,21756,21779,22016,22018,22136,22798,22805,22809,23068,23070,23576,23848,24093,24119,25405,27212,27747],[],[],[],[],[],[24110],[],[],[25615,27691],[21701,22480,22481,24040,24819,24820,25598,25599,25600,27673],[19860,22468,22990,23248,24028,24808,25588,26371,27655,28436]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,956,958,961,960,959,1004,1002,1004,1006,0,0,622,622,620,940,938,939,939,937,938]},{"title":"Dashui · Caption removal","note":"Step from frame 7 to 8. The caption vanishes for four frames. It returns with different words at frame 12 and disappears again at frame 20.","start":7,"w":732,"h":84,"files":["dashui-caption-on540.png","dashui-caption-off540.png","dashui-caption-on720.png","dashui-caption-off720.png","dashui-caption-native.png","dashui-caption-clean.png"],"scores":[{"pixels":72391,"mae":19.31122655026177,"links":65953,"jump":2.750776340727488,"vacated":5942,"vacated_mae":0.3780607876135982,"frame_mae":[null,null,null,null,19.635601615408508,19.673102376883637,19.67838512191334,19.723542452976837,null,null,null,null,17.939521846153845,19.133613246619884,19.217673166552434,19.3154036088675,19.322737491408933,19.311338282187553,19.36276766981943,19.27387199725463,null,null,null,null],"vacated_delta":0.0139683608212723,"vacated_over20":0},{"pixels":72391,"mae":7.407807542374052,"links":65953,"jump":1.6056639606992864,"vacated":5942,"vacated_mae":0.2979366543251431,"frame_mae":[null,null,null,null,7.70126331158745,7.70655584899798,7.706896567790031,7.719679713974817,null,null,null,null,8.575601948717948,7.036702789662844,7.025966038382453,7.0548820415879,7.046529656357388,7.056912463569346,7.06650758383491,7.066098009608784,null,null,null,null],"vacated_delta":0.017839111410299563,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,0,0,0,0,3156,0,0,0,0,0,0,0,0,0,0,0,2786,0,0,0]},{"title":"Dial · Steady compass","note":"The compass slides left six output pixels per frame. Compare the diagonal strokes with the turning scenery behind them.","start":6,"w":780,"h":54,"files":["dial-north-on540.png","dial-north-off540.png","dial-north-on720.png","dial-north-off720.png","dial-north-native.png","dial-north-clean.png"],"scores":[{"pixels":68949,"mae":20.033216623881415,"links":65503,"jump":27.14395098239775,"vacated":11134,"vacated_mae":1.5160785701455002,"frame_mae":[null,null,null,null,27.166081950087058,24.48452478235635,22.098570458502607,20.704689088798606,21.031312304120718,20.40005111691326,20.11099947795823,20.072320475638048,20.842502030162407,19.593575464037123,18.758154234338743,18.593345301624126,18.55403439675174,18.75672395591647,18.398774419953597,17.82781270301624,18.24638155452436,18.16603486078886,18.242954466357308,18.624481612529],"vacated_delta":1.7291180168852165,"vacated_over20":35},{"pixels":68949,"mae":11.55510245833877,"links":65503,"jump":15.98269218203746,"vacated":11134,"vacated_mae":0.33247691754984726,"frame_mae":[null,null,null,null,15.647973592571095,14.672652524666278,13.615324550203134,12.97887562391178,12.466115264074288,11.929521496953871,11.450071113689093,11.19515980278422,11.066813515081204,10.708187935034802,10.853085382830626,10.731818097447796,10.561832134570764,10.739826102088166,10.679433410672852,10.905827436194892,10.382354234338745,10.336688515081205,10.201905394431554,9.985423317865427],"vacated_delta":0.41144242859709,"vacated_over20":0}],"points":[[[],[],[],[],[17331,18111,22480,24040,28721,29501],[17568,18105,18348,28715],[16781,18342,28709],[16775,18336,28703],[28697],[28691],[],[18069],[18063],[18057],[17730],[18045],[16489],[],[28637],[16461,17240,17241,18801],[],[],[16443],[15657,16437,16447,17997,18777]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,556,556,556,556,556,556,557,557,557,557,557,557,557,557,557,557,557,557,557,557]},{"title":"Rush · Distance counter","note":"The number changes every third frame. Step across frames 8 and 9 to compare the new digit against the native text.","start":9,"w":480,"h":60,"files":["rush-tally-on540.png","rush-tally-off540.png","rush-tally-on720.png","rush-tally-off720.png","rush-tally-native.png","rush-tally-clean.png"],"scores":[{"pixels":50927,"mae":13.020967113711784,"links":48365,"jump":1.2349004321306736,"vacated":6,"vacated_mae":1.643933333333332,"frame_mae":[null,null,null,null,13.335486494925837,13.394695821944552,13.089241500586164,13.159004843750001,13.17660892717306,13.277979525691698,13.496316679841893,13.441461818181818,12.837681006685017,12.931899133175728,12.943216784869977,12.806323472168156,12.945599688594783,12.824042511700469,12.64536713314674,12.848099122106943,12.779819352259095,12.697137145079735,12.757548269155972,13.028632217898831],"vacated_delta":2.1666666666666665,"vacated_over20":0},{"pixels":50927,"mae":5.95974148094331,"links":48365,"jump":0.7600626816913065,"vacated":6,"vacated_mae":0.5951333333333343,"frame_mae":[null,null,null,null,6.087870804059327,6.091956891839124,5.947832434544743,6.049756562499999,6.043305403288957,6.071201581027667,6.191415415019762,6.168501027667983,5.86563389697208,5.962415051221433,5.963150039401102,5.811656909303229,5.882416348773841,5.8778802652106075,5.8322227908836455,5.811492897047086,5.786932267093162,5.893282613768961,5.876240995721509,5.977048093385213],"vacated_delta":0.6666666666666666,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,0,0,0,0,0,2,0,0,3,0,0,0,0,0,1,0,0,0,0,0]},{"title":"Dial · Small text","note":"The pale text stays still. Compare the gaps between letters while the background turns.","start":16,"w":408,"h":60,"files":["dial-small-on540.png","dial-small-off540.png","dial-small-on720.png","dial-small-off720.png","dial-small-native.png","dial-small-clean.png"],"scores":[{"pixels":39080,"mae":17.337209953940636,"links":37126,"jump":0.20176441846684345,"vacated":0,"vacated_mae":null,"frame_mae":[null,null,null,null,17.231622006141247,17.297068372569086,17.32627297850563,17.306937666325485,17.314366939611055,17.331105834186282,17.322904196519957,17.312953428863867,17.313316171954963,17.316746468781986,17.328980757420673,17.35500133060389,17.343238894575233,17.368680552712384,17.370045138178092,17.373276970317296,17.378283213920163,17.39073275332651,17.383933572159673,17.378731832139202],"vacated_delta":null,"vacated_over20":0},{"pixels":39080,"mae":9.619167349027634,"links":37126,"jump":0.15326345957011347,"vacated":0,"vacated_mae":null,"frame_mae":[null,null,null,null,9.600537563971342,9.5983241555783,9.617764483111566,9.604974104401226,9.602793551688842,9.609327533265096,9.628786898669395,9.605597338792219,9.600658341862845,9.601365199590582,9.614418935516886,9.608015762538383,9.614077072671442,9.631664380757421,9.636917502558855,9.636017911975435,9.631980040941658,9.637335209825999,9.659911770726715,9.642879222108496],"vacated_delta":null,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"title":"Lean · Translucent text","note":"The engine draws this text at 73% opacity. Even with the same glyph origins, the native and reconstructed strokes can differ.","start":14,"w":564,"h":60,"files":["lean-faint-on540.png","lean-faint-off540.png","lean-faint-on720.png","lean-faint-off720.png","lean-faint-native.png","lean-faint-clean.png"],"scores":[{"pixels":59692,"mae":16.064799869329224,"links":56706,"jump":2.7146200966388037,"vacated":0,"vacated_mae":null,"frame_mae":[null,null,null,null,15.64729792364367,15.680563551088778,15.589824707063944,15.590128690994307,15.833048827863363,15.603320670016748,15.68283986599665,16.240711327077747,15.87448128772636,16.545262223710647,16.317969235924934,16.652597654155496,16.303427632461435,16.248719544083137,15.966187055667339,16.187690634441086,16.246267113643984,16.32846733601071,16.34544385671242,16.4125369936391],"vacated_delta":null,"vacated_over20":0},{"pixels":59692,"mae":7.259904710849025,"links":56706,"jump":2.116352481218919,"vacated":0,"vacated_mae":null,"frame_mae":[null,null,null,null,6.997245210984595,6.9787702512562815,6.901749313692668,6.922897957817208,7.040562893503014,6.933427805695142,7.192740234505863,7.37191467828418,7.147902749832328,7.693452310783657,7.516590884718498,7.662314209115282,7.560167739771965,7.327220382165605,7.098414151576124,7.326071299093655,7.467996446530338,7.524773226238287,7.278190492132574,7.25650056913291],"vacated_delta":null,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"title":"Rush · Dark text","note":"The contrast of the dark letters varies with the background. Text off shows the matching clean replay.","start":18,"w":612,"h":48,"files":["rush-dark-on540.png","rush-dark-off540.png","rush-dark-on720.png","rush-dark-off720.png","rush-dark-native.png","rush-dark-clean.png"],"scores":[{"pixels":73509,"mae":7.325754427349031,"links":69831,"jump":1.1880383354097754,"vacated":0,"vacated_mae":null,"frame_mae":[null,null,null,null,8.234558510059815,8.087997771133459,7.88056591465072,7.903614514813808,7.824770744970091,7.575147974993203,7.283741800380745,7.367351101441392,7.292663710554951,7.274820070709817,7.206740021750951,7.010083841131664,6.874543960826985,6.941235265306122,6.883488586216289,6.983674639062924,6.8989408174386915,7.018677308635249,6.9908019068373735,6.976015799509669],"vacated_delta":null,"vacated_over20":0},{"pixels":73509,"mae":3.1984416112312775,"links":69831,"jump":0.4901567470034807,"vacated":0,"vacated_mae":null,"frame_mae":[null,null,null,null,3.5206401848830886,3.5297639032345742,3.4344365860288115,3.4139073661321007,3.376574333877107,3.2530755096493613,3.2092736469948324,3.188985368506935,3.203873612622416,3.1680627685613265,3.1462871669385533,3.091839717083786,3.065870348204569,3.0297063401360544,3.022992154726233,3.03682685916644,3.0533836512261576,3.0909004630890764,3.059909997275946,3.0703528193952594],"vacated_delta":null,"vacated_over20":0}],"points":[[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]],[[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[]]],"counts":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}]
-const $=id=>document.getElementById(id)
-let index=0,frame=0,mode=0,zoom=1,sheets=[],token=0,timer=null
-const views=['a','b','ref'].map(id=>$(id).getContext('2d',{willReadFrequently:true}))
-const off=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
-const buttons=['text','clean','diff'],sizes=['fit','zoom2','zoom4']
-function paint(){
- if(!sheets.length)return
- const row=items[index],{w,h}=row,vw=Math.round(w/zoom)
- const x=frame%4*w+Math.round((w-vw)*Number($('pan').value)/100),y=Math.floor(frame/4)*h
- for(const [id,ctx] of views.entries()){
-  if(ctx.canvas.width!==vw||ctx.canvas.height!==h){ctx.canvas.width=vw;ctx.canvas.height=h}
-  ctx.drawImage(sheets[2*id+(mode===1?1:0)],x,y,vw,h,0,0,vw,h)
-  if(mode===2){
-   off.canvas.width=vw;off.canvas.height=h
-   off.drawImage(sheets[2*id+1],x,y,vw,h,0,0,vw,h)
-   const above=ctx.getImageData(0,0,vw,h),below=off.getImageData(0,0,vw,h).data
-   for(let j=0;j<above.data.length;j++)if(j%4!==3)above.data[j]=4*Math.abs(above.data[j]-below[j])
-   ctx.putImageData(above,0,0)
-   if($('mark').checked&&id<2){
-    ctx.strokeStyle='#ff6b9b';ctx.lineWidth=1
-    for(const pos of row.points[id][frame])ctx.strokeRect(pos%w-x+frame%4*w-2.5,Math.floor(pos/w)-2.5,6,6)
-   }
-  }
- }
- $('cleared').hidden=mode!==2||!row.scores[0].vacated
- $('counts').textContent='Newly clear sites in this frame · '+row.counts[frame].toLocaleString('en-US')+'. Above 20 levels in the full region · 540p '+row.points[0][frame].length+' / 720p '+row.points[1][frame].length+'.'
- $('frame').textContent=String(frame).padStart(2,'0')+' / 23'
- $('scrub').value=frame
- for(const btn of $('chart').children)btn.setAttribute('aria-current',String(Number(btn.dataset.f)===frame))
- for(const [j,tag] of ['e540','e720'].entries()){
-  const score=row.scores[j].frame_mae[frame]
-  $(tag).textContent=frame<4?'Warm-up':score===null?'No text':'Error '+score.toFixed(2)
- }
- $('native').textContent=mode===2?'On vs off':mode===1?'Control':'Reference'
-}
-function pause(){
- clearInterval(timer);timer=null;$('play').textContent='Play';$('play').setAttribute('aria-pressed','false')
-}
-function jump(n){pause();frame=(n+24)%24;paint()}
-function toggle(){
- if(timer!==null){pause();return}
- if(!sheets.length)return
- timer=setInterval(()=>{frame=(frame+1)%24;paint()},1000/6)
- $('play').textContent='Pause';$('play').setAttribute('aria-pressed','true')
-}
-function setMode(n){mode=n;buttons.forEach((id,i)=>$(id).setAttribute('aria-pressed',String(n===i)));paint()}
-function setZoom(n){
- zoom=2**n;sizes.forEach((id,i)=>$(id).setAttribute('aria-pressed',String(n===i)))
- $('panbox').hidden=zoom===1;paint()
-}
-function describe(row){
- $('note').textContent=row.note
- $('scores').replaceChildren()
- const visible=row.scores[0].vacated>0
- for(const [key,title] of [['mae','Text error'],['jump','Frame-to-frame change'],['vacated','Newly clear sites'],['vacated_mae','Background error'],['vacated_delta','On / off difference'],['vacated_over20','Differences above 20']]){
-  if(!visible&&key.startsWith('vacated'))continue
-  const tr=$('scores').insertRow()
-  tr.insertCell().textContent=title
-  for(const score of row.scores){
-   const num=score[key]
-   tr.insertCell().textContent=num===null?'—':key==='vacated'||key==='vacated_over20'?num.toLocaleString('en-US'):num.toFixed(2)
-  }
- }
- $('explain').textContent='Text error is mean absolute brightness error near the native strokes, out of 255. Frame-to-frame change measures how much the signed error shifts at those screen positions.'+(visible?' Newly clear sites had a stroke one frame earlier and are now more than two pixels from any stroke. On / off compares the largest RGB channel difference there. Motion decisions and scene drift can also cause differences.':'')
- $('chart').replaceChildren()
- const top=Math.max(1,...row.scores.flatMap(t=>t.frame_mae))
- for(let i=0;i<24;i++){
-  const b=document.createElement('button')
-  b.dataset.f=i
-  const pair=row.scores.map(s=>s.frame_mae[i])
-  b.title='Frame '+i+' · '+(i<4?'Warm-up':pair[0]===null?'No text':pair.map(x=>x.toFixed(2)).join(' / '))
-  b.setAttribute('aria-label',b.title)
-  for(const v of pair){
-   const line=document.createElement('i')
-   line.style.height=(v===null?0:100*v/top)+'%';b.append(line)
-  }
-  b.onclick=()=>jump(i);$('chart').append(b)
- }
-}
-async function choose(n){
- pause();const ticket=++token
- index=(n+items.length)%items.length
- const row=items[index];sheets=[]
- $('list').selectedIndex=index;$('views').setAttribute('aria-busy','true')
- $('mark').checked=false;$('pan').value=50;setMode(0);setZoom(0)
- frame=row.start;describe(row)
- try{
-  const loaded=await Promise.all(row.files.map(async file=>{const img=new Image();img.src=file;await img.decode();return img}))
-  if(ticket!==token)return
-  sheets=loaded;paint();$('views').setAttribute('aria-busy','false')
- }catch(error){if(ticket===token)$('note').textContent='The images could not load. Open the complete offline download in a browser.'}
-}
-items.forEach((x,i)=>$('list').add(new Option((i+1)+' / '+items.length+'   '+x.title,String(i))))
-$('prev').onclick=()=>choose(index-1);$('next').onclick=()=>choose(index+1)
-$('list').onchange=()=>choose($('list').selectedIndex)
-buttons.forEach((id,i)=>$(id).onclick=()=>setMode(i))
-sizes.forEach((id,i)=>$(id).onclick=()=>setZoom(i))
-$('scrub').oninput=()=>jump(Number($('scrub').value));$('pan').oninput=paint;$('mark').onchange=paint
-$('back').onclick=()=>jump(frame-1);$('step').onclick=()=>jump(frame+1);$('play').onclick=toggle
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
-document.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||['INPUT','SELECT'].includes(e.target.tagName))return
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(frame+(e.key==='ArrowLeft'?-1:1))}
- if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
-})
-choose(0)
-</script></body></html>
+</script>
+<script src="../moving-text.js"></script></body></html>
