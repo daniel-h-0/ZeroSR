@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 
 if __package__:
-    from . import continuous as c, continuous_int8 as q8
+    from . import check_continuous as check, continuous as c, continuous_int8 as q8
 else:
+    import check_continuous as check
     import continuous as c
     import continuous_int8 as q8
 
@@ -21,7 +22,7 @@ def compare(folder, route, samples=100_000):
     lines = (folder / "meta.txt").read_text().splitlines()
     if len(lines) != 1 or not lines[0].startswith("idx=00 mode=1 locked=0 gside=5 "):
         raise ValueError("expected one spatial continuous Grid dump")
-    sizes = re.search(r"in=(\d+)x(\d+) out=(\d+)x(\d+)$", lines[0])
+    sizes = re.search(r"in=(\d+)x(\d+) out=(\d+)x(\d+)(?: yflip=[01])?$", lines[0])
     if not sizes:
         raise ValueError("missing geometry")
     w, h, ow, oh = map(int, sizes.groups())
@@ -42,6 +43,7 @@ def compare(folder, route, samples=100_000):
         features = c.features(gray, c.TRUNKS[index])
     model = c.load(c.HEADER)[index]
     delta = c.residual(c.decode(features, coords, c.project(model, w/ow, h/oh)))
+    delta *= check.keep(*np.moveaxis(rgb, 2, 0), x=xx, y=yy)
     expected = np.rint((base + delta[:, None]).clip(0, 1)*255)
     error = abs(out[y, x, :3] - expected)
     return error.mean(), np.percentile(error, 99), error.max()

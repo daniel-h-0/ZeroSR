@@ -115,6 +115,56 @@ class Continuous(unittest.TestCase):
 
 @unittest.skipIf(np is None, "needs NumPy")
 class ByteFeatures(unittest.TestCase):
+    def test_capture_check_follows_the_shader(self):
+        """A dump computed as jitter_sr.frag does (max3 over RGB, then the smaller pair) scores zero."""
+        import tempfile
+
+        with patch.object(sys, "path", [str(SRC), *sys.path]):
+            from networks import check_capture
+        w, h, ow, oh = 64, 36, 96, 54
+        rng = np.random.default_rng(12)
+        src = np.full((h, w, 4), (200, 210, 235, 255), np.uint8)
+        src[rng.random((h, w)) < .06] = (40, 90, 30, 255)       # twigs before the sky
+        rgb = src[..., :3].astype(np.float32)/255
+        y, x = (v.ravel() for v in np.mgrid[:oh, :ow])
+        px, py = (x+.5)*w/ow, (y+.5)*h/oh
+
+        def tap(u, v):                                          # a clamped bilinear fetch at texel coordinates
+            u, v = u-.5, v-.5
+            i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+            fu, fv = (u-i)[:, None], (v-j)[:, None]
+            at = lambda a, b: rgb[np.clip(b, 0, h-1), np.clip(a, 0, w-1)]
+            return (at(i, j)*(1-fu) + at(i+1, j)*fu)*(1-fv) + (at(i, j+1)*(1-fu) + at(i+1, j+1)*fu)*fv
+
+        def middle(p):
+            t = np.floor(p-.5)+.5
+            f = p-t
+            w1, w2 = 1.5*f**3-2.5*f**2+1, -1.5*f**3+2*f**2+.5*f
+            return t, t+w2/(w1+w2)
+        (tx, mx), (ty, my) = middle(px), middle(py)
+        up, left, mid, right, down = tap(mx, ty-1), tap(tx-1, my), tap(mx, my), tap(tx+2, my), tap(mx, ty+2)
+        iso = np.minimum(abs(mid-.5*(left+right)).max(1), abs(mid-.5*(up+down)).max(1))
+        t = ((iso-.025)/.06).clip(0, 1)
+        gray = rgb @ np.float32([.2126, .7152, .0722])
+        base, coords = zip(*(c.samples(rgb[..., i], px-.5, py-.5) for i in range(3)))
+        delta = c.design(c.features(gray, c.TRUNKS[0]), coords[0], w/ow, h/oh) @ c.load(c.HEADER)[0].ravel()
+        delta = np.rint(delta*127/.46).clip(-128, 127)*(.46/127)
+        damped = delta*(1-.95*t*t*(3-2*t))
+        self.assertGreater(abs(damped-delta).max()*255, 5)      # (the hold matters on this picture)
+        out = np.full((oh, ow, 4), 255, np.uint8)
+        out[y, x, :3] = np.rint((np.stack(base, 1)+damped[:, None]).clip(0, 1)*255)
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            src.tofile(folder/"in_00.rgba")
+            out.tofile(folder/"out_00.rgba")
+            line = f"idx=00 mode=1 locked=0 gside=5 fidx=9 pid=7 j=(0.0000,0.0000) in={w}x{h} out={ow}x{oh}"
+            for tail in ("", " yflip=0", " yflip=1"):            # dumps from before and after yflip was recorded
+                (folder/"meta.txt").write_text(line+tail+"\n")
+                self.assertEqual(check_capture.compare(folder, "lite", 5000)[2], 0)
+            (folder/"meta.txt").write_text(line+" other=1\n")
+            with self.assertRaises(ValueError):
+                check_capture.compare(folder, "lite", 100)
+
     def test_plan_reloads_tiled_borders_and_preserves_flat_fields(self):
         import tempfile
 

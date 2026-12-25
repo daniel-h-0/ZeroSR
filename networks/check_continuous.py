@@ -10,9 +10,8 @@ else:
     import continuous as c
 
 
-def keep(src, x, y):
-    """DroidDeck's jitter_sr.frag holds the correction back where the middle of its five
-    samples stands out from both pairs around it, as a twig before the sky does."""
+def standout(src, x, y):
+    """How far the middle of the five samples is from the mean of each pair around it."""
     ix, _, wx = c.axes(x, src.shape[1])
     iy, _, wy = c.axes(y, src.shape[0])
     taps = src[iy[:, :, None], ix[:, None, :]]
@@ -20,7 +19,14 @@ def keep(src, x, y):
     rows = taps[:, :, 1]*(1-fx)[:, None] + taps[:, :, 2]*fx[:, None]
     cols = taps[:, 1]*(1-fy)[:, None] + taps[:, 2]*fy[:, None]
     mid = rows[:, 1]*(1-fy) + rows[:, 2]*fy
-    lone = np.minimum(abs(mid - .5*(cols[:, 0] + cols[:, 3])), abs(mid - .5*(rows[:, 0] + rows[:, 3])))
+    return abs(mid - .5*(cols[:, 0] + cols[:, 3])), abs(mid - .5*(rows[:, 0] + rows[:, 3]))
+
+
+def keep(*channels, x, y):
+    """DroidDeck's jitter_sr.frag holds the correction back where the middle of its five
+    samples stands out from both pairs around it, as a twig before the sky does. In colour
+    each pair counts by the channel that differs most."""
+    lone = np.max([standout(src, x, y) for src in channels], axis=0).min(axis=0)
     t = ((lone - .025) / .06).clip(0, 1)
     return 1 - .95*t*t*(3 - 2*t)
 
@@ -150,7 +156,7 @@ def readback(directory, models):
         ox = np.r_[np.tile(np.arange(ow), 2), np.zeros(oh), np.full(oh, ow-1), rng.integers(ow, size=16384)].astype(int)
         oy = np.r_[np.zeros(ow), np.full(ow, oh-1), np.tile(np.arange(oh), 2), rng.integers(oh, size=16384)].astype(int)
         ref = predict(src, (ox+.5)*w/ow-.5, (oy+.5)*h/oh-.5, w/ow, h/oh, models,
-                      scale=keep(src, (ox+.5)*w/ow-.5, (oy+.5)*h/oh-.5))
+                      scale=keep(src, x=(ox+.5)*w/ow-.5, y=(oy+.5)*h/oh-.5))
         got = []
         for mode in ('off','lite','full'):
             image = np.fromfile(case.with_name(case.name.replace('off',mode)), dtype=np.uint8).reshape(oh,ow,4)
