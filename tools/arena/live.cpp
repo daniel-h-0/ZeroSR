@@ -117,7 +117,7 @@ ComPtr<ID3D11Buffer> make_cb(const void *p, size_t n) {
 
 // Shaders: all compiled at the start (in parallel), kept in cache\ under a hash of every source file, so a key never stalls.
 const char *CS_ENTRIES[] = {"GridFirst", "GridHidden", "Grid15", "Grid20", "Render", "Gray", "Shrink", "Flow", "WideSeeds", "WideFlow", "Median", "Cubic",
-                            "HistoryGradient", "HistoryRefine", "HistoryCamera", "HistoryConsensus", "HistoryCut", "HistoryResolve", "HistorySamples", "HistoryProject", "HistoryCorrect", "HistoryFinish", "InverseArea", "ArtInverseArea",
+                            "HistoryGradient", "HistoryRefine", "HistoryCamera", "HistoryConsensus", "HistoryCut", "HistoryResolve", "HistoryProject", "HistoryCorrect", "HistoryFinish", "InverseArea", "ArtInverseArea",
                             "Crossing", "ZsrHistoryCut", "ZsrHistoryResolve", "ZsrHistoryFinish", "ZsrHistoryContour",
                             "R2HistoryConsensus", "R2HistoryCut", "R2HistoryResolve", "R2HistoryContour",
                             "LineHistoryGradient", "LineHistoryBridge", "LineHistoryRefine", "LineHistoryConsensus", "LineHistoryCut", "LineHistoryResolve", "LineHistoryContour",
@@ -296,7 +296,7 @@ struct LayerCB { float nw[576][4]; float nb[4][4]; float nq[4]; };
 ComPtr<ID3D11Buffer> nq_cb(float a, float b, float c, float d) {   // a pass that reads only nq: the whole NetLayer block all the same (a shorter buffer reads as zeros past its end)
     auto L = std::make_unique<LayerCB>(); memset(L.get(), 0, sizeof(LayerCB)); L->nq[0] = a; L->nq[1] = b; L->nq[2] = c; L->nq[3] = d; return make_cb(L.get(), sizeof(LayerCB));
 }
-struct Mode8 { bool ok = false; std::string why; ComPtr<ID3D11Buffer> conv[7], add, luma, last, last_y; };
+struct Mode8 { bool ok = false; std::string why; ComPtr<ID3D11Buffer> conv[7], add, luma, last; };
 Mode8 load_mode8(const fs::path &file) {
     Mode8 m; std::string text = slurp(file);
     if (text.empty()) { m.why = file.filename().string() + " is missing"; return m; }
@@ -331,7 +331,6 @@ Mode8 load_mode8(const fs::path &file) {
     m.add = nq_cb(float(act["s"].first), float(act["s"].second), 0, 1);
     m.luma = nq_cb(0, 0, 0, 1);
     m.last = nq_cb(0, 0, 0, 0);
-    m.last_y = nq_cb(0, 0, 1, 0);
     m.ok = true; return m;
 }
 
@@ -339,7 +338,7 @@ Mode8 load_mode8(const fs::path &file) {
 // gw/gc: the faster form (CnnConvG) in groups of up to four output slices, each group's weights in a 64 KB constant buffer
 struct CnnOp { int type, src, a, b, k, cin, cout; ComPtr<ID3D11Buffer> cb; std::vector<ComPtr<ID3D11Buffer>> gw, gc; };
 const int CNN_G = 4;                      // output slices a thread of CnnConvG computes (CG in live.hlsl)
-struct Cnn { std::vector<ComPtr<ID3D11Buffer>> grid; bool ok = false; int directSide = 0; std::string file, name, family, why; double macs = 0; int widest = 0; std::vector<CnnOp> ops; int out_op = -1; ComPtr<ID3D11ShaderResourceView> w; std::vector<int> chans; };
+struct Cnn { std::vector<ComPtr<ID3D11Buffer>> grid; bool ok = false; int directSide = 0; std::string file, name, family, why; double macs = 0; std::vector<CnnOp> ops; int out_op = -1; ComPtr<ID3D11ShaderResourceView> w; std::vector<int> chans; };
 Cnn load_cnn(const fs::path &file, bool direct = false) {
     Cnn n; n.file = file.filename().string(); n.directSide = direct ? (file.extension()==L".z20" ? 4 : 3) : 0;
     std::string d; size_t at = 0;
@@ -407,7 +406,7 @@ Cnn load_cnn(const fs::path &file, bool direct = false) {
                     uint32_t gv[12]; memcpy(gv, v, sizeof v); gv[9] = uint32_t(std::min(CNN_G, co4 - g0)); gv[10] = uint32_t(g0);
                     o.gc.push_back(make_cb(gv, sizeof gv));
                 }
-                n.chans.push_back(o.cout); n.macs += double(taps) * o.cin * o.cout; n.widest = std::max({n.widest, o.cin, o.cout});
+                n.chans.push_back(o.cout); n.macs += double(taps) * o.cin * o.cout;
             } else if (o.type == 2) {
                 o.a = int(u32()); o.b = int(u32());
                 if (o.a >= int(n.chans.size()) || o.b >= int(n.chans.size()) || n.chans[o.a] != n.chans[o.b]) throw Fail("an add of tensors of other sizes");
@@ -463,7 +462,7 @@ void gpu_wait() {                         // until the GPU has done everything s
 // Keep Direct2D and the video decoder in the same device lock order.
 struct DeviceLock {
     ComPtr<ID3D11Multithread> m;
-    DeviceLock() { static const bool off = std::getenv("LIVE_NO_DEVICE_LOCK") != nullptr; if (!off && SUCCEEDED(ctx.As(&m))) m->Enter(); else m.Reset(); }
+    DeviceLock() { if (SUCCEEDED(ctx.As(&m))) m->Enter(); else m.Reset(); }
     ~DeviceLock() { if (m) m->Leave(); }
     DeviceLock(const DeviceLock &) = delete; DeviceLock &operator=(const DeviceLock &) = delete;
 };
@@ -490,19 +489,17 @@ struct App {
     int motion = 1;           // M: the dense flow from the pictures (1) or none (0); never the game's own data
     Profile reconstruction = Rendered;
     BurstMode burst_mode = BurstMode::Original;
-    bool fixed_mix = false, skip_refine = false, detail_only = false;   // headless ablations only
-    bool phase_train = false, consensus = true, vivid = false, camera_fit = true;
+    bool vivid = false, camera_fit = true;
     // Optional endpoint hints for --sr-lab. Interactive runs never set these.
     bool share_search = false, share_camera = false, check_seeds = false;
     bool wide_search = false, bridge_search = false, lines2 = false, lines3 = false, lines4 = false;
     unsigned pair_flags = 0;
-    float edge_gain = 1;
     bool split = false, blink = false, loupe = false, loupe_hold = false, info = true, help = false, frozen = false, dragging = false, looking = false;
     bool refreeze = false;                // while frozen: the same frame again, for a way picked (or anything changed) after F
     float split_x = 960, loupe_zoom = 4; int filter = 0; POINT mouse{}, look_from{};
     double vt = 0; std::string vid_err; bool headless = false;   // the video's clock (seconds, counting on across loops)
     bool pic = false; std::vector<fs::path> pics; int pic_i = 0, pic_loaded = -1; double pic_t = 0; float pic_fps = 30; Tex pic_tex; std::string pic_err;
-    double frame_ms = 0; int refresh = 0, interval = 1; bool limiter = false; std::string shots_dir;
+    double frame_ms = 0; int refresh = 0, interval = 1; bool limiter = false;
     std::string note; std::chrono::steady_clock::time_point note_until{};   // a failure outside the ways (a key's work, a frame), shown for a while
 } app;
 void set_note(const std::string &t) { app.note = t; app.note_until = std::chrono::steady_clock::now() + std::chrono::seconds(10); std::printf("%s\n", t.c_str()); }
@@ -531,26 +528,23 @@ struct MotionHistory {
 };
 
 struct Res {
-    Tex color, mtrue, depth, flat, mzero, native, truth, mid, edges, weights, dummy_m, dummy_d, area, search;
+    Tex color, mtrue, depth, native, truth, mid, edges, weights, dummy_m, dummy_d, area, search;
     Tex pyr[2][6], fla[6], flb[6];
-    Tex samples, candidate, residual, localFlow;
-    unsigned trackFrame = 0;
+    Tex candidate, residual, localFlow;
     MotionHistory motion, comparison;
     Tex pair_grid, bridge, grid[2];
-    long long refined_at = -10, full_at = -10;
+    long long refined_at = -10;
     Tex nin, nc0, na, nb, ns, nans;       // mode 8's tensors (game size)
     std::vector<Tex> pool; std::vector<int> pool_free;   // the networks' tensors
     long long native_at = -1, truth_at = -1, flow_at = -10, flow_ok_at = -10;
     Timer flow_timer; double flow_ms = -1;   // the dense flow's own GPU time, apart from the way it feeds
 } R;
-const float ZERO4[4]{}, FLAT4[4] = {0.01f, 0.01f, 0.01f, 0.01f};
+const float ZERO4[4]{};
 
 void drop_temporal(Side &s);
 void rebuild() {                          // every texture whose size depends on the game's or the result's size
     const int iw = app.iw, ih = app.ih, ow = app.ow, oh = app.oh;
     R.color = Tex(iw, ih, DXGI_FORMAT_R8G8B8A8_UNORM); R.mtrue = Tex(iw, ih, DXGI_FORMAT_R16G16_FLOAT); R.depth = Tex(iw, ih, DXGI_FORMAT_R32_FLOAT);
-    R.flat = Tex(iw, ih, DXGI_FORMAT_R32_FLOAT); R.mzero = Tex(iw, ih, DXGI_FORMAT_R16G16_FLOAT);
-    ctx->ClearUnorderedAccessViewFloat(R.flat.u.Get(), FLAT4); ctx->ClearUnorderedAccessViewFloat(R.mzero.u.Get(), ZERO4);
     for (Tex *t : {&R.native, &R.truth, &R.mid, &R.edges, &R.weights}) *t = Tex(ow, oh, DXGI_FORMAT_R8G8B8A8_UNORM);
     R.dummy_m = Tex(ow, oh, DXGI_FORMAT_R16G16_FLOAT); R.dummy_d = Tex(ow, oh, DXGI_FORMAT_R32_FLOAT);
     for (int l = 0; l < 6; ++l) { int w = iw >> l, h = ih >> l; for (auto &p : R.pyr) p[l] = Tex(w, h, DXGI_FORMAT_R16_FLOAT); R.fla[l] = Tex(w, h, DXGI_FORMAT_R16G16_FLOAT); R.flb[l] = Tex(w, h, DXGI_FORMAT_R16G16_FLOAT); }
@@ -562,7 +556,7 @@ void rebuild() {                          // every texture whose size depends on
     R.refined_at = -10;
     R.motion = R.comparison = MotionHistory();
     R.candidate = R.residual = R.localFlow = R.bridge = Tex();
-    R.native_at = R.truth_at = -1; R.flow_at = R.flow_ok_at = R.full_at = -10;
+    R.native_at = R.truth_at = -1; R.flow_at = R.flow_ok_at = -10;
     app.split_x = std::min(app.split_x, float(ow));
 }
 
@@ -696,21 +690,18 @@ bool compare_versions() {
            compare_models();
 }
 bool wide_search() { return app.wide_search || compare_versions(); }
-bool flow(bool half = false) {            // the history shader does its own subpixel fit from level 1
-    bool fresh = R.flow_at != app.frame;
-    if (!fresh && (half || R.full_at == app.frame || R.flow_ok_at != app.frame)) return R.flow_ok_at == app.frame;
+bool flow() {                             // down to half size: the history shader does its own subpixel fit from there
+    if (R.flow_at == app.frame) return R.flow_ok_at == app.frame;
     auto &now = R.pyr[app.frame & 1], &was = R.pyr[~app.frame & 1];
     R.flow_timer.begin();
-    if (fresh) {
-        run("Gray", B().T(0, R.color).U(3, now[0]), app.iw, app.ih);
-        if (!app.share_search) for (int l = 1; l < 6; ++l)
-            run("Shrink", B().T(1, now[l - 1]).U(3, now[l]), now[l].w, now[l].h);
-    }
-    const bool ok = !fresh || R.flow_at == app.frame - 1;
+    run("Gray", B().T(0, R.color).U(3, now[0]), app.iw, app.ih);
+    if (!app.share_search) for (int l = 1; l < 6; ++l)
+        run("Shrink", B().T(1, now[l - 1]).U(3, now[l]), now[l].w, now[l].h);
+    const bool ok = R.flow_at == app.frame - 1;
     if (ok) {
         if (!app.share_search) {
             Consts c = consts();
-            for (int l = fresh ? 5 : 0; l >= int(half); --l) {
+            for (int l = 5; l >= 1; --l) {
                 // Wide replay seeds level 4 from the dead level-5 scratch.
                 // At level 1 keep half-scale units, matching only the sites
                 // needed by the 4x4 fit. Median overwrites med[2] after use.
@@ -728,7 +719,6 @@ bool flow(bool half = false) {            // the history shader does its own sub
                 run(wide ? "WideFlow" : "Flow", pass.U(1, R.fla[dst]), now[dst].w, now[dst].h);
                 run("Median", B().T(3, R.fla[dst]).U(1, R.flb[dst]), now[dst].w, now[dst].h);
             }
-            if (!half) R.full_at = app.frame;
         }
         R.flow_ok_at = app.frame;
     }
@@ -767,8 +757,7 @@ const Tex &run_cnn(const Cnn &n, const Tex *luma_in = nullptr) {
     for (int i = 0; i < int(n.ops.size()); ++i) {
         const CnnOp &o = n.ops[i]; const int c4 = (o.cout + 3) / 4;
         slot[i + 1] = take(c4);
-        static const bool plain = std::getenv("LIVE_CNN_PLAIN") != nullptr;    // the first, simple form (for comparing the two)
-        if (o.type == 1 && !o.gw.empty() && !plain)
+        if (o.type == 1 && !o.gw.empty())
             for (size_t g = 0; g < o.gw.size(); ++g) {
                 const B b = B().T(13, R.pool[slot[o.src]]).U(7, R.pool[slot[i + 1]]).C(3, o.gc[g].Get()).C(5, o.gw[g].Get());
                 if (o.k == 3) run("CnnConv3", b, (iw + 3) / 4, ih); else run("CnnConvG", b, (iw + 1) / 2, ih);
@@ -865,12 +854,12 @@ bool third(const Side &s) {
 }
 bool second(const Side &s) { return app.lines2 || (app.burst_mode == BurstMode::Compare23 && &s == &sides[0]); }
 bool has_line_fit(const Side &s) {
-    return use_lines(s) && s.history.age && app.consensus && app.camera_fit &&
+    return use_lines(s) && s.history.age && app.camera_fit &&
            !(app.share_camera && (app.pair_flags & motion_pair::camera)) &&
            line_motion(s).prepared == app.frame && line_motion(s).camera;
 }
 void show_burst(Side &s) {
-    set_knob(app.vivid ? 2.f : app.edge_gain);
+    set_knob(app.vivid ? 2.f : 1.f);
     const bool lines = has_line_fit(s);
     const char *pass = lines && fourth(s) ? "Line4HistoryContour" :
                        lines ? "LineHistoryContour" : use_resolve2(s) ? "R2HistoryContour" :
@@ -882,7 +871,7 @@ void show_burst(Side &s) {
     s.history.vivid = app.vivid;
     s.detail = fourth(s) ? "Lines 4 / recurrent" : third(s) ? "Lines 3 / recurrent" : second(s) ? "Lines 2 / 4 frames" : lines ? "Lines / 4 frames" : use_pivot2(s) ? "Pivot 2 / 4 frames" : use_pivot(s) ? "Pivot / 4 frames" : use_resolve2(s) ? "Resolve 2 / 4 frames" :
                use_resolve(s) ? "Resolve / 4 frames" : "4 frames";
-    if (app.camera_fit && app.consensus) s.detail += " + camera fit";
+    if (app.camera_fit) s.detail += " + camera fit";
     if (use_contour(s)) s.detail += " + contour";
     if (app.vivid) s.detail += " + detail";
 }
@@ -896,13 +885,12 @@ void run_history(Side &s) {
         s.reset = true;
     }
     const bool phase = profile() == Burst;
-    const bool burst = phase || app.phase_train;
-    if (burst && !h.earlier[0]) {
+    if (phase && !h.earlier[0]) {
         for (auto &t : h.earlier) t = Tex(app.iw, app.ih, R.color.f);
         s.reset = true;
     }
     bool valid = app.motion && !s.reset && h.frame == app.frame - 1 && h.way == s.way && R.flow_ok_at == app.frame;
-    h.age = valid && burst ? std::min(3,h.age+1) : 0;
+    h.age = valid && phase ? std::min(3,h.age+1) : 0;
     if (!valid) {
         if (profile() == Filtered && app.motion) project(s,R.mid);
         else ctx->CopyResource(s.out.t.Get(), R.mid.t.Get());
@@ -919,17 +907,16 @@ void run_history(Side &s) {
         auto &m = comparison ? R.comparison : R.motion;
         Tex &camera = fitBoth ? m.camera : R.motion.camera;
         int i = int(app.frame & 1);
-        const bool consensus = phase && app.consensus;
         const bool provided = app.share_camera && (app.pair_flags & motion_pair::camera);
-        const bool layerFit = use_lines(s) && consensus && app.camera_fit && !provided;
-        const bool sharedFit = consensus || separate;
+        const bool layerFit = use_lines(s) && phase && app.camera_fit && !provided;
+        const bool sharedFit = phase || separate;
         const bool firstFit = R.refined_at != app.frame;
         // The desktop Pivot 2 / Lines comparison shares the vector fit.
         // Only Lines clears stationary-edge evidence at detected cuts,
         // so these two histories need independent gradient alpha.
         auto &edges = splitLines ? m.gradient : R.motion.gradient;
         if (firstFit || m.prepared != app.frame) {
-            m.advance(burst);
+            m.advance(phase);
             if (firstFit || splitLines) {
                 const bool fresh = !edges[0] || (splitLines ? m.prepared : R.refined_at)!=app.frame-1;
                 if (!edges[0]) for (auto &g : edges)
@@ -948,8 +935,8 @@ void run_history(Side &s) {
             }
             if (firstFit) {
                 if (sharedFit && !R.localFlow) R.localFlow = Tex(m.refined.w,m.refined.h,m.refined.f);
-                Consts fit{}; fit.level = app.skip_refine; fit.flags = app.check_seeds ? 2 : app.share_search;
-                fit.spp = consensus && (pivot2 || app.burst_mode == BurstMode::ComparePivot2);
+                Consts fit{}; fit.flags = app.check_seeds ? 2 : app.share_search;
+                fit.spp = phase && (pivot2 || app.burst_mode == BurstMode::ComparePivot2);
                 // The Pivot 2 comparison shares the fit. Keep its original seeds on both sides.
                 fit.knob = layerFit && app.check_seeds && app.burst_mode != BurstMode::CompareLines ? 1.f : 0.f;
                 if (app.bridge_search) {
@@ -964,7 +951,7 @@ void run_history(Side &s) {
                     .U(4,sharedFit ? R.localFlow : m.refined),m.refined.w,m.refined.h);
                 R.refined_at = app.frame;
             }
-            if (consensus) {
+            if (phase) {
                 // G and H fit both cameras to the same local field. Keep each
                 // result with its consensus even if the right side ran first.
                 if (app.camera_fit && !provided && (firstFit || fitBoth)) {
@@ -1013,14 +1000,14 @@ void run_history(Side &s) {
         if (!phase) std::swap(h.high, s.out);
         B input;
         input.T(0,h.high).T(4,m.trust).T(5,h.low).T(6,R.color).T(10,R.mid).T(11,m.refined).T(16,edges[i]);
-        if (burst) for (int k=0; k<2; ++k) if (h.age>=k+2)
+        if (phase) for (int k=0; k<2; ++k) if (h.age>=k+2)
             input.T(1+k,h.earlier[k]).T(7+k,m.earlierFlow[k]).T(12+k,m.earlierTrust[k]);
         Consts mode{};
         mode.spp = h.age;
         mode.flags = phase && use_contour(s);
         mode.knob = phase && has_line_fit(s) && app.check_seeds ? 1.f : 0.f;
-        if (consensus) input.T(14,m.ambiguity);
-        mode.level = phase ? 6u : app.phase_train ? 0u : R.samples ? 3u : app.fixed_mix ? 4u : app.detail_only ? 5u : unsigned(profile());
+        if (phase) input.T(14,m.ambiguity);
+        mode.level = phase ? 6u : unsigned(profile());
         set(mode);
         if (phase) {
             if (!R.candidate) R.candidate = Tex(app.ow,app.oh,s.out.f);
@@ -1038,12 +1025,8 @@ void run_history(Side &s) {
             run("HistoryResolve", B(input).U(0, R.candidate), app.ow, app.oh);
             project(s,R.candidate);
         } else run("HistoryResolve", B(input).U(0, s.out), app.ow, app.oh);
-        if (R.samples) { // lab only, never feed the reference to HistoryResolve
-            Consts c{}; c.level = unsigned(app.frame); c.flags = app.phase_train; c.spp = h.age; set(c);
-            run("HistorySamples", input.T(15, R.truth).U(7, R.samples), R.samples.w, R.samples.h);
-        }
     }
-    if (burst) {
+    if (phase) {
         std::swap(h.earlier[0],h.earlier[1]);
         std::swap(h.low,h.earlier[0]);
     }
@@ -1103,7 +1086,7 @@ void run_way(Side &s) {
         }
         return;
     }
-    if (temporal && app.motion && !single_image()) flow(true);
+    if (temporal && app.motion && !single_image()) flow();
     try {
         s.timer.begin();
         switch (w.kind) {
@@ -1646,8 +1629,8 @@ void on_terminate() {                     // an exception that left a thread (or
     if (window_mode) MessageBoxA(nullptr, ("The viewer stopped: " + what + "\n\nA dump is in " + (here / "crash").string()).c_str(), "Upscaler live comparison", MB_OK | MB_ICONERROR);
     TerminateProcess(GetCurrentProcess(), 3);
 }
-void start_watchdog(int limit_s, bool end_it) {   // end_it (the stress run): out with code 4 at the first hang, its answer
-    std::thread([limit_s, end_it] {
+void start_watchdog(int limit_s) {
+    std::thread([limit_s] {
         long long last = beat.load(); int still = 0; bool told = false;
         for (;;) {
             Sleep(1000);
@@ -1656,7 +1639,6 @@ void start_watchdog(int limit_s, bool end_it) {   // end_it (the stress run): ou
             if (b != last) { if (told) log_line(stamp_now() + "  the window's loop moved again after " + std::to_string(still) + " s\n"); last = b; still = 0; told = false; continue; }
             if (++still >= limit_s && !told) {
                 told = true; write_dump("hang", "the window's loop has not moved for " + std::to_string(still) + " s");
-                if (end_it) { std::fflush(stdout); TerminateProcess(GetCurrentProcess(), 4); }
             }
         }
     }).detach();
@@ -1803,7 +1785,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {   // a key's wor
     catch (const std::exception &e) { set_note(std::string("that key failed: ") + e.what()); return 0; }
 }
 
-void make_window(int show) {              // show: 0 hidden, 1 shown and in front, 2 shown behind the window in front (the stress run)
+void make_window(bool show) {
     WNDCLASSEXW wc{sizeof wc}; wc.lpfnWndProc = proc; wc.hInstance = GetModuleHandleW(nullptr); wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.lpszClassName = L"ThorUpscalerLive";
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION); RegisterClassExW(&wc);
     hwnd = CreateWindowExW(0, wc.lpszClassName, L"ZeroSR  |  Upscaler Arena", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1280, 720, nullptr, nullptr, wc.hInstance, nullptr);
@@ -1824,8 +1806,7 @@ void make_window(int show) {              // show: 0 hidden, 1 shown and in fron
     ShowCB z{}; D3D11_BUFFER_DESC bd{sizeof(ShowCB), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0}; OK(dev->CreateBuffer(&bd, nullptr, &cb_show)); (void)z;
     pace_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     refresh_rate();
-    if (show == 1) { ShowWindow(hwnd, SW_SHOW); SetForegroundWindow(hwnd); }
-    else if (show == 2) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    if (show) { ShowWindow(hwnd, SW_SHOW); SetForegroundWindow(hwnd); }
 }
 void on_resize() {
     resized = false;
@@ -1883,75 +1864,6 @@ void start_common(bool window) {
 }
 
 // ---------------------------------------------------------------- checks and pictures without a window
-int nn_check(const fs::path &dir, const std::string &frame, const fs::path &out) {
-    std::string in = slurp(dir / "device" / "in" / (frame + ".raw"));
-    const int h = in.size() == size_t(960) * 540 * 4 ? 540 : in.size() == size_t(1280) * 720 * 4 ? 720 : 0;
-    if (!h) { std::printf("%s: not a 540p or 720p input\n", frame.c_str()); return 2; }
-    app.iw = h * 16 / 9; app.ih = h; rebuild();
-    Mode8 m = load_mode8(dir / "device" / "quant.txt"); if (!m.ok) { std::printf("%s\n", m.why.c_str()); return 2; }
-    std::vector<float> f(size_t(app.iw) * app.ih * 4);
-    for (size_t i = 0; i < f.size(); ++i) f[i] = (unsigned char)in[i] / 255.f;     // the input as the NPU reads it (in8: q / 255)
-    upload(R.nin, f.data());
-    std::map<std::string, std::pair<double, double>> enc;          // each tensor's encoding, read again for the integers
-    { std::string q = slurp(dir / "device" / "quant.txt"); size_t at = 0; while (at < q.size()) { size_t e = q.find('\n', at); if (e == std::string::npos) e = q.size(); char k[8], n[16]; double s, o;
-        if (std::sscanf(q.substr(at, e - at).c_str(), "%7s %15s %lf %lf", k, n, &s, &o) == 4 && !strcmp(k, "act")) enc[n] = {s, o}; at = e + 1; } }
-    run("NnConv1", B().T(8, R.nin).U(6, R.nc0).C(1, m.conv[0].Get()), app.iw, app.ih);
-    std::vector<std::pair<std::string, const Tex *>> keep = {{"c0", &R.nc0}};
-    Tex t[5]; for (auto &x : t) x = Tex(app.iw, app.ih, DXGI_FORMAT_R32G32B32A32_FLOAT, 4);
-    const Tex *a = &R.nc0;
-    for (int i = 1; i <= 5; ++i) { run("NnConv16", B().T(8, *a).U(6, t[i - 1]).C(1, m.conv[i].Get()), app.iw, app.ih); a = &t[i - 1]; keep.push_back({"c" + std::to_string(i), a}); }
-    run("NnAdd", B().T(8, *a).T(9, R.nc0).U(6, R.ns).C(1, m.add.Get()), app.iw, app.ih); keep.push_back({"s", &R.ns});
-    run("NnConvOut", B().T(8, R.ns).U(6, R.nans).C(1, m.conv[6].Get()), app.iw, app.ih); keep.push_back({"c6", &R.nans});
-    fs::create_directories(out / "Result_0");
-    for (auto &k : keep) {
-        const int c = k.second->n * 4; const auto [s, o] = enc[k.first];
-        std::vector<unsigned char> q(size_t(app.iw) * app.ih * c);
-        for (int sl = 0; sl < k.second->n; ++sl) {
-            Img r = read(*k.second, sl); const float *v = (const float *)r.data();
-            for (size_t px = 0; px < size_t(app.iw) * app.ih; ++px) for (int j = 0; j < 4; ++j)
-                q[px * c + sl * 4 + j] = (unsigned char)std::clamp(std::lround(v[px * 4 + j] / s - o), 0L, 255L);
-        }
-        spit(out / "Result_0" / (k.first + "_native.raw"), q.data(), q.size());
-    }
-    std::printf("mode 8's tensors of %s (%dx%d) written to %s\\Result_0\n", frame.c_str(), app.iw, app.ih, out.string().c_str());
-    return 0;
-}
-int nn_last(const fs::path &dir, const std::string &stem, const fs::path &out) {
-    std::string in = slurp(dir / (stem + "_in.rgba")), nn = slurp(dir / (stem + "_nn.rgba"));
-    const int h = in.size() == size_t(960) * 540 * 4 ? 540 : in.size() == size_t(1280) * 720 * 4 ? 720 : 0;
-    if (!h || nn.size() != in.size()) { std::printf("%s: inputs missing or of another size\n", stem.c_str()); return 2; }
-    app.iw = h * 16 / 9; app.ih = h; app.ow = 1920; app.oh = 1080; rebuild();
-    upload(R.color, in.data());
-    std::vector<float> f(nn.size()); for (size_t i = 0; i < f.size(); ++i) f[i] = (unsigned char)nn[i] / 255.f; upload(R.nans, f.data());
-    fs::create_directories(out);
-    Mode8 m; m.last = nq_cb(0, 0, 0, 0); m.last_y = nq_cb(0, 0, 1, 0);
-    for (int k = 0; k < 2; ++k) {
-        run("NnLast", B().T(0, R.color).T(8, R.nans).U(0, sides[0].out).C(1, (k ? m.last_y : m.last).Get()), 1920, 1080);
-        Img r = read(sides[0].out); spit(out / (std::string(k ? "last_y_" : "last_") + std::to_string(h) + ".rgba"), r.data(), r.size());
-    }
-    std::printf("mode 8's last pass from %dp written to %s\n", h, out.string().c_str());
-    return 0;
-}
-int cnn_check(const fs::path &in_file, int w, int h, const fs::path &out) {
-    std::string in = slurp(in_file);
-    if (in.size() != size_t(w) * h * 4) { std::printf("%s is not %dx%d RGBA\n", in_file.string().c_str(), w, h); return 2; }
-    app.iw = w; app.ih = h; app.ow = 2 * w; app.oh = 2 * h; rebuild();
-    upload(R.color, in.data());
-    fs::create_directories(out);
-    static ComPtr<ID3D11Buffer> y_cb; y_cb = nq_cb(0, 0, 1, 0);
-    int bad = 0;
-    for (const Cnn &n : cnns) {
-        if (!n.ok) { std::printf("%-34s %s\n", n.name.c_str(), n.why.c_str()); ++bad; continue; }
-        const Tex &a = run_cnn(n);
-        run("NnLast", B().T(0, R.color).T(8, a).U(0, sides[0].out).C(1, y_cb.Get()), app.ow, app.oh);   // exactly 2x: the answer put in place, brightness alone
-        Img r = read(a);                  // the answer as floats, [h][w][4]
-        std::vector<float> y(size_t(4) * w * h); const float *v = (const float *)r.data();
-        for (int yy = 0; yy < h; ++yy) for (int xx = 0; xx < w; ++xx) for (int k = 0; k < 4; ++k) y[size_t(2 * yy + k / 2) * 2 * w + 2 * xx + k % 2] = v[(size_t(yy) * w + xx) * 4 + k];
-        const fs::path f = out / (fs::path(n.file).stem().string() + ".f32"); spit(f, y.data(), y.size() * 4);
-        std::printf("%-34s -> %s\n", n.name.c_str(), f.filename().string().c_str());
-    }
-    return bad ? 2 : 0;
-}
 int shots(const fs::path &dir, int argc, wchar_t **argv) {
     if (fs::exists(dir) && !fs::is_empty(dir)) throw Fail("choose an empty capture directory");
     int scene = 1, frames = 60; double at = 0;
@@ -1999,25 +1911,6 @@ int shots(const fs::path &dir, int argc, wchar_t **argv) {
     spit(dir / "times.txt", log.data(), log.size());
     return 0;
 }
-int video_rate(int argc, wchar_t **argv) {  // how fast the first video decodes and averages to the game size, as fast as it can
-    double at = 60; int n = 1200;
-    for (int i = 0; i < argc; ++i) { std::wstring a = argv[i]; if (a == L"--at" && i + 1 < argc) at = _wtof(argv[++i]); else if (a == L"--frames" && i + 1 < argc) n = _wtoi(argv[++i]); else if (a == L"--size" && i + 1 < argc) { app.ih = _wtoi(argv[++i]) == 540 ? 540 : 720; app.iw = app.ih * 16 / 9; } }
-    if (vscenes.empty()) { std::printf("no video: videos.txt is empty\n"); return 2; }
-    app.headless = true; rebuild(); pick_scene(WORLD_SCENES); Video *v = video();
-    if (!v || !v->why.empty()) { std::printf("%s\n", v ? v->why.c_str() : "no video"); return 2; }
-    v->seek(at); app.vt = at; video_frame(); video_area(R.color); ctx->Flush();
-    long long first = v->shown, skipped = 0; auto t0 = std::chrono::steady_clock::now();
-    for (int i = 1; i <= n; ++i) {
-        app.vt = at + i / v->fps; const long long was = v->shown;
-        if (!video_frame()) { std::printf("%s\n", app.vid_err.c_str()); return 2; }
-        video_area(R.color); ctx->Flush();
-        if (v->shown != was + 1) ++skipped;
-    }
-    read(R.color);                        // waits for the GPU
-    const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-    std::printf("%s from %.0f s: %d frames in %.2f s = %.0f fps decoded and averaged to %dx%d (%lld not the next frame; first %lld)\n", v->name.c_str(), at, n, s, n / s, app.iw, app.ih, skipped, first);
-    return 0;
-}
 void frame(bool draw);
 void open_arena(bool capture = false) {
     if (!direct_side()) throw Fail("use 1080p output for the direct models");
@@ -2045,7 +1938,7 @@ int window_shots(const fs::path &dir, int argc, wchar_t **argv) {   // [--scene 
     }
     app.capture_steps = true;
     app.headless = true;                  // a video frame is waited for (no window on screen, nothing paced)
-    make_window(0); on_resize(); fs::create_directories(dir); rebuild();
+    make_window(false); on_resize(); fs::create_directories(dir); rebuild();
     pick_scene(std::clamp(scene, 0, scene_count() - 1));
     if (Video *v = video()) {
         if (!v->why.empty()) throw Fail(v->why);
@@ -2127,27 +2020,20 @@ void frame(bool draw) {
 }
 // One turn of the window's loop: its messages, the wait for the display (or the 120 Hz pacer), one frame. A frame that fails is shown
 // and the loop goes on, unless the GPU device is gone (then out, with Windows' reason) or every frame fails for two seconds.
-bool no_present = false;                  // the stress run's --no-present: each frame waited for, never shown (no driver frame cap in Present)
 void loop_turn() {
     static int failing = 0;
     MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); if (msg.message == WM_QUIT) quit = true; }
     if (quit) return;
     if (IsIconic(hwnd)) { ++beat; Sleep(30); return; }
-    if (waitable && !no_present) WaitForSingleObjectEx(waitable, 200, TRUE);
-    if (app.limiter || no_present) {      // a display that is not a multiple of 120 Hz (or nothing presented): hold each frame to 1/120 s
+    if (waitable) WaitForSingleObjectEx(waitable, 200, TRUE);
+    if (app.limiter) {                    // a display that is not a multiple of 120 Hz: hold each frame to 1/120 s
         next_frame += std::chrono::microseconds(8333);
         auto now = std::chrono::steady_clock::now();
         if (next_frame < now - std::chrono::milliseconds(20)) next_frame = now;
         if (next_frame > now) { LARGE_INTEGER due; due.QuadPart = -LONGLONG(std::chrono::duration_cast<std::chrono::nanoseconds>(next_frame - now).count() / 100); SetWaitableTimerEx(pace_timer, &due, 0, nullptr, nullptr, nullptr, 0); WaitForSingleObject(pace_timer, 50); }
     }
     try {
-        frame(!no_present);
-        if (no_present) {                 // nothing presented holds the CPU back: without this, frames queue up and a heavy way's backlog is timed as the next way's
-            static ComPtr<ID3D11Query> done[2]; static long long n = 0;          // so the CPU stays at most one frame ahead, as with a present queue
-            if (!done[0]) for (auto &q : done) { D3D11_QUERY_DESC d{D3D11_QUERY_EVENT, 0}; OK(dev->CreateQuery(&d, &q)); }
-            ctx->End(done[n & 1].Get()); ctx->Flush();
-            if (n++ > 0) { BOOL ok = FALSE; while (ctx->GetData(done[n & 1].Get(), &ok, sizeof ok, D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_FALSE) SwitchToThread(); }
-        }
+        frame(true);
         failing = 0;
     }
     catch (const std::exception &e) {
@@ -2159,83 +2045,10 @@ void loop_turn() {
 }
 int window_loop() {
     open_arena();
-    make_window(1); on_resize();
-    start_watchdog(10, false);
+    make_window(true); on_resize();
+    start_watchdog(10);
     last_t = std::chrono::steady_clock::now(); next_frame = last_t;
     while (!quit) loop_turn();
-    for (auto &s : sides) drop_temporal(s);
-    return 0;
-}
-
-// The window driven by a script, with the watchdog ending it at a hang (code 4): every way on every scene, the keys that change a way's
-// state (motion, seeks, sizes, freeze, pause, split), then an optional soak.
-//   live.exe --stress <folder> [--scene n]... [--way text]... [--step s] [--soak s] [--at s] [--visible] [--no-present]
-// --way keeps the ways whose name holds the text; --visible shows the window (behind the one in front) instead of a hidden one;
-// --no-present paces frames to 1/120 s without presenting them (a window not in front gets the driver's background frame cap).
-int stress(const fs::path &dir, int argc, wchar_t **argv) {
-    std::vector<int> scenes; std::vector<std::string> only; double step = 0.8, soak = 0, at = 60; bool visible = false;
-    for (int i = 0; i < argc; ++i) {
-        std::wstring a = argv[i];
-        if (a == L"--scene" && i + 1 < argc) scenes.push_back(_wtoi(argv[++i]));
-        else if (a == L"--way" && i + 1 < argc) { char b[200]; WideCharToMultiByte(CP_UTF8, 0, argv[++i], -1, b, sizeof b, nullptr, nullptr); only.push_back(b); }
-        else if (a == L"--step" && i + 1 < argc) step = std::max(0.1, _wtof(argv[++i]));
-        else if (a == L"--soak" && i + 1 < argc) soak = _wtof(argv[++i]);
-        else if (a == L"--at" && i + 1 < argc) at = _wtof(argv[++i]);
-        else if (a == L"--visible") visible = true;
-        else if (a == L"--no-present") no_present = true;
-    }
-    make_window(visible ? 2 : 0); on_resize(); fs::create_directories(dir);
-    start_watchdog(10, true);
-    if (scenes.empty()) for (int i = 0; i < scene_count(); ++i) scenes.push_back(i);
-    std::vector<int> list;
-    for (int i = 0; i < int(ways.size()); ++i) {
-        bool keep = only.empty(); for (auto &o : only) keep = keep || ways[i].name.find(o) != std::string::npos;
-        if (keep) list.push_back(i);
-    }
-    last_t = std::chrono::steady_clock::now(); next_frame = last_t;
-    int failed_ways = 0; std::string fails;
-    auto run_for = [&](double s) { const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(s); while (!quit && std::chrono::steady_clock::now() < end) loop_turn(); };
-    auto key = [&](WPARAM vk, double s) { proc(hwnd, WM_KEYDOWN, vk, 0); run_for(s); };
-    auto told = [&](const std::string &t) { std::printf("  %s\n", t.c_str()); };
-    auto seek_at = [&] {                  // on a video: to --at, and on until the seek's first frame shows (decoding up to it can take a second)
-        Video *v = video(); if (!v || !v->why.empty()) return;
-        app.vt = std::clamp(at, 0.0, std::max(0.0, v->duration-0.5));
-        if (app.vt>0) v->seek(app.vt);
-        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (!quit && !v->settled() && v->why.empty() && std::chrono::steady_clock::now() < end) loop_turn();
-    };
-    for (int sc : scenes) {
-        pick_scene(std::clamp(sc, 0, scene_count() - 1)); seek_at();
-        std::printf("scene %s\n", scene_name(app.scene).c_str());
-        for (int i : list) {
-            const Way &w = ways[i]; const bool temporal = is_temporal(w.kind);
-            choose(0, i); app.split = false; app.frozen = false; app.paused = false; run_for(0.3);   // its start (a library's, a network's)
-            const long long f0 = app.frame; const auto t0 = std::chrono::steady_clock::now();
-            run_for(step);
-            const double fps = (app.frame - f0) / std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-            if (!sides[0].err.empty() && w.kind != TRUTH) { ++failed_ways; fails += "  " + scene_name(app.scene) + " / " + w.name + ": " + sides[0].err + "\n"; }
-            char b[96]; std::snprintf(b, sizeof b, "  %.0f frames/s, GPU %.2f ms", fps, sides[0].ms);
-            told(w.name + b + (sides[0].err.empty() ? "" : "  (not available: " + sides[0].err + ")"));
-            if (!temporal || !sides[0].err.empty()) continue;
-            for (int k = 0; k < 2; ++k) key('M', step / 2);   // both motions, ending where it started
-            if (video()) for (WPARAM vk : {VK_RIGHT, VK_UP, VK_LEFT, VK_DOWN, VK_HOME}) key(vk, step / 2);
-            key('R', step); key('R', step); key('O', step / 2); key('O', step / 2);
-            key('F', step / 2); key('F', step / 2); key(VK_SPACE, step / 2); key(VK_SPACE, step / 2);
-            told("  its keys done");
-        }
-    }
-    if (soak > 0) {
-        pick_scene(std::clamp(scenes[0], 0, scene_count() - 1));
-        choose(0, list.empty() ? 0 : list[0]); app.split = false;
-        std::printf("soak: %s on %s for %.0f s\n", ways[sides[0].way].name.c_str(), scene_name(app.scene).c_str(), soak);
-        seek_at(); run_for(1);            // past the seek and the way's start
-        Video *v = video(); const long long f0 = app.frame, s0 = v ? v->shown : 0; const auto t0 = std::chrono::steady_clock::now();
-        run_for(soak);
-        const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        std::printf("  %.0f frames/s, GPU %.2f ms%s\n", (app.frame - f0) / t, sides[0].ms, sides[0].err.empty() ? "" : ("  (not available: " + sides[0].err + ")").c_str());
-        if (v) std::printf("  the video: %lld frames shown in %.1f s (%.0f a second, the file has %.0f); %s\n", v->shown - s0, t, (v->shown - s0) / t, v->fps, v->stats().c_str());
-    }
-    std::printf("stress done: no hang, no crash; %d way(s) not available%s\n%s", failed_ways, failed_ways ? ":" : "", fails.c_str());
     for (auto &s : sides) drop_temporal(s);
     return 0;
 }
@@ -2275,7 +2088,7 @@ int wmain(int argc, wchar_t **argv) {
     window_mode = mode.empty();
     SetUnhandledExceptionFilter(on_crash); std::set_terminate(on_terminate);   // a crash leaves a local dump in the crash folder
     try {
-        start_common(window_mode || mode == L"--check" || mode == L"--window-shots" || mode == L"--stress");
+        start_common(window_mode || mode == L"--check" || mode == L"--window-shots");
         std::printf("ZeroSR Arena   |   %s   |   %zu optional CNNs\n", gpu_name.c_str(), cnns.size());
         if (mode == L"--check" && argc == 2) return finish(check_arena());
         if (mode == L"--benchmark" && argc == 2) return finish(benchmark());
@@ -2285,11 +2098,6 @@ int wmain(int argc, wchar_t **argv) {
         if (mode == L"--sr-synthetic") return finish(sr_synthetic(argc, argv));
         if (mode == L"--shots" && argc > 2) return finish(shots(argv[2], argc - 3, argv + 3));
         if (mode == L"--window-shots" && argc > 2) return finish(window_shots(argv[2], argc - 3, argv + 3));
-        if (mode == L"--stress" && argc > 2) return finish(stress(argv[2], argc - 3, argv + 3));
-        if (mode == L"--nn-check" && argc > 4) { char f[64]; WideCharToMultiByte(CP_UTF8, 0, argv[3], -1, f, sizeof f, nullptr, nullptr); return finish(nn_check(argv[2], f, argv[4])); }
-        if (mode == L"--nn-last" && argc > 4) { char f[64]; WideCharToMultiByte(CP_UTF8, 0, argv[3], -1, f, sizeof f, nullptr, nullptr); return finish(nn_last(argv[2], f, argv[4])); }
-        if (mode == L"--video-rate") return finish(video_rate(argc - 2, argv + 2));
-        if (mode == L"--cnn-check" && argc > 5) return finish(cnn_check(argv[2], _wtoi(argv[3]), _wtoi(argv[4]), argv[5]));
         if (!mode.empty()) { std::printf("unknown arguments (use --help)\n"); return finish(2); }
         return finish(window_loop());
     } catch (const std::exception &e) {

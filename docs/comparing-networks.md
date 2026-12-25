@@ -34,9 +34,9 @@ Start at **540p → 1080p** for a 2× network. At 720p that network outputs 1440
 .\live.exe --sr-lab .\clip 540 lines ZeroSR20.z20 candidate.rgba
 ```
 
-Compare `spatial\ZeroSR20.rgba` with `cores\candidate.rgba` for single-frame quality. Then compare `lines\ZeroSR20.rgba` with `lines\candidate.rgba` for the effect of the same temporal pipeline on each. All four paths are under `clip`. Use a unique filename stem per candidate. The [reader](../tools/arena/core_lab.h#L166-L199) takes a bare filename and checks size. Verify frame order separately.
+Compare `spatial\ZeroSR20.rgba` with `cores\candidate.rgba` for single-frame quality. Then compare `lines\ZeroSR20.rgba` with `lines\candidate.rgba` for the effect of the same temporal pipeline on each. All four paths are under `clip`. Use a unique filename stem per candidate. The [reader](../tools/arena/core_lab.h#L164-L197) takes a bare filename and checks size. Verify frame order separately.
 
-**Sanity check.** Copy the spatial ZeroSR20 stream to `cores\candidate.rgba` before the second command. On the 24-frame `gust-540` replay, the in-process and [external prediction](../tools/arena/core_lab.h#L248-L260) routes through Lines returned identical 199,065,600-byte streams. Both had SHA-256 `e6c9e4f2c873e919302f56e341a29b9e2dac5a564f871764c8763c8cd14dfc6f`. This validates the comparison path on that run. File replay excludes the candidate's inference cost, and `--sr-bench` requires an in-process model.
+**Sanity check.** Copy the spatial ZeroSR20 stream to `cores\candidate.rgba` before the second command. On the 24-frame `gust-540` replay, the in-process and [external prediction](../tools/arena/core_lab.h#L246-L258) routes through Lines returned identical 199,065,600-byte streams. Both had SHA-256 `e6c9e4f2c873e919302f56e341a29b9e2dac5a564f871764c8763c8cd14dfc6f`. This validates the comparison path on that run. File replay excludes the candidate's inference cost, and `--sr-bench` requires an in-process model.
 
 ## Recurrent model evaluation
 
@@ -46,7 +46,7 @@ Keep a spatial checkpoint and its recurrent counterpart. Measure both with the s
 
 ### Motion export from the arena
 
-The [field export](../tools/arena/core_lab.h#L277-L304) can supply a second motion source alongside any offline optical flow used for training. For a continuous 540p clip run
+The [field export](../tools/arena/core_lab.h#L275-L302) can supply a second motion source alongside any offline optical flow used for training. For a continuous 540p clip run
 
 ```powershell
 .\live.exe --sr-field .\clip 540 lines ZeroSR20.z20

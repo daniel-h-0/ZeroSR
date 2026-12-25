@@ -114,7 +114,7 @@ private:
     long long floor_main_ = -1;                        // the same, the window's thread's copy
     bool since_seek_ = true;                           // a frame has been shown since the last seek (the window's thread's)
 public:
-    std::atomic<long long> decoded{0}, dropped{0}, last_index{-1};   // the decoder thread's counts (for the stress run and crash\log.txt)
+    std::atomic<long long> decoded{0}, dropped{0}, last_index{-1};   // the decoder thread's counts (for crash\log.txt)
     std::string stats() {
         size_t n; { std::lock_guard<std::mutex> l(mu_); n = q_.size(); }
         char b[160]; std::snprintf(b, sizeof b, "decoded %lld, dropped %lld, last %lld, queued %zu, shown %lld, clock at %lld", decoded.load(), dropped.load(), last_index.load(), n, shown, hint_.load());

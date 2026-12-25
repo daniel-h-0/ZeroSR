@@ -8,7 +8,7 @@ For 720p input, `ZeroSR15.z15` selects the 1.5× spatial model. The profile `lin
 
 ![Diagram. The game frame feeds the spatial network and the motion search. The reconstruction joins the spatial estimate, samples of up to four game frames and the previous 1080p picture. The result is kept for the next frame, and separately finished for the display.](figures/pipeline.svg)
 
-The diagram shows dependencies. In [GPU replay](../vulkan/engine.h#L192-L240), spatial work runs before motion. When another processor supplies the spatial result, the engine can estimate motion while it waits. Reconstruction needs both. The Windows arena uses [the same profile names](../tools/arena/profiles.h#L5-L16) and the same reconstruction shaders.
+The diagram shows dependencies. In [GPU replay](../vulkan/engine.h#L192-L240), spatial work runs before motion. When another processor supplies the spatial result, the engine can estimate motion while it waits. Reconstruction needs both. The Windows arena uses [the same profile names](../tools/arena/profiles.h#L5-L21) and the same reconstruction shaders.
 
 ## Spatial correction
 

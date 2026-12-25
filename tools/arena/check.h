@@ -1,7 +1,7 @@
 // Drive the in-process controls in a hidden window. No system keyboard input.
 int check_arena() {
     app.headless = true;
-    make_window(0);
+    make_window(false);
     on_resize();
     open_arena();
     if (!app.split || !fourth(sides[0]) || !fourth(sides[1]) ||

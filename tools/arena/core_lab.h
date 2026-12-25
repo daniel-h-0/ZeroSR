@@ -158,9 +158,7 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
         std::wstring stream = (lines_pairs || app.wide_search) ? L"lines" : pivot2_pairs ? L"pivot2" : pivot_pairs ? L"pivot" : matched_pairs ? L"resolve2" :
                               contour_pairs ? L"contour" : resolve_pairs ? L"resolve" : L"phase";
         if (detail) stream += L"+";
-        auto mode = replay_profile((shared || app.wide_search) ? stream : preset);
-        if (mode!=L"phase" && mode!=L"linear" && mode!=L"resampled" && mode!=L"area" && mode!=L"filtered")
-            throw Fail("use an explicit reconstruction profile");
+        replay_profile((shared || app.wide_search) ? stream : preset);
     }
 
     Img im(size_t(app.iw)*app.ih*4);
@@ -256,7 +254,7 @@ int core_lab(int argc, wchar_t **argv, bool bench=false) {
                 if (use_contour(s))
                     for (size_t p=3; p<prediction.size(); p+=4) prediction[p]=255;
                 upload(R.mid,prediction.data());
-                if (!single_image()) flow(true);
+                if (!single_image()) flow();
                 reconstruct(s,core);
             } else {
                 run_way(s);
