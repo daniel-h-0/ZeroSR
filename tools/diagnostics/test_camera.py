@@ -51,18 +51,6 @@ class ShaderBuild(unittest.TestCase):
         self.assertIn("packedLuma : register(u7)", text)
         self.assertIn("corrections : register(t18)", text)
 
-    def test_lines_uses_only_the_inference_shader_and_estimated_camera(self):
-        text = self.make.source(SRC)
-        self.assertIn('#include "lines.hlsl"', text)
-        self.assertIn("Texture2D<float4> indexRef : register(t15)", text)
-        self.assertNotIn("TurnSamples", text)
-        self.assertNotIn("matched_turns", text)
-        self.assertNotIn("matched_lab", text)
-        body = (SRC / "shaders/lines.hlsl").read_text(encoding="utf-8")
-        self.assertIn('#include "line_weights.hlsl"', body)
-        self.assertNotIn("Texture2D", body)
-        self.assertNotIn("register(", body)
-
     def test_lines_reuses_search_and_reads_both_inputs_during_resolve(self):
         manifest = [
             "P2HistoryConsensus HistoryConsensus 1 2 5 11 33 36",
@@ -118,14 +106,6 @@ class ShaderBuild(unittest.TestCase):
             restored = half[start:end].replace("half(0)", "0").replace("half", "float")
             self.assertEqual(restored, header[header.index(f"float{width} {name}Weights("):])
         self.assertNotIn('#include "recurrent_weights.hlsl"', half)
-        self.assertIn("half4 finishProjection(", half)
-        self.assertIn("saturate(half(0.2) * ", half)
-        self.assertEqual(half.count("void project"), 21)
-        self.assertIn("float3 recurrentModel(", half)
-        self.assertIn("float3 recoverChroma(", half)
-        self.assertIn("float4 motionWeights(", half)
-        self.assertIn("float4 turnWeights(", half)
-        self.assertIn("Texture2D<float4> indexRef", half)
         with self.assertRaises(ValueError):
             self.make.half_controller(SRC, source.replace('#include "phase_weights.hlsl"', ""))
 

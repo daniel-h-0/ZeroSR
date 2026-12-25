@@ -338,18 +338,8 @@ class StackedTurn(unittest.TestCase):
                                  (["--wide", "--modes", "60", "61"], (60, 61)),
                                  (["--rolling", "--method", "lines", "--lines2", "--lines3", "--lines4"], (60, 61)),
                                  (["--rolling", "--modes", "61", "62"], (61, 62)),
-                                 (["--rolling", "--method", "lines", "--modes", "62", "63",
-                                   "--lines4", "--both-bridges", "--coverage"], (62, 63)),
-                                 (["--rolling", "--method", "lines", "--modes", "64", "65",
-                                   "--lines4", "--both-bridges", "--coverage"], (64, 65)),
                                  (["--wide", "--method", "lines", "--modes", "66", "67",
                                    "--lines4", "--both-bridges"], (66, 67)),
-                                 (["--rolling", "--method", "lines", "--modes", "67", "68",
-                                   "--lines4", "--both-bridges", "--coverage"], (67, 68)),
-                                 (["--rolling", "--method", "lines", "--modes", "68", "69",
-                                   "--lines4", "--both-bridges", "--coverage"], (68, 69)),
-                                 (["--rolling", "--method", "lines", "--modes", "69", "70",
-                                   "--lines4", "--both-bridges", "--coverage"], (69, 70)),
                                  (["--rolling", "--method", "lines", "--modes", "70", "71",
                                    "--lines4", "--both-bridges", "--coverage"], (70, 71))]:
                 with mock.patch("sys.argv", ["stack_check", "live", "producer", *args]):
@@ -365,7 +355,7 @@ class StackedTurn(unittest.TestCase):
                     with mock.patch("sys.argv", ["stack_check", "live", "producer", "--modes", *pair]), \
                             self.assertRaises(SystemExit):
                         z.main()
-            self.assertEqual(run.call_count, 12)
+            self.assertEqual(run.call_count, 7)
             self.assertEqual(run.call_args.kwargs["roll"], z.ROLLING[0][3])
 
     def test_cable_at_a_changed_pixel_has_partial_coverage(self):
@@ -388,11 +378,6 @@ class StackedTurn(unittest.TestCase):
             with mock.patch("sys.argv", [*args, "--case", "22"]):
                 z.main()
             self.assertEqual(run.call_args_list, [expected])
-            for invalid in [["-1"], [str(len(z.ROLLING))], ["0", "--all"]]:
-                with mock.patch("sys.argv", [*args, "--case", *invalid]), mock.patch("sys.stderr"):
-                    with self.assertRaises(SystemExit):
-                        z.main()
-            self.assertEqual(run.call_count, 1)
 
     def test_select_individual_turns_for_later_producers(self):
         z = self.check

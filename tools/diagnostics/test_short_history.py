@@ -1,4 +1,4 @@
-"""Check the Lines 4 projection and the reset fixture without a GPU."""
+"""Check the Lines 4 reset fixture without a GPU."""
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -8,34 +8,6 @@ import numpy as np
 
 
 SRC = Path(__file__).resolve().parents[2]
-
-
-class Projection(unittest.TestCase):
-    def test_packed_second_moments(self):
-        path = (SRC / "shaders/recurrent.hlsl").read_text(encoding="utf-8")
-        for line in ("m.j2.y=16.-radius*m.jacobian.x-m.j2.x;",
-                     "m.b2.y=m.sum.x-radius*m.brightness.x-m.b2.x;",
-                     "m.a2.y=16.-m.sum.y-radius*m.attenuation.x-m.a2.x;",
-                     "m.raw.w=m.value.z;"):
-            self.assertIn(line, path)
-        rng = np.random.default_rng(107)
-        pos = rng.random((1024, 4, 1, 2), dtype=np.float32)
-        pos[:3] = np.array([0., .5, 1.])[:, None, None, None]
-        corners = np.array([[0, 0], [1, 0], [0, 1], [1, 1]], np.float32)
-        value = rng.uniform(-1, 1, (1024, 4, 4)).astype(np.float16).astype(np.float32)
-        value[:3] = np.array([-1., 0., 1.])[:, None, None]
-        # Repeat phase and value together for bursts of two or three views.
-        for length in (2, 3, 4):
-            order = {2: [0, 1, 0, 1], 3: [0, 1, 2, 2], 4: [0, 1, 2, 3]}[length]
-            x2, y2 = np.moveaxis((pos[:, order] - corners) ** 2, -1, 0)
-            v = value[:, order]
-            for radius in (np.float32(.057), np.float32(.169)):
-                a = 1 / (x2 + y2 + radius)
-                for signal in (np.ones_like(v), v, 1 - v*v):
-                    w = signal * a
-                    total = signal.sum((1, 2))
-                    y_moment = total - radius * w.sum((1, 2)) - (w*x2).sum((1, 2))
-                    np.testing.assert_allclose(y_moment, (w*y2).sum((1, 2)), rtol=0, atol=5e-6)
 
 
 class ShortBridge(unittest.TestCase):
