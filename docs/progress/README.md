@@ -345,7 +345,7 @@ At 540p use `540` and `ZeroSR20.z20` instead. Each output is raw 1920 × 1080 RG
 
 The [Vulkan replay](../../vulkan/README.md) also accepts `lines3`. For shared 720p motion see [the pair adapter](../../vulkan/README.md#optional-zerofg-motion). Rebuild the standalone viewer from the repository root with `python docs/progress/pack.py ZeroSR-Lines.html`. The script embeds the original PNG files unchanged.
 
-The measurements cover desktop replay only. Live integration with ZeroFG still needs timing and image quality tests.
+These are desktop replays of the offline reconstruction. No DroidDeck release runs it.
 
 ## Additional OpenMW camera paths
 
