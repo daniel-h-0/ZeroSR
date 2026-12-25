@@ -26,8 +26,8 @@ How the shaders map onto those two ops:
   the image libplacebo shows by that many pixels of the doubled picture; it becomes a re-indexed, wider last conv (5x5 -> 7x7).
 - Padding: libplacebo binds every hook texture with PL_TEX_ADDRESS_CLAMP (src/shaders/custom_mpv.c, bind_pass_tex), so passes that
   sample through NAME_texOff/NAME_tex see the edge pixel repeated: pad 1. ArtCNN's compute passes read with texelFetch outside the
-  texture, which GLSL leaves undefined; on this PC's Vulkan driver they read zeros (measured by `check`, which scores both pad modes
-  in the border band): pad 0, as in the Keras model the weights come from.
+  texture, which GLSL leaves undefined; on this PC's Vulkan driver they read zeros (scoring
+  both pad modes in the border band showed it): pad 0, as in the Keras model the weights come from.
 - ONNX (ArtCNN's tf2onnx exports: C16F64, and the R-series up to release v1.2.3, before they moved to SiLU): Conv (OIHW weights,
   stride/dilation 1, group 1, odd square kernel with SAME or k//2 zero pads: pad 0) -> conv; a Relu whose input is a conv's only
   use -> that conv's ReLU, any other Relu -> a 1x1 identity conv with ReLU; Add -> add; DepthToSpace(2) of a 4-channel tensor is
@@ -44,7 +44,6 @@ from pathlib import Path
 
 import numpy as np
 
-K709 = np.array([0.2126, 0.7152, 0.0722], np.float32)
 CONV, ADD = 1, 2
 NONE, RELU, PRELU, HTANH = 0, 1, 2, 3
 ZERO, EDGE = 0, 1
@@ -100,97 +99,9 @@ def write_cnn(path, ops, out_op):
     Path(path).write_bytes(bytes(b))
 
 
-def read_cnn(path):
-    b = Path(path).read_bytes()
-    if b[:4] != b"CNN1":
-        raise ValueError(f"{path}: not a CNN1 file")
-    n, out_op = struct.unpack_from("<II", b, 4)
-    i, ops = 12, []
-    for _ in range(n):
-        (t,) = struct.unpack_from("<I", b, i)
-        if t == ADD:
-            _, a, c = struct.unpack_from("<III", b, i)
-            ops.append({"type": ADD, "a": a, "b": c})
-            i += 12
-            continue
-        if t != CONV:
-            raise ValueError(f"{path}: op type {t}")
-        _, src, k, cin, cout, act, pad = struct.unpack_from("<7I", b, i)
-        i += 28
-        w = np.frombuffer(b, "<f4", k * k * cin * cout, i).reshape(k, k, cin, cout)
-        i += 4 * w.size
-        bias = np.frombuffer(b, "<f4", cout, i)
-        i += 4 * cout
-        alpha = None
-        if act == PRELU:
-            alpha = np.frombuffer(b, "<f4", cout, i)
-            i += 4 * cout
-        ops.append({"type": CONV, "src": src, "w": w, "bias": bias, "act": act, "pad": pad, "alpha": alpha})
-    if i != len(b):
-        raise ValueError(f"{path}: {len(b) - i} bytes left over")
-    return ops, out_op
-
-
 def macs(ops):
     """Multiply-adds per input pixel: every conv in the file, identity convs included (adds are not counted)."""
     return int(sum(op["w"].size for op in ops if op["type"] == CONV))
-
-
-def conv2d(x, w, b, pad):
-    """x [H, W, cin] float32, w [k, k, cin, cout]; tap (ky, kx) reads (y + ky - k//2, x + kx - k//2)."""
-    k = w.shape[0]
-    h, wd, cin = x.shape
-    r = k // 2
-    xp = np.pad(x, ((r, r), (r, r), (0, 0)), mode="edge" if pad == EDGE else "constant") if r else x
-    y = np.broadcast_to(np.asarray(b, np.float32), (h, wd, w.shape[3])).copy()
-    for ky in range(k):
-        for kx in range(k):
-            if np.any(w[ky, kx]):
-                y += xp[ky:ky + h, kx:kx + wd].reshape(-1, cin).dot(w[ky, kx]).reshape(h, wd, -1)
-    return y
-
-
-def forward(ops, out_op, y, flip_pad=False, half=False):
-    """y: brightness [H, W] (0..1). Returns op out_op's output [H, W, 4]. flip_pad: every k > 1 conv with the other pad mode.
-    half: every op's output cut to float16 toward zero, as libplacebo's pass textures hold it on this PC (check uses it to
-    explain the residual; the GPU runner does not do this)."""
-    last = {}
-    for i, op in enumerate(ops):
-        for t in ((op["src"],) if op["type"] == CONV else (op["a"], op["b"])):
-            last[t] = i
-    t = {0: np.asarray(y, np.float32)[..., None]}
-    for i, op in enumerate(ops):
-        if op["type"] == ADD:
-            out = t[op["a"]] + t[op["b"]]
-        else:
-            pad = op["pad"] ^ 1 if flip_pad and op["w"].shape[0] > 1 else op["pad"]
-            out = conv2d(t[op["src"]], op["w"], op["bias"], pad)
-            if op["act"] == RELU:
-                out = np.maximum(out, 0)
-            elif op["act"] == PRELU:
-                out = np.where(out >= 0, out, out * op["alpha"])
-            elif op["act"] == HTANH:
-                out = np.clip(out, 0, 1)
-        t[i + 1] = half16(out) if half else out.astype(np.float32, copy=False)
-        if i == out_op:
-            return t[i + 1]
-        for k in [k for k, v in last.items() if v == i]:
-            t.pop(k, None)
-    raise ValueError("out_op never reached")
-
-
-def half16(x):
-    """float32 -> the nearest float16 toward zero (the low 13 mantissa bits cleared; float16's subnormals ignored)."""
-    return (np.ascontiguousarray(x, np.float32).view(np.uint32) & np.uint32(0xFFFFE000)).view(np.float32)
-
-
-def picture(ans):
-    """[H, W, 4] answer -> [2H, 2W] doubled brightness, clipped to 0..1 (as the GPU runner does)."""
-    h, w, _ = ans.shape
-    out = np.empty((2 * h, 2 * w), np.float32)
-    for ch in range(4):
-        out[ch // 2::2, ch % 2::2] = ans[..., ch]
-    return np.clip(out, 0, 1)
 
 
 # ----------------------------------------------------------------------------------------------------------------- parsing
