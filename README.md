@@ -64,7 +64,7 @@ test with a translucent compass, Grid raised the error on its lettering in all e
 ```sh
 bash check.sh                      # networks, coefficients, replay cache
 bash check.sh NEURON_PLUS_CHECKOUT # and the shared-motion adapter
-for d in networks vulkan tools/diagnostics comparison; do python3 -B -X utf8 -m unittest discover -s $d -p 'test_*.py'; done
+(for d in networks vulkan tools/diagnostics comparison; do python3 -B -X utf8 -m unittest discover -s $d -p 'test_*.py' || exit 1; done)
 ```
 
 Training data, full game recordings, drivers and vendor SDKs are not in the repository. Keep the [model notice](networks/NOTICE.txt) with the weights.
