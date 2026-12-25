@@ -116,11 +116,8 @@ class Continuous(unittest.TestCase):
 @unittest.skipIf(np is None, "needs NumPy")
 class ByteFeatures(unittest.TestCase):
     def test_plan_reloads_tiled_borders_and_preserves_flat_fields(self):
-        import importlib.util
         import tempfile
 
-        if importlib.util.find_spec("PIL") is None:
-            self.skipTest("QNN lab needs Pillow")
         with patch.object(sys, "path", [str(SRC), *sys.path]):
             from networks import continuous_int8 as q8
         rng = np.random.default_rng(384)

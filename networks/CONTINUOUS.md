@@ -170,7 +170,7 @@ on the six patterned fixtures. See the device measurements below for game result
 
 ## Eight-bit feature experiment
 
-Run `python3 -B continuous_int8.py "$NEW_PLAN_DIR"` with NumPy and Pillow
+Run `python3 -B continuous_int8.py "$NEW_PLAN_DIR"` with NumPy
 to generate two selftest plans and reproduce the CPU evaluation. Each plan
 consumes luma in lane zero of a four-byte input pixel, with the other lanes
 unused. Convolutions require per-layer edge replication

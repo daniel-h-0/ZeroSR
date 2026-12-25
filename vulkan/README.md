@@ -13,7 +13,7 @@ for history buffers and vector conventions.
 
 ## Desktop
 
-Use C++17, Vulkan headers and a working Vulkan loader, Python 3.10 or newer, NumPy, a [DXC build with SPIR-V support](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611) and `spirv-val`. Install Pillow if using the calibration and correction tools. Use a fresh build directory. The examples assume the compilers and validator are on PATH.
+Use C++17, Vulkan headers and a working Vulkan loader, Python 3.10 or newer, NumPy, a [DXC build with SPIR-V support](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611) and `spirv-val`. Use a fresh build directory. The examples assume the compilers and validator are on PATH.
 
 ```sh
 mkdir -p build
