@@ -1,6 +1,6 @@
 # ZeroSR RC1 · Android arm64
 
-This private command-line kit targets arm64 Android API 33. It contains
+This command-line kit targets arm64 Android API 33. It contains
 eight scale-specific models, 73 compiled shaders and two Vulkan loader
 choices. Extract it into a writable directory that permits execution.
 There is no APK to install or system driver to change. Cross-compilation

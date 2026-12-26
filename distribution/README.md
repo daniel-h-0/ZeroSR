@@ -1,6 +1,6 @@
 # ZeroSR RC1
 
-Keep these builds private. The [source license](../LICENSE.md) excludes weights, derived tables and release downloads. Keep the model notice with the kit.
+The [source license](../LICENSE.md) excludes weights, derived tables and release downloads. Keep the model notice with the kit.
 
 [Windows Arena and video](windows.md) · [Android and Turnip](android.md) · [Quality and performance](../docs/progress/rc1/README.md) · [Model format](../networks/GRID.md)
 
