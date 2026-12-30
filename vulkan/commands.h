@@ -115,11 +115,11 @@ struct Commands : Resources {
                 if (k >= 48)
                     img[n].sampler = samplers[k - 48];
                 else {
-                    require(table[k], name + " is missing slot " + std::to_string(k));
+                    if (!table[k]) throw std::runtime_error(name + " is missing slot " + std::to_string(k));
                     img[n].imageView = table[k]->view;
                     img[n].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
                     for (unsigned t = 0; t < k && k >= 32; ++t)
-                        require(table[t] != table[k], name + " aliases read and write");
+                        if (table[t] == table[k]) throw std::runtime_error(name + " aliases read and write");
                 }
                 d.pImageInfo = img + n;
             }
