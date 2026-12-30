@@ -1,7 +1,9 @@
 """Run with both repositories checked out alongside each other."""
 
 import importlib.util
+import json
 import os
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -27,22 +29,49 @@ class Comparison(unittest.TestCase):
 
     @unittest.skipUnless(
         (
-            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/focal_results.py"
+            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/lift_results.py"
         ).is_file(),
         "needs matching Neuron+ checkout",
     )
     def test_full_observations(self):
-        report = compare.compare(KIT, ("gpu", "worker"), True)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "lift.html"
+            report = compare.compare(KIT, ("gpu", "worker"), False, path)
+            page = path.read_text(encoding="utf-8")
+            self.assertNotIn("@DATA@", page)
+            self.assertNotIn("fetch(", page)
+            data = json.loads(
+                page.split('type="application/json">', 1)[1].split("</script>", 1)[0]
+            )
+            self.assertEqual(data["detail"], report["detail"])
+            self.assertEqual(len(data["clips"]), 224)
+            self.assertEqual(
+                data["clips"]["pilot 2"]["routes"]["focal"]["wrong"], [28, 29, 30, 31]
+            )
+            self.assertEqual(data["clips"]["pilot 2"]["routes"]["phase"]["wrong"], [])
+            with self.assertRaises(FileExistsError):
+                compare.compare(KIT, ("worker",), False, path)
         self.assertEqual(len(report["detail"]), 44)
         for route in ("gpu", "worker"):
-            for footprint in ("sharp", "averaged"):
-                all_pans = report["detail"][f"{route} {footprint} all"]
-                self.assertIn("focal", all_pans["frontier"])
-                self.assertNotIn("crest", all_pans["frontier"])
+            for group in ("all", "original"):
+                self.assertEqual(
+                    report["detail"][f"{route} sharp {group}"]["frontier"],
+                    ["balanced", "lift"],
+                )
             self.assertIn(
-                "crest", report["detail"][f"{route} sharp original"]["frontier"]
+                "focal", report["detail"][f"{route} averaged all"]["frontier"]
             )
-        self.assertEqual(report["recovery"]["bursts rapid"]["values"]["focal"][1], 17)
-        self.assertEqual(report["recovery"]["fresh split"]["values"]["focal"][1], 40)
-        self.assertIn("crest", report["recovery"]["bursts"]["frontier"])
-        self.assertIn("focal", report["recovery"]["bursts"]["frontier"])
+            self.assertIn(
+                "focal", report["detail"][f"{route} sharp sheet 8 (0, 0.5)"]["frontier"]
+            )
+            sweep = report["scales"][route]
+            self.assertEqual(len(sweep), 9)
+            self.assertEqual(sweep["192"]["history"], 12)
+            self.assertGreater(sweep["256"]["change"][2], 0)
+        recovery = report["recovery"]
+        self.assertEqual(recovery["fresh split"]["values"]["focal"][1], 40)
+        self.assertEqual(recovery["fresh split"]["values"]["phase"][1], 32)
+        self.assertEqual(recovery["bursts stalled"]["values"]["phase"][-1], 2)
+        self.assertEqual(recovery["combined"]["frontier"], ["phase"])
+        self.assertNotIn("crest", recovery["combined"]["values"])
+        self.assertEqual(recovery["reentry restart"]["frontier"], ["focal", "phase"])

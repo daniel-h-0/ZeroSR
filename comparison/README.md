@@ -6,7 +6,7 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
-[Reconstruction under motion](reconstruction/README.md) compares five candidates on matched pans, vertical half-pixel motion and repeated skips. It reads the published host observations with NumPy.
+[Reconstruction under motion](reconstruction/README.md) compares six reconstructions on matched pans, isolates the Lift phase correction on 224 disruption clips and charts nine scales. Generate an offline report from the published observations with Python and NumPy.
 
 ## ZeroSRCell export
 

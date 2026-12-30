@@ -1,11 +1,11 @@
 # Compare ZeroSR reconstruction under motion
 
-**Use Focal for the best overall motion scores in the nine-pan replay.
-Keep Balanced as the sharp contrast reference and Crest as a control
-for stalls.** These are untimed host experiments. The Android profiles
-are unchanged.
+**Lift recovers some of Balanced's sharp detail at 1.5× while reducing
+average motion error. For recovery after skips, the phase change alone
+works better.** These are untimed host comparisons. Android profiles
+remain unchanged.
 
-The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/e56c774e65864f80b8410182699573274fc6d58a/integration/droiddeck-dev/zerosr/measurements/FOCAL.md)
+The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/5d1e77f2aa0c98102e02b98aa0601fdb9e25b1ad/integration/droiddeck-dev/zerosr/measurements/LIFT.md)
 contains the replay builders, network coefficients, measurements and
 known regressions. This tool reads that checkout's observations and
 runs its consistency checks before comparing candidates. No graphics
@@ -19,15 +19,24 @@ Python code from that path. From the ZeroSR root, run
 
 ```sh
 python3 comparison/reconstruction/compare.py
+python3 comparison/reconstruction/compare.py --html lift.html
 python3 comparison/reconstruction/compare.py --route worker --sheets
 python3 comparison/reconstruction/compare.py --kit ../zerofg-neuron-plus --sheets --json
 python3 -m unittest discover -s comparison/reconstruction
 ```
 
 The integration test uses the adjacent checkout or `ZEROFG_KIT`.
-Use integration commit `e56c774e65864f80b8410182699573274fc6d58a`
+Use integration commit `5d1e77f2aa0c98102e02b98aa0601fdb9e25b1ad`
 to reproduce these results. The JSON output retains unrounded values,
-the Focal executable digest and the frontier for each comparison.
+both trial executable digests and the quality frontier for each comparison.
+
+Open the generated `lift.html` locally or through a remote file preview.
+It embeds the scores and phase streams and makes no network requests.
+Choose a route, footprint and pan, then select a split burst or stall.
+The highlighted column marks the first disruption. Select a phase for
+the error on that frame. The report always includes individual pans.
+Choose a new filename on each run. The template in this folder needs
+the data from the command above.
 
 ## Read the tables
 
@@ -52,21 +61,52 @@ The four RMS columns use 8-bit luminance units, lower is better.
 | Fine | Error in detail relative to four neighbors |
 | Contrast | Target-aligned detail amplitude, closest to one wins |
 
-On all nine sharp pans the GPU frontier contains Balanced and Focal.
-On the original six it also contains Crest. Focal's contrast rises
-from Crest's .3276 to .3338 there, but cycle error rises from 1.793
-to 1.807. Balanced reaches .4289 contrast with 2.492 cycle error.
-On sheet 8 Focal reduces cycle error from 4.330 to 4.006, below
-Glide's 4.113 and Lab 13 Full's 4.481. The integer route shows
-the same tradeoff. These observations informed development.
+## Results
 
-The recovery tables always use the integer route against Full.
-The columns count wrong decisions before disruption, wrong decisions
-from disruption onward, clips affected after disruption, first surviving
-picture RMS, recovery RMS and clips ending wrong. Lower is better for all.
-Recovery RMS gives each clip equal weight. The event rows are subsets
-of the totals. For example, Focal cuts rapid mistakes from 44 to 17,
-yet ends wrong on ten of 96 burst clips against nine for Crest.
-On the 32 new clips it cuts mistakes from 82 to 75, with three extra
-errors on the split schedule. Game pictures are skipped while the
-integer worker replies on time. This leaves late NPU replies untested.
+Across the nine sharp pans, Balanced and Lift are the two remaining
+choices on both routes under these measures. The same holds for the
+original six. Lift closes about one sixth of the contrast gap to Balanced
+on the full set. Four-frame error improves even on the original six.
+
+| Sharp input | GPU contrast | GPU cycle | Integer contrast | Integer cycle |
+|---|---:|---:|---:|---:|
+| Lab 13 Full | .3925 | 4.521 | .3925 | 4.521 |
+| Balanced | .4789 | 5.135 | .4845 | 5.080 |
+| Focal | .4144 | 4.022 | .4194 | 3.968 |
+| Lift | .4253 | 3.783 | .4309 | 3.735 |
+
+Inspect the individual pans too. Sheet 6 accounts for much of the cycle
+gain. On vertical sheet 8, sharp contrast rises but cycle worsens
+4.006 → 4.023 GPU and 3.951 → 3.973 integer. Focal and Lift both
+remain on the frontier for that sheet and for the averaged footprint.
+These observations informed development.
+
+The separate 384 × 288 sweep pools twelve clips per scale. Positive
+percentages mean higher error. At widths 252, 256 and 260 the adjacent
+error falls slightly while cycle error rises 3.90–4.85%. At the other
+six widths all pictures and stored histories match Focal byte for byte.
+The small sweep uses different patches from the 1080p test.
+
+## Recovery
+
+The recovery tables always use the integer worker with on-time replies.
+They count wrong phases before disruption, wrong phases from disruption
+onward, affected clips, first surviving picture RMS, recovery RMS and
+clips ending wrong. Lower is better. RMS gives each clip equal weight.
+A game picture may repeat or be skipped. Delayed worker replies remain
+untested.
+
+**Phase** uses Focal reconstruction with only Lift's phase correction.
+Across 224 clips it cuts misses from 272 to 256 and recovery RMS from
+2.883 to 2.862. Full Lift records the same misses with 2.901 RMS.
+Crest has no observation on the 32 new schedules, so it is omitted
+from that group and the combined result. Event rows overlap their
+respective totals.
+
+- On split bursts, Phase cuts misses from 40 to 32, below Crest's 37.
+  Check `fresh 27` and `fresh 29`.
+- After stalls, misses fall from ten to six and wrong endings from
+  three to two. Check `pilot 2`. Crest ties on counts with slightly
+  better RMS. Rapid and triple-skip scores match Focal.
+- Phase changes only six clips. Five improve and `skip 4` newly misses
+  frame 22. The new restart schedule still has two wrong endings.
