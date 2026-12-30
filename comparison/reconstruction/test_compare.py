@@ -29,13 +29,13 @@ class Comparison(unittest.TestCase):
 
     @unittest.skipUnless(
         (
-            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/prism_results.py"
+            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/arc_results.py"
         ).is_file(),
         "needs matching Neuron+ checkout",
     )
     def test_full_observations(self):
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "prism.html"
+            path = Path(d) / "arc.html"
             report = compare.compare(KIT, ("gpu", "worker"), False, path)
             page = path.read_text(encoding="utf-8")
             self.assertNotIn("@DATA@", page)
@@ -44,7 +44,7 @@ class Comparison(unittest.TestCase):
                 page.split('type="application/json">', 1)[1].split("</script>", 1)[0]
             )
             self.assertEqual(data["detail"], report["detail"])
-            self.assertEqual(len(data["clips"]), 264)
+            self.assertEqual(len(data["clips"]), 360)
             self.assertEqual(data["clips"]["skip 4"]["routes"]["phase"]["wrong"], [22])
             self.assertEqual(data["clips"]["skip 4"]["routes"]["revised"]["wrong"], [])
             self.assertEqual(data["clips"]["pulse 21"]["event"], "acceleration")
@@ -58,39 +58,41 @@ class Comparison(unittest.TestCase):
         self.assertEqual(len(report["detail"]), 44)
         for route in ("gpu", "worker"):
             detail = report["detail"]
-            for group in ("all", "sheet 8 (0, 0.5)"):
-                self.assertEqual(
-                    detail[f"{route} sharp {group}"]["frontier"], ["balanced", "prism"]
-                )
-            self.assertEqual(
-                detail[f"{route} sharp original"]["frontier"],
-                ["balanced", "lift", "prism"],
-            )
-            self.assertEqual(
-                detail[f"{route} averaged all"]["frontier"], ["lift", "prism"]
-            )
-            self.assertEqual(
-                report["reverse"][f"{route} sharp"]["frontier"], ["lift", "prism"]
-            )
+            for group in ("original", "all", "sheet 8 (0, 0.5)"):
+                row = detail[f"{route} sharp {group}"]
+                self.assertIn("arc", row["frontier"])
+                self.assertIn("balanced", row["frontier"])
+                values = row["values"]
+                for a, b in zip(values["arc"][:4], values["prism"][:4], strict=True):
+                    self.assertLess(a, b)
+                self.assertGreater(values["arc"][4], values["prism"][4])
+            averaged = detail[f"{route} averaged all"]["values"]
+            self.assertLess(averaged["arc"][2], averaged["lift"][2])
+            self.assertIn("arc", report["reverse"][f"{route} sharp"]["values"])
             sweep = report["scales"][route]
             self.assertEqual(len(sweep), 9)
             self.assertEqual(sweep["192"]["history"], 12)
             self.assertLess(sweep["256"]["change"][2], 0)
             self.assertNotIn("history", sweep["256"]["against"]["balanced"])
             self.assertLess(sweep["256"]["against"]["focal"]["change"][2], 0)
-            self.assertGreater(sweep["260"]["against"]["focal"]["change"][2], 0)
+            self.assertLess(sweep["260"]["against"]["focal"]["change"][2], 0)
             self.assertEqual(sweep["192"]["against"]["focal"]["history"], 12)
         recovery = report["recovery"]
         self.assertEqual(recovery["fresh split"]["values"]["focal"][1], 40)
         self.assertEqual(recovery["fresh split"]["values"]["phase"][1], 32)
         self.assertEqual(recovery["bursts stalled"]["values"]["phase"][-1], 2)
-        self.assertEqual(recovery["combined"]["frontier"], ["revised"])
         self.assertNotIn("crest", recovery["combined"]["values"])
-        self.assertEqual(
-            recovery["reentry restart"]["frontier"], ["focal", "phase", "revised"]
-        )
-
-        self.assertEqual(recovery["combined"]["values"]["revised"][1], 255)
+        for key in ("arc", "prism", "surge", "revised"):
+            self.assertEqual(recovery["combined"]["values"][key][1], 255)
         self.assertEqual(recovery["pulse isolated"]["values"]["revised"][1], 11)
-        self.assertEqual(recovery["pulse acceleration"]["values"]["revised"][1], 20)
-        self.assertNotIn("prism", recovery["pulse"]["values"])
+        self.assertEqual(recovery["pulse isolated"]["values"]["arc"][1], 1)
+        self.assertEqual(recovery["pulse acceleration"]["values"]["arc"][1], 4)
+        for i in range(0, 48, 2):
+            a = data["clips"][f"surge {i}"]
+            b = data["clips"][f"surge {i + 1}"]
+            self.assertEqual(a["step"], b["step"])
+            self.assertNotEqual(a["offset"], b["offset"])
+            self.assertEqual(set(a["routes"]), {"revised", "surge", "prism", "arc"})
+        self.assertEqual(data["clips"]["surge 45"]["routes"]["arc"]["wrong"], [])
+        self.assertEqual(set(data["clips"]["transfer 1"]["routes"]), {"arc", "prism"})
+        self.assertEqual(data["clips"]["transfer 1"]["event"], "acceleration")

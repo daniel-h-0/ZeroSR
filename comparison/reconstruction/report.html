@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prism · ZeroSR motion report</title>
+<title>Arc · ZeroSR motion report</title>
 <style>
 :root{color-scheme:dark;--ink:#e8eef6;--muted:#a5b7ce;--mint:#71e3bc;--red:#ffad8e}
 *{box-sizing:border-box}
@@ -41,13 +41,13 @@ tr.active{background:#19313b;font-weight:650}
 }
 </style>
 <header><small>ZEROSR &nbsp; / &nbsp; REPLAY LAB</small>
-<h1>Prism in motion</h1>
+<h1>Arc in motion</h1>
 <p>720p → 1080p · Four-phase jitter · Software Vulkan · 20% sharpening<br>
 GPU uses the continuous shader. Integer uses the portable worker with on-time replies. These results measure reconstruction quality only.</p></header>
 <section>
 <h2>Detail during a pan</h2>
 <div class="controls">
-<label>Compare Prism with<select id="baseline"><option value="lift">Lift</option><option value="focal">Focal</option><option value="balanced">Balanced</option></select></label>
+<label>Compare Arc with<select id="baseline"><option value="prism">Prism</option><option value="lift">Lift</option><option value="focal">Focal</option><option value="balanced">Balanced</option></select></label>
 <label>Route<select id="route"></select></label>
 <label>Input<select id="foot"><option>Sharp</option><option>Averaged</option></select></label>
 <label>Motion in pixels per frame<select id="pan"></select></label>
@@ -62,9 +62,9 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <h2>Small pans across scales</h2>
 <p id="small"></p>
 <table aria-label="Small pan changes">
-<thead><tr><th>Scale</th><th>Width</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Identical</th></tr></thead>
+<thead><tr><th>Scale</th><th>Width</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Display</th><th>History</th></tr></thead>
 <tbody id="scales"></tbody></table>
-<small>Percent change in RMS error from the selected baseline to Prism. Lower is better. Identical counts matching display digests. Each row pools both footprints.</small>
+<small>Percent change in RMS error from the selected baseline to Arc. Lower is better. Display and History count exact matches to the baseline. Balanced lacks stored history digests. Each row pools both footprints.</small>
 <h3>Reversed motion at 1.5×</h3>
 <p id="subset"></p>
 <table aria-label="Additional small pans">
@@ -78,10 +78,13 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <button data-pick="fresh 27">Split burst</button><button data-pick="pilot 2">Stall</button>
 <button data-pick="reentry 31">Restart</button>
 <button data-pick="skip 4">Isolated miss</button>
-<button data-pick="pulse 1">Single skip</button><button data-pick="pulse 21">Acceleration</button></div>
+<button data-pick="pulse 11">Recovered skip</button><button data-pick="pulse 1">Residual miss</button><button data-pick="pulse 21">Acceleration</button>
+<button data-pick="surge 45">Matched pair</button>
+<button data-pick="transfer 0">New patches</button>
+<button id="swap" hidden>Switch event</button></div>
 <label><input id="early" type="checkbox"> Show earlier frames</label><p id="desc"></p><div id="grid"></div>
 <p id="readout" aria-live="polite"></p>
-<small>Frame is the arrival index. Source is the game picture delivered. Phase and Revised keep Focal reconstruction and use the Lift and Prism phase rules respectively. On acceleration clips the camera advances twice while jitter advances once. The outlined column starts the disruption. Green matches the expected jitter phase. Orange marks an error. Select a phase to see the frame error.</small>
+<small>Frame is the arrival index. Source is the game picture delivered. Phase, Revised and Surge keep Focal reconstruction and use the Lift, Prism and Arc phase rules respectively. Each Surge or Transfer pair holds patches and camera motion fixed while toggling a skipped projection. Transfer reverses the pan and changes the starting phase on new patches after the models were frozen. On acceleration clips the camera advances twice while jitter advances once. The outlined column starts the disruption. Green matches the expected jitter phase. Orange marks an error. Select a phase to see the frame error.</small>
 <h3 id="group"></h3>
 <table aria-label="Recovery scores">
 <thead><tr><th>Replay</th><th>Before</th><th>After</th><th>Clips</th><th>First</th><th>RMS</th><th>End</th></tr></thead>
@@ -94,11 +97,11 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <script>
 const raw = document.getElementById("scores").textContent
 if (!raw.startsWith("{")) {
-  document.body.textContent = "Generate a report from the ZeroSR root with python3 comparison/reconstruction/compare.py --html prism.html"
+  document.body.textContent = "Generate a report from the ZeroSR root with python3 comparison/reconstruction/compare.py --html arc.html"
 } else {
 const data = JSON.parse(raw)
 const byId = id => document.getElementById(id)
-const names = {full:"Lab 13 Full",balanced:"Balanced",glide:"Glide",crest:"Crest",focal:"Focal",phase:"Phase",lift:"Lift",revised:"Revised",prism:"Prism"}
+const names = {full:"Lab 13 Full",balanced:"Balanced",glide:"Glide",crest:"Crest",focal:"Focal",phase:"Phase",lift:"Lift",revised:"Revised",prism:"Prism",surge:"Surge",arc:"Arc"}
 const route = byId("route"), foot = byId("foot"), pan = byId("pan"), clip = byId("clip")
 function table(id, values) {
   const body = byId(id)
@@ -106,7 +109,7 @@ function table(id, values) {
   const cost = (v,i) => id !== "burst" && i === 4 ? Math.abs(1-v) : v
   for (const [key, row] of Object.entries(values)) {
     const tr = body.insertRow()
-    if (key === "prism") tr.className = "active"
+    if (key === "arc") tr.className = "active"
     tr.insertCell().textContent = names[key]
     row.forEach((value,i) => {
       const cell = tr.insertCell()
@@ -128,7 +131,7 @@ function detail() {
   const body = byId("scales")
   body.replaceChildren()
   for (const [width,entry] of Object.entries(data.scales[route.value]).reverse()) {
-    const row = reference === "lift" ? entry : entry.against[reference]
+    const row = reference === "prism" ? entry : entry.against[reference]
     const tr = body.insertRow()
     if (width === "256") tr.className = "active"
     tr.insertCell().textContent = (384 / width).toFixed(3) + "×"
@@ -139,23 +142,35 @@ function detail() {
       td.textContent = delta ? (delta > 0 ? "+" : "") + delta.toFixed(2) + "%" : "0"
     }
     tr.insertCell().textContent = row.picture + "/" + row.clips
+    tr.insertCell().textContent = row.history == null ? "—" : row.history + "/" + row.clips
   }
   const difference = (index) => {
-    const delta = 100*(values.prism[index]/values[reference][index]-1)
+    const delta = 100*(values.arc[index]/values[reference][index]-1)
     return (delta >= 0 ? "+" : "") + delta.toFixed(2) + "%"
   }
-  byId("change").textContent = "Prism vs " + names[reference] + " · Adjacent " + difference(1)
-      + " · Cycle " + difference(2) + " · Contrast " + difference(4)
+  const gap = values.balanced[4] - values.prism[4]
+  const gain = values.arc[4] - values.prism[4]
+  const recovery = reference === "prism" && gap > .005 && gain > 0 && gain < gap
+      ? " · " + (100 * gain / gap).toFixed(1) + "% of the contrast gap to Balanced recovered" : ""
+  byId("change").textContent = "Arc vs " + names[reference] + " · Adjacent " + difference(1)
+      + " · Cycle " + difference(2) + " · Contrast " + difference(4) + recovery
       + " · Pareto frontier · " + data.detail[key].frontier.map(k=>names[k]).join(", ")
 }
 function replay() {
   const {routes,offset,event,step} = data.clips[clip.value]
-  const group = clip.value.split(" ")[0]
+  const [group, index] = clip.value.split(" ")
+  const swap = byId("swap")
+  swap.hidden = !["surge","transfer"].includes(group)
+  if (!swap.hidden) {
+    const partner = group + " " + (Number(index) ^ 1)
+    swap.textContent = event === "isolated" ? "Show acceleration" : "Show skip"
+    swap.onclick = () => { clip.value = partner; replay() }
+  }
   let key = ["more","pilot"].includes(group) ? "bursts" : group
-  if (["bursts","fresh","reentry","pulse"].includes(key)) key += " " + event
+  if (["bursts","fresh","reentry","pulse","surge","transfer"].includes(key)) key += " " + event
   byId("group").textContent = "Totals · " + key
   table("burst",data.recovery[key].values)
-  const start = offset.length - routes.revised.ms.length
+  const start = offset.length - routes.arc.ms.length
   const grid = byId("grid")
   grid.replaceChildren()
   byId("desc").textContent = event + " · Motion (" + step.join(", ") + ") · Starts at frame " + start
@@ -189,7 +204,7 @@ function replay() {
   byId("readout").textContent = "Wrong phases since disruption · " + Object.entries(routes).map(
     ([name,r])=>names[name]+" "+r.wrong.filter(i=>i>=start).length).join(" · ")
 }
-byId("digest").textContent = "Prism " + data.program + " · Revised " + data.control
+byId("digest").textContent = "Arc " + data.program + " · Surge " + data.control
 for (const [key,label] of [["gpu","GPU"],["worker","Integer"]]) {
   if (data.detail[key + " sharp all"]) route.add(new Option(label,key))
 }
@@ -203,7 +218,8 @@ for (const el of [route,foot,pan]) el.onchange = detail
 for (const [name,item] of Object.entries(data.clips)) {
   clip.add(new Option(item.event + " · " + name,name))
 }
-clip.value = "fresh 27"
+pan.value = "original"
+clip.value = "pulse 11"
 byId("baseline").onchange = detail
 clip.onchange = byId("early").onchange = replay
 for (const el of document.querySelectorAll("[data-pick]")) el.onclick = () => {
