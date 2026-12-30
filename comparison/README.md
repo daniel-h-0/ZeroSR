@@ -6,6 +6,8 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
+[Reconstruction under motion](reconstruction/README.md) compares five candidates on matched pans, vertical half-pixel motion and repeated skips. It reads the published host observations with NumPy.
+
 ## ZeroSRCell export
 
 The kit's `ZeroSRCell` (tested at `5600e502`, model source SHA-256 `6ef746ade121c7a10953bb083c033c2d0cc1ccb3262cfba0ab01fdac99b9805e`) exports a ready-to-run spatial core. Train with `zsr_train.py --arch cell --depth 6 --width 16` and the same spatial pairs as [the context experiment](CROP.md). Supply `--train`, `--val` and `--out`. Use the text file `model.z20` as written. The kit's `weights.npz` contains the unfolded first layer. The exporter subtracts each filter's mean across 36 taps so the correction for a flat input stays zero. No runtime model conversion is needed.
