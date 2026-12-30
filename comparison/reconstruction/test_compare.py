@@ -29,13 +29,13 @@ class Comparison(unittest.TestCase):
 
     @unittest.skipUnless(
         (
-            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/lift_results.py"
+            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/prism_results.py"
         ).is_file(),
         "needs matching Neuron+ checkout",
     )
     def test_full_observations(self):
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "lift.html"
+            path = Path(d) / "prism.html"
             report = compare.compare(KIT, ("gpu", "worker"), False, path)
             page = path.read_text(encoding="utf-8")
             self.assertNotIn("@DATA@", page)
@@ -44,7 +44,11 @@ class Comparison(unittest.TestCase):
                 page.split('type="application/json">', 1)[1].split("</script>", 1)[0]
             )
             self.assertEqual(data["detail"], report["detail"])
-            self.assertEqual(len(data["clips"]), 224)
+            self.assertEqual(len(data["clips"]), 264)
+            self.assertEqual(data["clips"]["skip 4"]["routes"]["phase"]["wrong"], [22])
+            self.assertEqual(data["clips"]["skip 4"]["routes"]["revised"]["wrong"], [])
+            self.assertEqual(data["clips"]["pulse 21"]["event"], "acceleration")
+            self.assertEqual(data["reverse"], report["reverse"])
             self.assertEqual(
                 data["clips"]["pilot 2"]["routes"]["focal"]["wrong"], [28, 29, 30, 31]
             )
@@ -53,25 +57,40 @@ class Comparison(unittest.TestCase):
                 compare.compare(KIT, ("worker",), False, path)
         self.assertEqual(len(report["detail"]), 44)
         for route in ("gpu", "worker"):
-            for group in ("all", "original"):
+            detail = report["detail"]
+            for group in ("all", "sheet 8 (0, 0.5)"):
                 self.assertEqual(
-                    report["detail"][f"{route} sharp {group}"]["frontier"],
-                    ["balanced", "lift"],
+                    detail[f"{route} sharp {group}"]["frontier"], ["balanced", "prism"]
                 )
-            self.assertIn(
-                "focal", report["detail"][f"{route} averaged all"]["frontier"]
+            self.assertEqual(
+                detail[f"{route} sharp original"]["frontier"],
+                ["balanced", "lift", "prism"],
             )
-            self.assertIn(
-                "focal", report["detail"][f"{route} sharp sheet 8 (0, 0.5)"]["frontier"]
+            self.assertEqual(
+                detail[f"{route} averaged all"]["frontier"], ["lift", "prism"]
+            )
+            self.assertEqual(
+                report["reverse"][f"{route} sharp"]["frontier"], ["lift", "prism"]
             )
             sweep = report["scales"][route]
             self.assertEqual(len(sweep), 9)
             self.assertEqual(sweep["192"]["history"], 12)
-            self.assertGreater(sweep["256"]["change"][2], 0)
+            self.assertLess(sweep["256"]["change"][2], 0)
+            self.assertNotIn("history", sweep["256"]["against"]["balanced"])
+            self.assertLess(sweep["256"]["against"]["focal"]["change"][2], 0)
+            self.assertGreater(sweep["260"]["against"]["focal"]["change"][2], 0)
+            self.assertEqual(sweep["192"]["against"]["focal"]["history"], 12)
         recovery = report["recovery"]
         self.assertEqual(recovery["fresh split"]["values"]["focal"][1], 40)
         self.assertEqual(recovery["fresh split"]["values"]["phase"][1], 32)
         self.assertEqual(recovery["bursts stalled"]["values"]["phase"][-1], 2)
-        self.assertEqual(recovery["combined"]["frontier"], ["phase"])
+        self.assertEqual(recovery["combined"]["frontier"], ["revised"])
         self.assertNotIn("crest", recovery["combined"]["values"])
-        self.assertEqual(recovery["reentry restart"]["frontier"], ["focal", "phase"])
+        self.assertEqual(
+            recovery["reentry restart"]["frontier"], ["focal", "phase", "revised"]
+        )
+
+        self.assertEqual(recovery["combined"]["values"]["revised"][1], 255)
+        self.assertEqual(recovery["pulse isolated"]["values"]["revised"][1], 11)
+        self.assertEqual(recovery["pulse acceleration"]["values"]["revised"][1], 20)
+        self.assertNotIn("prism", recovery["pulse"]["values"])

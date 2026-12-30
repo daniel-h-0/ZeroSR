@@ -1,11 +1,12 @@
 # Compare ZeroSR reconstruction under motion
 
-**Lift recovers some of Balanced's sharp detail at 1.5× while reducing
-average motion error. For recovery after skips, the phase change alone
-works better.** These are untimed host comparisons. Android profiles
-remain unchanged.
+**Prism recovers about 11% of the contrast gap between Lift and
+Balanced on nine sharp pans at 1.5×.** Four-frame error improves on
+both routes. Lift still preserves more contrast on the original six.
+The revised phase rule alone gives the lowest recovery error. These
+are untimed host experiments. Android profiles remain unchanged.
 
-The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/5d1e77f2aa0c98102e02b98aa0601fdb9e25b1ad/integration/droiddeck-dev/zerosr/measurements/LIFT.md)
+The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/e2defaf544f50b3a545110ceff4f5310ef92aad6/integration/droiddeck-dev/zerosr/measurements/PRISM.md)
 contains the replay builders, network coefficients, measurements and
 known regressions. This tool reads that checkout's observations and
 runs its consistency checks before comparing candidates. No graphics
@@ -19,20 +20,22 @@ Python code from that path. From the ZeroSR root, run
 
 ```sh
 python3 comparison/reconstruction/compare.py
-python3 comparison/reconstruction/compare.py --html lift.html
+python3 comparison/reconstruction/compare.py --html prism.html
 python3 comparison/reconstruction/compare.py --route worker --sheets
 python3 comparison/reconstruction/compare.py --kit ../zerofg-neuron-plus --sheets --json
 python3 -m unittest discover -s comparison/reconstruction
 ```
 
 The integration test uses the adjacent checkout or `ZEROFG_KIT`.
-Use integration commit `5d1e77f2aa0c98102e02b98aa0601fdb9e25b1ad`
+Use integration commit `e2defaf544f50b3a545110ceff4f5310ef92aad6`
 to reproduce these results. The JSON output retains unrounded values,
 both trial executable digests and the quality frontier for each comparison.
 
-Open the generated `lift.html` locally or through a remote file preview.
+Open the generated `prism.html` locally or through a remote file preview.
 It embeds the scores and phase streams and makes no network requests.
-Choose a route, footprint and pan, then select a split burst or stall.
+Choose Lift, Focal or Balanced as the baseline for the detail and
+small-pan deltas. Select a route, footprint and pan. In the recovery
+section, try Isolated miss and compare Phase with Revised.
 The highlighted column marks the first disruption. Select a phase for
 the error on that frame. The report always includes individual pans.
 Choose a new filename on each run. The template in this folder needs
@@ -63,10 +66,10 @@ The four RMS columns use 8-bit luminance units, lower is better.
 
 ## Results
 
-Across the nine sharp pans, Balanced and Lift are the two remaining
-choices on both routes under these measures. The same holds for the
-original six. Lift closes about one sixth of the contrast gap to Balanced
-on the full set. Four-frame error improves even on the original six.
+On both routes the nine sharp pans leave Balanced and Prism on the
+frontier. Balanced leads on contrast. Prism improves all five measures
+over Lift. The following values pool the patches, so detailed scenes
+have more influence on contrast than quiet ones.
 
 | Sharp input | GPU contrast | GPU cycle | Integer contrast | Integer cycle |
 |---|---:|---:|---:|---:|
@@ -74,18 +77,32 @@ on the full set. Four-frame error improves even on the original six.
 | Balanced | .4789 | 5.135 | .4845 | 5.080 |
 | Focal | .4144 | 4.022 | .4194 | 3.968 |
 | Lift | .4253 | 3.783 | .4309 | 3.735 |
+| Prism | .4311 | 3.731 | .4366 | 3.683 |
 
-Inspect the individual pans too. Sheet 6 accounts for much of the cycle
-gain. On vertical sheet 8, sharp contrast rises but cycle worsens
-4.006 → 4.023 GPU and 3.951 → 3.973 integer. Focal and Lift both
-remain on the frontier for that sheet and for the averaged footprint.
-These observations informed development.
+- On the vertical half-pixel pan, cycle error falls from 4.023 to 3.979
+  on GPU and 3.973 to 3.935 on integer. Contrast rises to .4409 and .4420.
+- Across the original six sharp pans, motion error falls but contrast
+  slips from .3470 to .3400 GPU and .3644 to .3563 integer. Lift stays
+  on that frontier. On the nine averaged pans, Prism gains contrast but
+  loses 0.70–0.77% on cycle error.
 
-The separate 384 × 288 sweep pools twelve clips per scale. Positive
-percentages mean higher error. At widths 252, 256 and 260 the adjacent
-error falls slightly while cycle error rises 3.90–4.85%. At the other
-six widths all pictures and stored histories match Focal byte for byte.
-The small sweep uses different patches from the 1080p test.
+## Small patches
+
+The sweep to 384 × 288 pools twelve clips per scale. The CLI reports
+percentage changes from Lift. Lower is better. The JSON includes
+comparisons to Focal and Balanced under `against`. The Balanced records
+contain display digests only, so its history count is omitted.
+
+At widths 252, 256 and 260 Prism cuts cycle error 4.29–5.68% versus
+Lift. It also beats Focal at 252 and 256. At 260 it still trails Focal
+by 0.11% GPU and 0.24% integer. All six other widths reproduce Lift’s
+displays and stored histories exactly.
+
+The `reverse` tables use 24 additional pans with six velocities in both
+directions at 1.5×. Each direction uses different patches. Both footprints
+reduce all four errors versus Lift on both routes when pooled. Sharp
+contrast decreases slightly on both. The main pans and sweep informed
+development. The reverse and acceleration checks followed the fit.
 
 ## Recovery
 
@@ -96,17 +113,17 @@ clips ending wrong. Lower is better. RMS gives each clip equal weight.
 A game picture may repeat or be skipped. Delayed worker replies remain
 untested.
 
-**Phase** uses Focal reconstruction with only Lift's phase correction.
-Across 224 clips it cuts misses from 272 to 256 and recovery RMS from
-2.883 to 2.862. Full Lift records the same misses with 2.901 RMS.
-Crest has no observation on the 32 new schedules, so it is omitted
-from that group and the combined result. Event rows overlap their
-respective totals.
+**Phase** and **Revised** use Focal reconstruction with the Lift and
+Prism phase rules respectively. Across 224 earlier clips, Revised cuts
+misses from 256 to 255. Only `skip 4` changes. Frame 22 now recovers
+immediately, matching Focal. Split bursts stay at 32 misses and stalls
+at six. Fifteen clips still end wrong. Revised is the sole remaining
+choice on the combined recovery frontier with 2.861 RMS. The full Prism
+replay has the same phase decisions and 2.881 RMS, down from Lift’s 2.901.
 
-- On split bursts, Phase cuts misses from 40 to 32, below Crest's 37.
-  Check `fresh 27` and `fresh 29`.
-- After stalls, misses fall from ten to six and wrong endings from
-  three to two. Check `pilot 2`. Crest ties on counts with slightly
-  better RMS. Rapid and triple-skip scores match Focal.
-- Phase changes only six clips. Five improve and `skip 4` newly misses
-  frame 22. The new restart schedule still has two wrong endings.
+The 40 separate `pulse` controls compare skipped pictures with the same
+camera displacement under normal jitter order. Only Focal, Phase and
+Revised were replayed here. All three tie, with 11 wrong frames on
+isolated skips and 20 during acceleration. These trials do not enter
+the combined result. Other event breakdowns overlap their parent groups.
+Routes without observations across a whole group are omitted.

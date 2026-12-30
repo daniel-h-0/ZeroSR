@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 DEFAULT = Path(__file__).resolve().parents[3] / "zerofg-neuron-plus"
-MODELS = ("balanced", "glide", "crest", "focal", "lift")
+MODELS = ("balanced", "glide", "crest", "focal", "lift", "prism")
 
 
 def frontier(costs):
@@ -22,9 +22,9 @@ def frontier(costs):
     ]
 
 
-def detail(audit, rows, route):
+def detail(audit, rows, route, models=("full", *MODELS)):
     values = {}
-    for name in ("full", *MODELS):
+    for name in models:
         key = name if name == "full" else f"{name}_{route}"
         rms = audit.glide.pool(rows, key, "wide").tolist()
         aligned = float(audit.crest.contrast(rows, key))
@@ -33,7 +33,15 @@ def detail(audit, rows, route):
     return {"values": values, "frontier": frontier(costs)}
 
 
-RECOVERY = ("full", "crest_worker", "focal_worker", "phase_worker", "lift_worker")
+RECOVERY = (
+    "full",
+    "crest_worker",
+    "focal_worker",
+    "phase_worker",
+    "lift_worker",
+    "revised_worker",
+    "prism_worker",
+)
 
 
 def recovery(audit, rows):
@@ -53,17 +61,17 @@ def recovery(audit, rows):
     return {"values": values, "frontier": frontier(values)}
 
 
-def sweep(audit, rows, route):
+def sweep(audit, rows, route, reference="lift"):
     def scores(key):
         return audit.glide.pool(rows, f"{key}_{route}", "fraction")
 
-    old, new = f"focal_{route}", f"lift_{route}"
+    old, new = f"{reference}_{route}", f"prism_{route}"
     identical = {
         k: sum(r["results"][old][k] == r["results"][new][k] for r in rows)
-        for k in ("picture", "history")
+        for k in (("picture",) if reference == "balanced" else ("picture", "history"))
     }
     return {
-        "change": (100 * (scores("lift") / scores("focal") - 1)).tolist(),
+        "change": (100 * (scores("prism") / scores(reference) - 1)).tolist(),
         "clips": len(rows),
         **identical,
     }
@@ -89,7 +97,16 @@ def timeline(row):
 def save_html(path, result, data):
     clips = {
         f"{name} {i}": timeline(row)
-        for name in ("fresh", "pilot", "more", "reentry", "skip", "extra", "stop")
+        for name in (
+            "fresh",
+            "pilot",
+            "more",
+            "reentry",
+            "skip",
+            "extra",
+            "stop",
+            "pulse",
+        )
         for i, row in enumerate(data[name])
     }
     payload = json.dumps(
@@ -105,11 +122,11 @@ def save_html(path, result, data):
 def compare(repo, routes, sheets, html=None):
     # Import the matching auditor only from a trusted local kit.
     root = repo.resolve() / "integration/droiddeck-dev/zerosr/temporal_bench"
-    if not (root / "lift_results.py").is_file():
-        raise FileNotFoundError(f"Missing Lift replay tools in {root}")
+    if not (root / "prism_results.py").is_file():
+        raise FileNotFoundError(f"Missing Prism replay tools in {root}")
     sys.path.insert(0, str(root))
     try:
-        import lift_results as audit
+        import prism_results as audit
 
         if Path(audit.__file__).resolve().parent != root:
             raise ValueError("different replay auditor already loaded")
@@ -122,13 +139,22 @@ def compare(repo, routes, sheets, html=None):
     result["control"] = obj["control"]["program"]
     result["scales"] = {}
     for route in routes:
-        result["scales"][route] = {
-            str(w): sweep(
-                audit, [r for r in data["ratios"] if r["info"]["size"][0] == w], route
-            )
-            for w in sorted({r["info"]["size"][0] for r in data["ratios"]})
-        }
+        scales = result["scales"][route] = {}
+        for w in sorted({r["info"]["size"][0] for r in data["ratios"]}):
+            rows = [r for r in data["ratios"] if r["info"]["size"][0] == w]
+            # Leave the CLI's previous-to-current fields at the top level.
+            scales[str(w)] = {
+                **sweep(audit, rows, route),
+                "against": {
+                    name: sweep(audit, rows, route, name)
+                    for name in ("balanced", "focal")
+                },
+            }
         for foot, label in enumerate(("sharp", "averaged")):
+            checks = [r for r in data["reverse"] if r["info"]["covered"] == foot]
+            result.setdefault("reverse", {})[f"{route} {label}"] = detail(
+                audit, checks, route, ("focal", "lift", "prism")
+            )
             rows = [r for r in data["wide"] if r["case"][1] == foot]
             groups = {"all": rows, "original": [r for r in rows if r["case"][0] < 6]}
             for r in rows:
@@ -142,6 +168,7 @@ def compare(repo, routes, sheets, html=None):
         ("bursts", data["pilot"] + data["more"]),
         ("fresh", data["fresh"]),
         ("reentry", data["reentry"]),
+        ("pulse", data["pulse"]),
     ):
         result["recovery"][label] = recovery(audit, rows)
         for event in sorted({r["event"] for r in rows}):
@@ -159,6 +186,7 @@ def compare(repo, routes, sheets, html=None):
 
 def display(result):
     for part, header in (
+        ("reverse", "new small pans · image   adjacent    cycle     fine contrast"),
         ("detail", "route        image   adjacent    cycle     fine contrast"),
         (
             "recovery",
@@ -177,7 +205,7 @@ def display(result):
                     ),
                 )
     for route, group in result["scales"].items():
-        print(f"\n{route} · small pans · Lift vs Focal, % error change")
+        print(f"\n{route} · small pans · Prism vs Lift, % error change")
         print("width       image adjacent    cycle  same pictures histories")
         for width, row in group.items():
             values = " ".join(f"{v:8.3f}" for v in row["change"])
