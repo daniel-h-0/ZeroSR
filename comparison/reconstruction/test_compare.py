@@ -25,7 +25,7 @@ class Comparison(unittest.TestCase):
 
     def test_paired_counts(self):
         def pair(a, b):
-            return {"results": {"arc_worker": a, "beam_worker": b}}
+            return {"results": {"beam_worker": a, "flint_worker": b}}
 
         a = {"wrong": [22, 30, 31], "ms": [1, 2]}
         b = {"wrong": [29], "ms": [2, 1]}
@@ -43,13 +43,13 @@ class Comparison(unittest.TestCase):
 
     @unittest.skipUnless(
         (
-            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/beam_results.py"
+            KIT / "integration/droiddeck-dev/zerosr/temporal_bench/flint_results.py"
         ).is_file(),
         "needs matching Neuron+ checkout",
     )
     def test_full_observations(self):
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "beam.html"
+            path = Path(d) / "flint.html"
             report = compare.compare(KIT, ("gpu", "worker"), False, path)
             page = path.read_text(encoding="utf-8")
             self.assertNotIn("@DATA@", page)
@@ -58,7 +58,7 @@ class Comparison(unittest.TestCase):
                 page.split('type="application/json">', 1)[1].split("</script>", 1)[0]
             )
             self.assertEqual(data["detail"], report["detail"])
-            self.assertEqual(len(data["clips"]), 456)
+            self.assertEqual(len(data["clips"]), 520)
             self.assertEqual(data["clips"]["skip 4"]["routes"]["phase"]["wrong"], [22])
             self.assertEqual(data["clips"]["skip 4"]["routes"]["revised"]["wrong"], [])
             self.assertEqual(data["clips"]["pulse 21"]["event"], "acceleration")
@@ -75,7 +75,13 @@ class Comparison(unittest.TestCase):
             for group in ("original", "all", "sheet 8 (0, 0.5)"):
                 row = detail[f"{route} sharp {group}"]
                 if group != "sheet 8 (0, 0.5)":
-                    self.assertIn("beam", row["frontier"])
+                    self.assertIn("flint", row["frontier"])
+                    if group == "original":
+                        a, b = (row["values"][k] for k in ("beam", "flint"))
+                        self.assertGreater(b[4], a[4])
+                        self.assertTrue(
+                            all(y < x for x, y in zip(a[:4], b[:4], strict=True))
+                        )
                     values = row["values"]
                     self.assertGreater(values["beam"][4], values["arc"][4])
                     for a, b in zip(values["beam"][:4], values["arc"][:4], strict=True):
@@ -92,12 +98,26 @@ class Comparison(unittest.TestCase):
             sweep = report["scales"][route]
             self.assertEqual(len(sweep), 9)
             self.assertEqual(sweep["192"]["history"], 12)
-            self.assertLess(sweep["256"]["change"][2], 0)
+            self.assertIn("arc", sweep["256"]["against"])
+            self.assertIn("flint", report["reverse"][f"{route} sharp"]["values"])
             self.assertNotIn("history", sweep["256"]["against"]["balanced"])
             self.assertLess(sweep["256"]["against"]["focal"]["change"][2], 0)
             self.assertLess(sweep["260"]["against"]["focal"]["change"][2], 0)
             self.assertEqual(sweep["192"]["against"]["focal"]["history"], 12)
+            self.assertEqual(
+                detail[f"{route} sharp original"]["frontier"], ["balanced", "flint"]
+            )
+            self.assertEqual(
+                detail[f"{route} sharp all"]["frontier"], ["balanced", "beam", "flint"]
+            )
+            self.assertEqual(
+                detail[f"{route} averaged all"]["frontier"], ["beam", "flint"]
+            )
         recovery = report["recovery"]
+        self.assertEqual(recovery["resume"]["frontier"], ["margin"])
+        self.assertEqual(recovery["resume"]["paired"]["misses"], [0, 53, 11])
+        self.assertEqual(recovery["resume rapid"]["frontier"], ["beam"])
+        self.assertEqual(report["margin"], data["margin"])
         self.assertEqual(recovery["fresh split"]["values"]["focal"][1], 40)
         self.assertEqual(recovery["fresh split"]["values"]["phase"][1], 32)
         self.assertEqual(recovery["bursts stalled"]["values"]["phase"][-1], 2)
@@ -113,27 +133,59 @@ class Comparison(unittest.TestCase):
             self.assertEqual(a["step"], b["step"])
             self.assertNotEqual(a["offset"], b["offset"])
             self.assertEqual(
-                set(a["routes"]), {"revised", "surge", "prism", "arc", "beam"}
+                set(a["routes"]), {"revised", "surge", "prism", "arc", "beam", "flint"}
             )
         self.assertEqual(data["clips"]["surge 45"]["routes"]["arc"]["wrong"], [])
         self.assertEqual(
-            set(data["clips"]["transfer 1"]["routes"]), {"arc", "prism", "beam"}
+            set(data["clips"]["transfer 1"]["routes"]),
+            {"arc", "prism", "beam", "flint"},
         )
         self.assertEqual(data["clips"]["transfer 1"]["event"], "acceleration")
 
         self.assertEqual(report["compiler"]["beam"]["any"]["Registers used"], 24)
-        self.assertEqual(report["compiler"]["arc"]["any"]["Registers used"], 48)
+        self.assertEqual(report["compiler"]["beam"]["phase"]["Registers used"], 48)
         self.assertEqual(data["compiler"], report["compiler"])
-        self.assertEqual(set(recovery["signal"]["values"]), {"arc", "beam"})
-        self.assertEqual(
-            recovery["signal"]["paired"],
-            {"misses": [6, 90, 0], "image": [60, 0, 36]},
-        )
-        self.assertEqual(
-            recovery["combined"]["paired"],
-            {"misses": [24, 191, 9], "image": [151, 1, 72]},
-        )
+        self.assertEqual(set(recovery["signal"]["values"]), {"arc", "beam", "flint"})
+        self.assertEqual(report["compiler"]["flint"]["phase"]["Registers used"], 24)
+        self.assertEqual(data["releases"], report["releases"])
+        for name, outcomes in report["releases"].items():
+            selected = [
+                c
+                for k, c in data["clips"].items()
+                if k.startswith("resume ") and c["event"] == name
+            ]
+            self.assertEqual(len(selected), 16)
+            self.assertEqual(set(outcomes), {"beam", "flint", "margin"})
+            for arm, counters in outcomes.items():
+                expected = [0] * 4
+                for c in selected:
+                    r = c["routes"][arm]
+                    start = 32 - len(r["ms"])
+                    for i, frame in enumerate((start + 2, start + 6)):
+                        self.assertGreater(c["offset"][frame], c["offset"][frame - 1])
+                        expected[2 * i] += frame in r["wrong"]
+                        expected[2 * i + 1] += sum(
+                            frame <= t < (start + 4 if i == 0 else 32)
+                            for t in r["wrong"]
+                        )
+                self.assertEqual(counters, expected)
+        for group, n in (("signal", 96), ("resume", 64), ("combined", 224)):
+            for metric in ("misses", "image"):
+                self.assertEqual(sum(recovery[group]["paired"][metric]), n)
+        for i in range(0, 64, 4):
+            sample = [data["clips"][f"resume {i + j}"] for j in range(4)]
+            self.assertEqual(
+                [r["event"] for r in sample], ["queued", "caught", "mixed", "rapid"]
+            )
+            self.assertTrue(
+                all(set(r["routes"]) == {"beam", "flint", "margin"} for r in sample)
+            )
         self.assertEqual(data["recovery"], recovery)
+        self.assertEqual(
+            sum("margin" in c["routes"] for c in data["clips"].values()), 152
+        )
+        self.assertNotIn("margin", recovery["combined"]["values"])
+        self.assertIn("margin", recovery["signal stall"]["values"])
         for i in range(0, 96, 4):
             clips = [data["clips"][f"signal {i + j}"] for j in range(4)]
             self.assertEqual(
@@ -142,7 +194,11 @@ class Comparison(unittest.TestCase):
             )
             for item in clips:
                 self.assertEqual(item["step"], clips[0]["step"])
-                self.assertEqual(set(item["routes"]), {"arc", "beam"})
+                self.assertEqual(
+                    set(item["routes"]),
+                    {"arc", "beam", "flint"}
+                    | ({"margin"} if item["event"] == "stall" else set()),
+                )
                 for r in item["routes"].values():
                     wrong = [
                         j

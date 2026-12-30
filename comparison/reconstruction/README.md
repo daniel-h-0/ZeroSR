@@ -1,12 +1,12 @@
 # Compare ZeroSR reconstruction under motion
 
-**Beam recovers 14–15% of Arc’s remaining contrast gap to Balanced on
-the six original sharp pans at 1.5×.** Beam lowers all four pooled
-errors on those pans, all nine sharp pans and all nine averaged pans.
-Small averaged patches and some skips remain harder. Android
-profiles are unchanged.
+**Flint improves contrast and all four motion error measures over
+Beam on the six original sharp pans at 1.5×.** Balanced still carries
+more sharp detail. Across nine pans Beam also remains competitive.
+A new test shows why recovering from repeated pauses requires
+distinguishing a queue from a catch-up. Android profiles are unchanged.
 
-The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/c0cdf381cc35c1401ed5820846b6703ad94b2092/integration/droiddeck-dev/zerosr/measurements/BEAM.md)
+The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/1b60d6d0100c992ddbfbe6347a9dceb676843352/integration/droiddeck-dev/zerosr/measurements/FLINT.md)
 contains the replay builders, network coefficients, measurements and
 known regressions. This tool reads that checkout's observations and
 runs its consistency checks before comparing candidates. No graphics
@@ -20,38 +20,41 @@ Python code from that path. From the ZeroSR root, run
 
 ```sh
 python3 comparison/reconstruction/compare.py
-python3 comparison/reconstruction/compare.py --html beam.html
+python3 comparison/reconstruction/compare.py --html flint.html
 python3 comparison/reconstruction/compare.py --route worker --sheets
 python3 comparison/reconstruction/compare.py --kit ../zerofg-neuron-plus --sheets --json
 python3 -m unittest discover -s comparison/reconstruction
 ```
 
 The integration test uses the adjacent checkout or `ZEROFG_KIT`.
-Use integration commit `c0cdf381cc35c1401ed5820846b6703ad94b2092`
+Use integration commit `1b60d6d0100c992ddbfbe6347a9dceb676843352`
 to reproduce these results. The JSON output retains unrounded values,
-the Beam and Arc executable digests, static compiler counters and the quality frontier for each comparison.
+the three executable digests, static compiler counters and the quality
+frontier for each comparison.
 
-Open the generated `beam.html` locally or through a remote file preview.
+Open the generated `flint.html` locally or through a remote file preview.
 It embeds the scores and phase streams and makes no network requests.
-Choose Arc, Prism, Lift, Focal or Balanced as the baseline for the detail
-and scale comparisons. Select the route, input and pan. Try the original
-six first, then look at individual pans. The register table shows
-offline estimates for one compiler and GPU identity.
+Choose Beam, Arc, Prism, Lift, Focal or Balanced for the detail and scale
+comparisons. Start with the original six, then inspect sharp pans 2
+and 5 individually. The register table shows offline estimates for
+one compiler and GPU identity.
 
-In the recovery section, **New patches** opens the Signal set. Switch
-between four deliveries of the same patches. **Next example** can find
-cases with higher or lower RMS, fewer or more phase errors, and cases
-where tracking improves but RMS rises. Try **Shorter burst error**
-and **Correct phase, higher RMS** to see how those measures differ.
-Choose **All clips** to include the older controls. The filter only
-affects navigation. Totals cover the entire selected event group.
-The breakdown counts clips that improve, tie or regress separately
-for phase misses and image RMS. In JSON each `paired` entry stores the
-three counts in that order.
-The outlined column marks the first disruption. Select a phase to
-inspect its error. The report always includes individual pans.
-Choose a new filename on each run. The template in this folder needs
-the data from the command above.
+The recovery section opens on **Wrong after pause**. The first
+release plays the next queued picture. The second catches up. Look at
+the blue bars on the timeline and try **Catch up twice** on the same
+patches. **Stall recovery** shows a case where Flint’s preference for
+catch-up helps. Select any phase for the image error on that arrival.
+
+**Next example** searches for a gain or regression for the first
+model against the second. Try Margin vs Flint, then Flint vs Beam.
+**All clips** includes older controls. A comparison only searches
+clips available for both models. Totals always cover the full event
+group. Each `paired` entry in JSON counts improvements, ties and
+regressions for Flint against Beam, separately for phase misses and
+image RMS. The release counts compare all three programs.
+
+Use a new filename for each run. The HTML template in this directory
+needs the data from the command above.
 
 ## Read the tables
 
@@ -80,113 +83,146 @@ The four RMS columns use 8-bit luminance units, lower is better.
 
 | Set | GPU contrast | GPU cycle | Integer contrast | Integer cycle |
 |---|---:|---:|---:|---:|
+| Six sharp · Lab 13 Full | 0.3253 | 2.384 | 0.3253 | 2.384 |
 | Six sharp · Balanced | 0.4289 | 2.492 | 0.4460 | 2.481 |
 | Six sharp · Arc | 0.3677 | 1.692 | 0.3834 | 1.681 |
 | Six sharp · Beam | 0.3763 | 1.684 | 0.3927 | 1.674 |
+| Six sharp · Flint | 0.3778 | 1.678 | 0.3945 | 1.668 |
+| Nine sharp · Lab 13 Full | 0.3925 | 4.521 | 0.3925 | 4.521 |
 | Nine sharp · Balanced | 0.4789 | 5.135 | 0.4845 | 5.080 |
 | Nine sharp · Arc | 0.4373 | 3.705 | 0.4427 | 3.657 |
 | Nine sharp · Beam | 0.4411 | 3.699 | 0.4468 | 3.650 |
+| Nine sharp · Flint | 0.4410 | 3.694 | 0.4467 | 3.646 |
+| Nine averaged · Lab 13 Full | 0.2888 | 1.848 | 0.2888 | 1.848 |
 | Nine averaged · Balanced | 0.3351 | 2.117 | 0.3470 | 2.140 |
 | Nine averaged · Arc | 0.3439 | 1.554 | 0.3546 | 1.557 |
 | Nine averaged · Beam | 0.3468 | 1.545 | 0.3578 | 1.548 |
+| Nine averaged · Flint | 0.3458 | 1.537 | 0.3568 | 1.540 |
 
-Beam and Balanced are the two remaining choices on the sharp
-frontier for the original six and all nine. On the nine averaged
-pans Beam leads on all five pooled measures. This comparison
-excludes runtime cost.
+Lab 13 Full is the same reference in both columns. Balanced and
+Flint form the quality frontier on the original six sharp pans.
+Flint recovers 2.9% on GPU and 3.3% on integer of Beam’s remaining
+contrast gap to Balanced. These figures divide the contrast gain
+over Beam by the difference between Balanced and Beam using unrounded
+values. Cycle error falls 0.35% and 0.33% respectively.
 
-The recovered share uses unrounded contrast and divides Beam’s gain
-over Arc by the gap from Arc to Balanced. Sharp contrast remains below
-Balanced. The large sharp vertical half-pixel pan changes by less than
-0.0001 in cycle error, while the fast −1.5 horizontal pan is about 1.8%
-worse than Arc on cycle. On smaller averaged patches moving in both
-directions, contrast improves but cycle error rises by 1.49% on GPU
-and 1.89% on integer.
+On the −1.5 horizontal pan, sharp contrast rises 2.6–2.8% and cycle
+error falls about 1.2%. At +1.25 horizontally, the added contrast
+costs about 1.2% in cycle error. The vertical half-pixel output
+matches Beam exactly. Across all nine sharp pans, Beam retains
+slightly higher contrast. On the nine averaged pans, Flint reduces
+cycle error by 0.53% but increases image error 0.08–0.09%.
+The sharp frontier expands to Balanced, Beam and Flint and the
+averaged frontier contains Beam and Flint on both routes.
 
 ### Nine scales
 
-The output is 384 × 288 with twelve pans per width. The default percent
-change is from Arc to Beam. The JSON also compares against Balanced,
-Focal, Lift and Prism. The three widths where the displays differ are
-shown below. Negative means less error.
+At 384 × 288 output with twelve pans per width, these are the three
+widths where Flint changes the picture or saved history compared
+with Beam. Positive changes indicate higher error.
 
 | Width | Route | Image | Adjacent | Cycle |
 | --- | --- | ---: | ---: | ---: |
-| 252 | GPU | +0.35% | −0.16% | +0.65% |
-| 252 | Integer | +0.38% | −0.11% | +0.72% |
-| 256 | GPU | +0.13% | −0.12% | −0.17% |
-| 256 | Integer | +0.14% | −0.12% | −0.20% |
-| 260 | GPU | +0.05% | −0.67% | −0.43% |
-| 260 | Integer | +0.08% | −0.63% | −0.44% |
+| 252 | GPU | +0.164% | +0.064% | +0.178% |
+| 252 | Integer | +0.156% | +0.041% | +0.155% |
+| 256 | GPU | +0.137% | +0.061% | +0.020% |
+| 256 | Integer | +0.148% | +0.060% | +0.057% |
+| 260 | GPU | +0.073% | +0.041% | +0.004% |
+| 260 | Integer | +0.069% | +0.030% | +0.031% |
 
-At widths 128, 192, 240, 272, 288 and 320 the 144 displays and stored
-histories match Arc exactly. The phase streams match across all 216
-scale replays. Balanced has no recorded history hashes.
+At 128, 192, 240, 272, 288 and 320 the 144 displays and histories
+match exactly. All 216 phase streams match. The JSON includes five
+other baselines. Balanced has no recorded history digests.
+
+The separate small-patch test uses six velocities with both signs.
+On averaged patches, Flint recovers most of Beam’s cycle deficit
+against Arc. It still trails Arc by 0.24% on GPU and 0.42% on integer.
+Contrast on both footprints falls relative to Beam.
 
 ### Missed projections
 
-The six recovery values count wrong phases before and after disruption,
-affected clips, RMS on the first surviving frame, RMS across recovery
-and clips ending wrong. Lower is better. The tables below show Arc → Beam.
-A clean clip has no errors from the disruption onward. A clip can have
-a wrong phase early and still end correctly.
-
-The older 224 clips form the combined result. Both models miss 41
-phases on the first affected frame. Across recovery, 24 clips have
-fewer phase errors and nine have more. Image RMS falls in 151, ties
-in one and rises in 72. Pulse, Surge, Transfer
-and Signal are separate. Phase, Revised and Surge keep Focal
-reconstruction with the Lift, Prism and Arc phase rules respectively.
+In order, the six recovery values count wrong phases before and after
+disruption, clips affected after disruption, image RMS at the first
+affected arrival, image RMS throughout recovery and clips ending
+wrong. Lower is better. The table shows Beam → Flint. Clean counts
+clips with no errors from disruption onward, so higher is better.
 
 | Test | Clips | Wrong | Clean | End | First | RMS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Combined | 224 | 255 → 201 | 151 → 161 | 15 → 5 | 3.008 → 3.030 | 2.888 → 2.762 |
-| Triple | 16 | 35 → 26 | 9 → 9 | 2 → 0 | 2.941 → 2.965 | 2.944 → 2.763 |
-| Split | 16 | 32 → 25 | 6 → 8 | 0 → 0 | 3.704 → 3.747 | 3.541 → 3.359 |
-| Stalled | 16 | 6 → 3 | 13 → 14 | 2 → 0 | 2.163 → 2.141 | 2.568 → 2.481 |
-| Restart | 16 | 13 → 6 | 12 → 15 | 2 → 0 | 2.516 → 2.454 | 2.426 → 2.170 |
+| Combined | 224 | 201 → 208 | 161 → 158 | 5 → 6 | 3.030 → 3.009 | 2.762 → 2.768 |
+| Pair | 16 | 24 → 25 | 10 → 10 | 0 → 0 | 3.537 → 3.534 | 3.043 → 3.152 |
+| Rapid | 16 | 21 → 19 | 9 → 10 | 1 → 1 | 2.373 → 2.374 | 2.832 → 2.737 |
+| Split | 16 | 25 → 26 | 8 → 6 | 0 → 0 | 3.747 → 3.747 | 3.359 → 3.348 |
+| More skips | 16 | 10 → 8 | 10 → 11 | 0 → 0 | 3.440 → 3.439 | 2.835 → 2.750 |
+| Signal | 96 | 87 → 76 | 71 → 72 | 6 → 4 | 2.712 → 2.780 | 2.630 → 2.574 |
+| Signal burst | 24 | 37 → 39 | 13 → 12 | 2 → 2 | 3.069 → 3.067 | 2.991 → 3.001 |
+| Signal stall | 24 | 30 → 16 | 19 → 22 | 4 → 2 | 2.284 → 2.284 | 2.738 → 2.461 |
 
-Pair and Rapid add two and four wrong frames respectively. The
-first affected frame on Split is worse despite lower RMS over
-recovery. Transfer acceleration improves from nine to two phase errors,
-while isolated skips on the same patches rise from 13 to 14.
+Combined covers the earlier 224 clips. Flint reduces phase errors
+in five, ties in 210 and regresses in nine. It recovers faster on
+rapid skips but adds seven misses on the Drain test alone. Pulse,
+Surge, Transfer and Signal contribute 232 additional development
+clips. Three Signal stall clips account for all 14 saved frames.
+Phase, Revised and Surge keep Focal reconstruction and use the Lift,
+Prism and Arc phase rules respectively.
 
-Signal uses 24 additional groups of twelve patches. Each group keeps
-the same starting phase, velocity and footprint across a single skip,
-acceleration, two bursts and two stalls. The two footprints use
-different content. The patches come from the Sintel training split
-and are disjoint from the fit rows and earlier small-patch sets.
-The builds were frozen before scoring these 96 cases.
+### Two releases
 
-Beam reduces phase errors on six of the 96 clips and ties on the other
-90. The gain is concentrated. Two burst clips account for all eleven
-saved frames. On clip 86 the seven-frame error at 25–31 shrinks to
-frames 29–30. Stall 27 recovers both final frames. Both builds have
-24 wrong frames before disruption.
+The new 64 clips pair four deliveries on each of 16 previously unused
+patch sets. Each quartet has fixed motion, footprint and start. Queued
+and Caught repeat twice, release, take an ordinary step, repeat twice
+and release again. Queued advances one step on both releases, Caught
+advances three, Mixed takes one then three. Rapid skips six pictures
+over seven arrivals with no holds. This tests different patches from
+the same Sintel bank. It does not measure new games.
 
-Recovery RMS improves in 60 clips and rises in 36. The sharp single
-skips are still a weak point, with RMS rising from 2.741 to 2.746.
-On clip 36 both models follow every phase correctly but RMS rises
-from 4.432 to 4.612. On the averaged single skips it falls from 2.196
-to 2.073. Six clips still end out of phase, four after stalls.
+Flint favours catch-up after two repeats. Margin changes only that
+decision, requiring a 16% residual advantage either way and retaining
+the earlier motion decision on close calls. Both rules were fixed
+before reading the new results. Margin ran on the 64 new clips and
+all 88 earlier controls containing repeats. The comparison excludes
+it from groups with incomplete observations.
 
-| Test | Clips | Wrong | Clean | End | First | RMS |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| New patches | 96 | 106 → 87 | 67 → 71 | 8 → 6 | 2.833 → 2.712 | 2.756 → 2.630 |
-| Isolated | 24 | 15 → 15 | 18 → 18 | 0 → 0 | 3.083 → 3.069 | 2.484 → 2.433 |
-| Acceleration | 24 | 10 → 5 | 19 → 21 | 0 → 0 | 2.788 → 2.319 | 2.478 → 2.304 |
-| Burst | 24 | 48 → 37 | 12 → 13 | 3 → 2 | 3.083 → 3.069 | 3.154 → 2.991 |
-| Stall | 24 | 33 → 30 | 18 → 19 | 5 → 4 | 2.304 → 2.284 | 2.850 → 2.738 |
+Read the next two tables as **Beam → Flint → Margin**. Drain and
+Stall are the two older controls most affected by the release rule.
+
+| Test | Clips | Wrong | Clean | End | RMS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Drain | 16 | 9 → 16 → 9 | 11 → 9 → 11 | 0 → 0 → 0 | 2.529 → 2.657 → 2.529 |
+| Stall | 24 | 30 → 16 → 32 | 19 → 22 → 18 | 4 → 2 → 5 | 2.738 → 2.461 → 2.775 |
+| New Set | 64 | 61 → 92 → 61 | 52 → 41 → 52 | 2 → 6 → 2 | 2.426 → 2.578 → 2.416 |
+| Queued | 16 | 8 → 25 → 8 | 15 → 8 → 15 | 0 → 2 → 0 | 2.264 → 2.616 → 2.263 |
+| Caught | 16 | 10 → 10 → 10 | 15 → 15 → 15 | 1 → 1 → 1 | 2.205 → 2.167 → 2.162 |
+| Mixed | 16 | 8 → 22 → 8 | 15 → 11 → 15 | 0 → 2 → 0 | 2.245 → 2.555 → 2.241 |
+| Rapid | 16 | 35 → 35 → 35 | 7 → 7 → 7 | 1 → 1 → 1 | 2.920 → 2.920 → 2.920 |
+
+First and Second count misses on the two releases out of 16 each.
+Interval includes the first release and the next ordinary arrival.
+Remainder covers the second release through the end. These counts
+exclude the held frames.
+
+| Delivery | First | Interval | Second | Remainder |
+| --- | ---: | ---: | ---: | ---: |
+| Queued | 1 → 5 → 1 | 2 → 8 → 2 | 1 → 4 → 1 | 2 → 9 → 2 |
+| Caught | 1 → 1 → 1 | 2 → 2 → 2 | 1 → 1 → 1 | 4 → 4 → 4 |
+| Mixed | 1 → 5 → 1 | 2 → 8 → 2 | 1 → 3 → 1 | 2 → 6 → 2 |
+
+Flint adds 31 misses across eleven of the new runs. Margin restores
+Beam’s phase stream in all 64. RMS improves by 0.44% overall, with
+13 wins, 32 ties and 19 regressions. Margin gives up Flint’s Signal
+stall gains. All three miss 35 phases on the new rapid sequence.
+Beam has the lowest image error on that sequence before rounding.
 
 ### Register pressure
 
-The static compiler report uses a local Mesa 25.0.0-devel Turnip build
-with an emulated Adreno 740. Both display shaders drop from 48 to 24
-registers and rise from two to four maximum waves per core. Instruction
-counts increase. The phase pass still uses 48 registers and processes
-eleven pixels instead of nine. The JSON includes the shader digests
-and counters. Hardware precision, timing, power and late replies remain
-unmeasured here.
+The compiler report uses a local Mesa 25.0.0-devel Turnip build with
+an emulated Adreno 740. Grouping the phase shader’s 40-tap loop in
+batches of eight cuts register use from 48 to 24. The maximum waves
+per core rise from two to four. Both display passes stay at 24
+registers and four waves. Flint adds display instructions and takes
+384 additional texture samples per phase fragment when testing a
+two-repeat release. These static counters cannot establish device
+speed or energy use. Late worker replies remain untested.
 
 Sintel © Blender Foundation, www.sintel.org, CC BY 3.0. The report
 contains measurements only.

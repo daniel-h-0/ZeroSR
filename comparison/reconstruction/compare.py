@@ -6,7 +6,17 @@ import sys
 from pathlib import Path
 
 DEFAULT = Path(__file__).resolve().parents[3] / "zerofg-neuron-plus"
-MODELS = ("balanced", "glide", "crest", "focal", "lift", "prism", "arc", "beam")
+MODELS = (
+    "balanced",
+    "glide",
+    "crest",
+    "focal",
+    "lift",
+    "prism",
+    "arc",
+    "beam",
+    "flint",
+)
 
 
 def frontier(costs):
@@ -44,6 +54,8 @@ RECOVERY = (
     "surge_worker",
     "arc_worker",
     "beam_worker",
+    "flint_worker",
+    "margin_worker",
 )
 
 
@@ -56,7 +68,7 @@ def paired_recovery(rows):
         return sum(i >= start for i in result["wrong"]), sum(result["ms"])
 
     for row in rows:
-        old, new = (row["results"][k] for k in ("arc_worker", "beam_worker"))
+        old, new = (row["results"][k] for k in ("beam_worker", "flint_worker"))
         # Both methods see the same surviving frames. The sum of squared
         # errors gives the same ordering as RMS within each matched pair.
         if len(old["ms"]) != len(new["ms"]):
@@ -87,17 +99,17 @@ def recovery(audit, rows):
     }
 
 
-def sweep(audit, rows, route, reference="arc"):
+def sweep(audit, rows, route, reference="beam"):
     def scores(key):
         return audit.glide.pool(rows, f"{key}_{route}", "fraction")
 
-    old, new = f"{reference}_{route}", f"beam_{route}"
+    old, new = f"{reference}_{route}", f"flint_{route}"
     identical = {
         k: sum(r["results"][old][k] == r["results"][new][k] for r in rows)
         for k in (("picture",) if reference == "balanced" else ("picture", "history"))
     }
     return {
-        "change": (100 * (scores("beam") / scores(reference) - 1)).tolist(),
+        "change": (100 * (scores("flint") / scores(reference) - 1)).tolist(),
         "clips": len(rows),
         **identical,
     }
@@ -135,6 +147,7 @@ def save_html(path, result, data):
             "surge",
             "transfer",
             "signal",
+            "resume",
         )
         for i, row in enumerate(data[name])
     }
@@ -151,11 +164,11 @@ def save_html(path, result, data):
 def compare(repo, routes, sheets, html=None):
     # Import the matching auditor only from a trusted local kit.
     root = repo.resolve() / "integration/droiddeck-dev/zerosr/temporal_bench"
-    if not (root / "beam_results.py").is_file():
-        raise FileNotFoundError(f"Missing Beam replay tools in {root}")
+    if not (root / "flint_results.py").is_file():
+        raise FileNotFoundError(f"Missing Flint replay tools in {root}")
     sys.path.insert(0, str(root))
     try:
-        import beam_results as audit
+        import flint_results as audit
 
         if Path(audit.__file__).resolve().parent != root:
             raise ValueError("different replay auditor already loaded")
@@ -167,6 +180,7 @@ def compare(repo, routes, sheets, html=None):
     result = {"program": obj["program"], "detail": {}, "recovery": {}}
     result["baseline"] = obj["baseline"]
     result["compiler"] = obj["compiler"]
+    result["margin"] = obj["margin"]["program"]
     result["scales"] = {}
     for route in routes:
         scales = result["scales"][route] = {}
@@ -177,13 +191,13 @@ def compare(repo, routes, sheets, html=None):
                 **sweep(audit, rows, route),
                 "against": {
                     name: sweep(audit, rows, route, name)
-                    for name in ("balanced", "focal", "lift", "prism")
+                    for name in ("balanced", "focal", "lift", "prism", "arc")
                 },
             }
         for foot, label in enumerate(("sharp", "averaged")):
             checks = [r for r in data["reverse"] if r["info"]["covered"] == foot]
             result.setdefault("reverse", {})[f"{route} {label}"] = detail(
-                audit, checks, route, ("focal", "lift", "prism", "arc", "beam")
+                audit, checks, route, ("focal", "lift", "prism", "arc", "beam", "flint")
             )
             rows = [r for r in data["wide"] if r["case"][1] == foot]
             groups = {"all": rows, "original": [r for r in rows if r["case"][0] < 6]}
@@ -202,6 +216,7 @@ def compare(repo, routes, sheets, html=None):
         ("surge", data["surge"]),
         ("transfer", data["transfer"]),
         ("signal", data["signal"]),
+        ("resume", data["resume"]),
     ):
         result["recovery"][label] = recovery(audit, rows)
         for event in sorted({r["event"] for r in rows}):
@@ -212,6 +227,13 @@ def compare(repo, routes, sheets, html=None):
     result["recovery"]["combined"] = recovery(
         audit, [row for name in audit.EVENTS for row in data[name]]
     )
+    result["releases"] = {}
+    for event in ("queued", "caught", "mixed"):
+        rows = [r for r in data["resume"] if r["event"] == event]
+        result["releases"][event] = {
+            key.removesuffix("_worker"): audit.releases(rows, key)
+            for key in audit.RELEASE_ARMS
+        }
     if html is not None:
         save_html(html, result, data)
     return result
@@ -248,13 +270,18 @@ def display(result):
                 counters["Instruction Count"],
             )
     for route, group in result["scales"].items():
-        print(f"\n{route} · small pans · Beam vs Arc, % error change")
+        print(f"\n{route} · small pans · Flint vs Beam, % error change")
         print("width       image adjacent    cycle  same pictures histories")
         for width, row in group.items():
             values = " ".join(f"{v:8.3f}" for v in row["change"])
             print(
                 f"{width:>5}    {values} {row['picture']:12}/{row['clips']} {row['history']:5}/{row['clips']}"
             )
+    print("\nWrong phases on each release and through the following arrivals")
+    print("event       replay    first  through   second  through")
+    for event, releases in result["releases"].items():
+        for name, counts in releases.items():
+            print(f"{event:12}{name:9}", " ".join(f"{v:7}" for v in counts))
     print("\n* Non-dominated on the listed quality measures within that group.")
 
 
