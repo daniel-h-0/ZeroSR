@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Arc · ZeroSR motion report</title>
+<title>Beam · ZeroSR motion report</title>
 <style>
 :root{color-scheme:dark;--ink:#e8eef6;--muted:#a5b7ce;--mint:#71e3bc;--red:#ffad8e}
 *{box-sizing:border-box}
@@ -41,13 +41,13 @@ tr.active{background:#19313b;font-weight:650}
 }
 </style>
 <header><small>ZEROSR &nbsp; / &nbsp; REPLAY LAB</small>
-<h1>Arc in motion</h1>
+<h1>Beam in motion</h1>
 <p>720p → 1080p · Four-phase jitter · Software Vulkan · 20% sharpening<br>
 GPU uses the continuous shader. Integer uses the portable worker with on-time replies. These results measure reconstruction quality only.</p></header>
 <section>
 <h2>Detail during a pan</h2>
 <div class="controls">
-<label>Compare Arc with<select id="baseline"><option value="prism">Prism</option><option value="lift">Lift</option><option value="focal">Focal</option><option value="balanced">Balanced</option></select></label>
+<label>Compare Beam with<select id="baseline"><option value="arc">Arc</option><option value="prism">Prism</option><option value="lift">Lift</option><option value="focal">Focal</option><option value="balanced">Balanced</option></select></label>
 <label>Route<select id="route"></select></label>
 <label>Input<select id="foot"><option>Sharp</option><option>Averaged</option></select></label>
 <label>Motion in pixels per frame<select id="pan"></select></label>
@@ -56,7 +56,7 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <thead><tr><th>Replay</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Fine</th><th>Contrast</th></tr></thead>
 <tbody id="pans"></tbody></table>
 <p id="change" aria-live="polite"></p>
-<small>Lower RMS is better for image, adjacent frames, the four-frame cycle and high-pass detail. Contrast measures how much target detail survives. Closer to 1 is better. Green marks the best value in each column.</small>
+<small>Lower RMS is better for image, adjacent frames, the four-frame cycle and high-pass detail. Contrast measures how much target detail survives. Closer to 1 is better. Green marks the best unrounded value in each column. Hover over a score for more digits.</small>
 </section>
 <section>
 <h2>Small pans across scales</h2>
@@ -64,7 +64,7 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <table aria-label="Small pan changes">
 <thead><tr><th>Scale</th><th>Width</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Display</th><th>History</th></tr></thead>
 <tbody id="scales"></tbody></table>
-<small>Percent change in RMS error from the selected baseline to Arc. Lower is better. Display and History count exact matches to the baseline. Balanced lacks stored history digests. Each row pools both footprints.</small>
+<small>Percent change in RMS error from the selected baseline to Beam. Lower is better. Display and History count exact matches to the baseline. Balanced lacks stored history digests. Each row pools both footprints.</small>
 <h3>Reversed motion at 1.5×</h3>
 <p id="subset"></p>
 <table aria-label="Additional small pans">
@@ -73,23 +73,52 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <small>This check uses six velocities in both directions on different patches after fitting. Route and input follow the controls above. Each row pools all twelve pans.</small>
 </section>
 <section>
+<h2>Shader register use</h2>
+<table aria-label="Compiler counters">
+<thead><tr><th>Pass</th><th>Replay</th><th>Registers</th><th>Waves</th><th>Instructions</th></tr></thead>
+<tbody id="compiler"></tbody></table>
+<small>Offline Mesa Turnip compile with an emulated Adreno 740. Waves are the maximum per core. These numbers cannot predict the time or power on a device.</small>
+</section>
+<section>
 <h2>Recovery after a disruption</h2>
+<p>Explore the same input on both models. Jump to a case where they differ, then inspect the phase and luma error on each arrival.</p>
+<div class="controls">
+<label>Compare Beam to Arc<select id="criterion">
+<option value="fixed">Fewer missed phases</option>
+<option value="higher">Higher image RMS</option>
+<option value="lower">Lower image RMS</option>
+<option value="lost">More missed phases</option>
+<option value="trade">Fewer misses, higher RMS</option>
+<option value="end">Beam ends out of phase</option>
+</select></label>
+<label>Scope<select id="scope"><option value="signal">New patches</option><option value="all">All clips</option></select></label>
+<button id="nextCase">Next example</button>
+<span id="matches" role="status"></span>
+</div>
 <div class="controls"><label>Integer replay<select id="clip"></select></label>
 <button data-pick="fresh 27">Split burst</button><button data-pick="pilot 2">Stall</button>
 <button data-pick="reentry 31">Restart</button>
 <button data-pick="skip 4">Isolated miss</button>
 <button data-pick="pulse 11">Recovered skip</button><button data-pick="pulse 1">Residual miss</button><button data-pick="pulse 21">Acceleration</button>
 <button data-pick="surge 45">Matched pair</button>
-<button data-pick="transfer 0">New patches</button>
+<button data-pick="transfer 0">Transfer</button>
+<button data-pick="signal 0">New patches</button>
+<button data-pick="signal 86">Shorter burst error</button>
+<button data-pick="signal 36">Correct phase, higher RMS</button>
 <button id="swap" hidden>Switch event</button></div>
-<label><input id="early" type="checkbox"> Show earlier frames</label><p id="desc"></p><div id="grid"></div>
+<div id="quartet" hidden>Same patches
+<button data-event="0">Single skip</button><button data-event="1">Acceleration</button>
+<button data-event="2">Two bursts</button><button data-event="3">Two stalls</button>
+</div>
+<label><input id="early" type="checkbox"> Show earlier frames</label><p id="desc"></p><p id="pair"></p><div id="grid"></div>
 <p id="readout" aria-live="polite"></p>
-<small>Frame is the arrival index. Source is the game picture delivered. Phase, Revised and Surge keep Focal reconstruction and use the Lift, Prism and Arc phase rules respectively. Each Surge or Transfer pair holds patches and camera motion fixed while toggling a skipped projection. Transfer reverses the pan and changes the starting phase on new patches after the models were frozen. On acceleration clips the camera advances twice while jitter advances once. The outlined column starts the disruption. Green matches the expected jitter phase. Orange marks an error. Select a phase to see the frame error.</small>
+<small>Frame is the arrival index. Source is the game picture delivered. Phase, Revised and Surge keep Focal reconstruction and use the Lift, Prism and Arc phase rules respectively. Each Surge or Transfer pair holds patches and camera motion fixed while toggling a skipped projection. Transfer reverses the pan and changes the starting phase on new patches after the models were frozen. Signal checks four delivery patterns on each of 24 new patch sets. On acceleration clips the camera advances twice while jitter advances once. The outlined column starts the disruption. Green matches the expected jitter phase. Orange marks an error. Select a phase to see the frame error.</small>
 <h3 id="group"></h3>
 <table aria-label="Recovery scores">
 <thead><tr><th>Replay</th><th>Before</th><th>After</th><th>Clips</th><th>First</th><th>RMS</th><th>End</th></tr></thead>
 <tbody id="burst"></tbody></table>
-<p>Before and After count wrong phases. The Clips column counts affected sequences from the disruption onward. First and RMS give luma error on the first surviving frame and across recovery. End counts clips with a wrong final phase.</p>
+<p id="pairs"></p>
+<p>Before and After count wrong phases. Totals cover the selected event in its full set, independent of the example filter. The Clips column counts affected sequences from the disruption onward. First and RMS give luma error on the first surviving frame and across recovery. End counts clips with a wrong final phase.</p>
 </section>
 <footer><small>Sintel patches · Blender Foundation · CC BY 3.0 · Host replay executable</small>
 <p id="digest"></p></footer>
@@ -97,11 +126,11 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <script>
 const raw = document.getElementById("scores").textContent
 if (!raw.startsWith("{")) {
-  document.body.textContent = "Generate a report from the ZeroSR root with python3 comparison/reconstruction/compare.py --html arc.html"
+  document.body.textContent = "Generate a report from the ZeroSR root with python3 comparison/reconstruction/compare.py --html beam.html"
 } else {
 const data = JSON.parse(raw)
 const byId = id => document.getElementById(id)
-const names = {full:"Lab 13 Full",balanced:"Balanced",glide:"Glide",crest:"Crest",focal:"Focal",phase:"Phase",lift:"Lift",revised:"Revised",prism:"Prism",surge:"Surge",arc:"Arc"}
+const names = {full:"Lab 13 Full",balanced:"Balanced",glide:"Glide",crest:"Crest",focal:"Focal",phase:"Phase",lift:"Lift",revised:"Revised",prism:"Prism",surge:"Surge",arc:"Arc",beam:"Beam"}
 const route = byId("route"), foot = byId("foot"), pan = byId("pan"), clip = byId("clip")
 function table(id, values) {
   const body = byId(id)
@@ -109,15 +138,21 @@ function table(id, values) {
   const cost = (v,i) => id !== "burst" && i === 4 ? Math.abs(1-v) : v
   for (const [key, row] of Object.entries(values)) {
     const tr = body.insertRow()
-    if (key === "arc") tr.className = "active"
+    if (key === "beam") tr.className = "active"
     tr.insertCell().textContent = names[key]
     row.forEach((value,i) => {
       const cell = tr.insertCell()
       const count = id === "burst" && ![3,4].includes(i)
       cell.textContent = count ? value : value.toFixed(4)
+      if (!count) cell.title = String(value)
       if (Object.values(values).every(other => cost(value,i) <= cost(other[i],i))) cell.className = "pos"
     })
   }
+}
+function percent(delta) {
+  if (delta === 0) return "0%"
+  const digits = Math.abs(delta) < .01 ? delta.toPrecision(2) : delta.toFixed(2)
+  return (delta > 0 ? "+" : "") + digits + "%"
 }
 function detail() {
   const key = [route.value,foot.value.toLowerCase(),pan.value].join(" ")
@@ -131,7 +166,7 @@ function detail() {
   const body = byId("scales")
   body.replaceChildren()
   for (const [width,entry] of Object.entries(data.scales[route.value]).reverse()) {
-    const row = reference === "prism" ? entry : entry.against[reference]
+    const row = reference === "arc" ? entry : entry.against[reference]
     const tr = body.insertRow()
     if (width === "256") tr.className = "active"
     tr.insertCell().textContent = (384 / width).toFixed(3) + "×"
@@ -139,27 +174,69 @@ function detail() {
     for(const delta of row.change) {
       const td = tr.insertCell()
       td.className = delta > 0 ? "neg" : delta < 0 ? "pos" : ""
-      td.textContent = delta ? (delta > 0 ? "+" : "") + delta.toFixed(2) + "%" : "0"
+      td.textContent = percent(delta)
     }
     tr.insertCell().textContent = row.picture + "/" + row.clips
     tr.insertCell().textContent = row.history == null ? "—" : row.history + "/" + row.clips
   }
   const difference = (index) => {
-    const delta = 100*(values.arc[index]/values[reference][index]-1)
-    return (delta >= 0 ? "+" : "") + delta.toFixed(2) + "%"
+    const delta = 100*(values.beam[index]/values[reference][index]-1)
+    return percent(delta)
   }
-  const gap = values.balanced[4] - values.prism[4]
-  const gain = values.arc[4] - values.prism[4]
-  const recovery = reference === "prism" && gap > .005 && gain > 0 && gain < gap
+  const gap = values.balanced[4] - values[reference][4]
+  const gain = values.beam[4] - values[reference][4]
+  const recovery = gap > .005 && gain > 0 && gain < gap
       ? " · " + (100 * gain / gap).toFixed(1) + "% of the contrast gap to Balanced recovered" : ""
-  byId("change").textContent = "Arc vs " + names[reference] + " · Adjacent " + difference(1)
+  byId("change").textContent = "Beam vs " + names[reference] + " · Adjacent " + difference(1)
       + " · Cycle " + difference(2) + " · Contrast " + difference(4) + recovery
       + " · Pareto frontier · " + data.detail[key].frontier.map(k=>names[k]).join(", ")
 }
+function summary(result) {
+  const start = 32 - result.ms.length
+  return {
+    missed: result.wrong.filter(i => i >= start).length,
+    rms: Math.sqrt(result.ms.reduce((s,x) => s+x, 0) / result.ms.length),
+    end: result.wrong.includes(31)
+  }
+}
+function examples() {
+  const scope = byId("scope").value
+  const test = byId("criterion").value
+  const keys = Object.keys(data.clips).filter(k => {
+    if (scope !== "all" && !k.startsWith(scope+" ")) return false
+    const routes = data.clips[k].routes
+    const a = summary(routes.arc), b = summary(routes.beam)
+    if (test === "higher") return b.rms > a.rms
+    if (test === "lower") return b.rms < a.rms
+    if (test === "end") return b.end
+    if (test === "lost") return b.missed > a.missed
+    return b.missed < a.missed && (test !== "trade" || b.rms > a.rms)
+  })
+  byId("matches").textContent = keys.length + " matching clips"
+  const next = byId("nextCase")
+  next.disabled = !keys.length
+  next.onclick = () => {
+    if (!keys.length) return
+    byId("early").checked = false
+    clip.value = keys[(keys.indexOf(clip.value)+1)%keys.length]
+    replay()
+  }
+}
+byId("criterion").onchange = byId("scope").onchange = examples
+examples()
 function replay() {
   const {routes,offset,event,step} = data.clips[clip.value]
   const [group, index] = clip.value.split(" ")
   const swap = byId("swap")
+  const quartet = byId("quartet")
+  quartet.hidden = group !== "signal"
+  if (!quartet.hidden) {
+    for (const b of quartet.querySelectorAll("button")) {
+      const target = "signal " + (Number(index) - Number(index)%4 + Number(b.dataset.event))
+      b.disabled = target === clip.value
+      b.onclick = () => { clip.value = target; replay() }
+    }
+  }
   swap.hidden = !["surge","transfer"].includes(group)
   if (!swap.hidden) {
     const partner = group + " " + (Number(index) ^ 1)
@@ -167,10 +244,19 @@ function replay() {
     swap.onclick = () => { clip.value = partner; replay() }
   }
   let key = ["more","pilot"].includes(group) ? "bursts" : group
-  if (["bursts","fresh","reentry","pulse","surge","transfer"].includes(key)) key += " " + event
+  if (["bursts","fresh","reentry","pulse","surge","transfer","signal"].includes(key)) key += " " + event
   byId("group").textContent = "Totals · " + key
   table("burst",data.recovery[key].values)
-  const start = offset.length - routes.arc.ms.length
+  const counts = data.recovery[key].paired
+  function describe([better, same, worse]) {
+    return better + " better, " + same + " tied, " + worse + " worse"
+  }
+  byId("pairs").textContent = "Beam vs Arc by clip · Phase misses " + describe(counts.misses)
+      + " · Image RMS " + describe(counts.image)
+  const start = offset.length - routes.beam.ms.length
+  const a = summary(routes.arc), b = summary(routes.beam)
+  byId("pair").textContent = "This clip · Arc → Beam · Wrong phases " + a.missed + " → " + b.missed
+      + " · Recovery RMS " + a.rms.toFixed(3) + " → " + b.rms.toFixed(3)
   const grid = byId("grid")
   grid.replaceChildren()
   byId("desc").textContent = event + " · Motion (" + step.join(", ") + ") · Starts at frame " + start
@@ -204,7 +290,15 @@ function replay() {
   byId("readout").textContent = "Wrong phases since disruption · " + Object.entries(routes).map(
     ([name,r])=>names[name]+" "+r.wrong.filter(i=>i>=start).length).join(" · ")
 }
-byId("digest").textContent = "Arc " + data.program + " · Surge " + data.control
+byId("digest").textContent = "Beam " + data.program + " · Arc " + data.baseline
+for (const [pass,label] of [["any","Accumulate"],["show_any","Display"],["phase","Phase"]]) {
+  for (const name of ["arc","beam"]) {
+    const values = data.compiler[name][pass]
+    const tr = byId("compiler").insertRow()
+    if (name === "beam") tr.className = "active"
+    for (const item of [label, names[name], values["Registers used"], values["Max Waves Per Core"], values["Instruction Count"]]) tr.insertCell().textContent = item
+  }
+}
 for (const [key,label] of [["gpu","GPU"],["worker","Integer"]]) {
   if (data.detail[key + " sharp all"]) route.add(new Option(label,key))
 }
@@ -219,7 +313,7 @@ for (const [name,item] of Object.entries(data.clips)) {
   clip.add(new Option(item.event + " · " + name,name))
 }
 pan.value = "original"
-clip.value = "pulse 11"
+clip.value = "signal 0"
 byId("baseline").onchange = detail
 clip.onchange = byId("early").onchange = replay
 for (const el of document.querySelectorAll("[data-pick]")) el.onclick = () => {

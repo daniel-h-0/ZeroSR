@@ -6,7 +6,7 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
-[Reconstruction under motion](reconstruction/README.md) compares eight reconstructions at 1.5× and charts nine scales. Inspect 360 recovery clips, including paired examples where only the projection sequence changes.
+[Reconstruction under motion](reconstruction/README.md) compares nine reconstructions at 1.5× and charts nine scales. Inspect 456 recovery clips, including four delivery patterns on each of 24 new patch sets.
 
 ## ZeroSRCell export
 
