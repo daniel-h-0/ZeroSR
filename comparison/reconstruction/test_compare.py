@@ -100,8 +100,19 @@ class Comparison(unittest.TestCase):
             for size in sweep.values():
                 self.assertEqual((size["picture"], size["history"]), (12, 12))
             checks = report["spacing"][route]
-            self.assertEqual(len(checks), 8)
+            self.assertEqual(len(checks), 12)
             self.assertEqual(data["spacing"][route], checks)
+            self.assertNotEqual(report["program"], report["recovery_only"])
+            full = [r for r in checks if r["size"] == [1280, 720]]
+            self.assertEqual(len(full), 4)
+            for i, row in enumerate(full):
+                old, new = (row["values"][k] for k in ("flint", "coast"))
+                if i % 2:
+                    self.assertGreater(new[2], old[2])
+                    self.assertLess(new[4], old[4])
+                else:
+                    self.assertLess(new[2], old[2])
+                    self.assertGreater(new[4], old[4])
             directions = {
                 row["step"][0]: row["values"]
                 for row in checks

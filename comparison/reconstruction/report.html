@@ -44,7 +44,8 @@ tr.active{background:#19313b;font-weight:650}
 <header><small>ZEROSR &nbsp; / &nbsp; REPLAY LAB</small>
 <h1>Coast in motion</h1>
 <p>720p → 1080p · Four-phase jitter · Software Vulkan · 20% sharpening<br>
-GPU uses the continuous shader. Integer uses the portable worker with on-time replies. These results measure reconstruction quality only.</p></header>
+GPU uses the continuous shader. Integer uses the portable worker with on-time replies. These results measure reconstruction quality only.</p>
+<p><strong>For native testing, use Coast recovery only.</strong> Its normal motion follows Flint. The Coast scores below include the experimental motion correction. Reversing the diagonal at 720p costs more detail than the forward pan gains. Both versions use the same recovery rule.</p></header>
 <section>
 <h2>Detail during a pan</h2>
 <div class="controls">
@@ -65,7 +66,7 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <table aria-label="Change with input size">
 <thead><tr><th>Input</th><th>Motion</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Fine</th><th>Contrast</th></tr></thead>
 <tbody id="mid"></tbody></table>
-<small>Coast vs Flint only. Both directions use the same patches. Green marks lower error or more target contrast. Reversing direction can turn a gain into a loss.</small>
+<small>Coast vs Flint only. Both directions use the same patches at each resolution. The 720p pair uses sheet 4. Green marks lower error or more target contrast. Reversing direction can turn a gain into a loss.</small>
 </section>
 <section>
 <h2>Small pans across scales</h2>
@@ -340,7 +341,7 @@ function replay() {
   byId("readout").textContent = "Wrong phases since disruption · " + Object.entries(routes).map(
     ([name,r])=>names[name]+" "+r.wrong.filter(i=>i>=start).length).join(" · ")
 }
-byId("digest").textContent = "Coast " + data.program + " · Flint " + data.baseline + " · Margin " + data.margin
+byId("digest").textContent = "Coast " + data.program + " · Flint " + data.baseline + " · Margin " + data.margin + " · Recovery only " + data.recovery_only
 for (const [pass,label] of [["any","Accumulate"],["show_any","Display"],["phase","Phase"]]) {
   for (const name of ["beam","flint","margin","coast"]) {
     if (!data.compiler[name][pass]) continue

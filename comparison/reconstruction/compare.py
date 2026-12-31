@@ -171,17 +171,23 @@ def compare(repo, routes, sheets, html=None):
         raise FileNotFoundError(f"Missing Coast replay tools in {root}")
     sys.path.insert(0, str(root))
     try:
+        import coast_control as control
         import coast_results as audit
 
         if Path(audit.__file__).resolve().parent != root:
             raise ValueError("different replay auditor already loaded")
         obj = json.loads(audit.RECORD.read_bytes())
         data = audit.verify(obj)
+        if Path(control.__file__).resolve().parent != root:
+            raise ValueError("different directional test already loaded")
+        extra = json.loads(control.RECORD.read_bytes())
+        directions = control.directions(data, extra)
     finally:
         sys.path.pop(0)
 
     result = {"program": obj["program"], "detail": {}, "recovery": {}}
     result["baseline"] = obj["baseline"]
+    result["recovery_only"] = extra["recovery"]
     parent = json.loads(audit.prior.RECORD.read_bytes())
     result["compiler"] = {**parent["compiler"], **obj["compiler"]}
     result["margin"] = parent["margin"]["program"]
@@ -192,7 +198,7 @@ def compare(repo, routes, sheets, html=None):
                 **{k: row["info"][k] for k in ("size", "step", "covered")},
                 **detail(audit, [row], route, ("flint", "coast")),
             }
-            for row in data["spacing"]
+            for row in (*data["spacing"], *directions)
         ]
         scales = result["scales"][route] = {}
         for w in sorted({r["info"]["size"][0] for r in data["ratios"]}):

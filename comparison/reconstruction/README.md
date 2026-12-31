@@ -1,12 +1,18 @@
 # Compare ZeroSR reconstruction under motion
 
-**Coast kept Flint’s stall gains and cut wrong phase labels from 92
-to 61 after paired pauses.** It slightly improved sharp contrast and
-all four motion errors at 1.5× on the original six pans. One diagonal
-accounts for that gain. Balanced still preserves more detail, and
-intermediate sizes expose directional regressions. Coast is opt-in.
+**Use Coast recovery only for the next native test.** Its four-phase
+output matched Flint in all 40 ordinary 720p replays, including the
+opposite diagonal, and all 216 smaller scale checks. On 552 disruptions
+it matched combined Coast exactly. Wrong phase labels fell from 92 to
+61 after paired pauses, with Flint’s stall result preserved.
 
-The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/8c64fa851cb00985a3f3cbab2f9a3c920fd851d4/integration/droiddeck-dev/zerosr/measurements/COAST.md)
+In this report **Coast** includes the experimental diagonal correction.
+It gains a little contrast on one of the original six sharp pans at
+1.5×. On the same patches in reverse it loses more than it gains.
+Balanced still preserves more detail. The recovery-only trial uses
+Flint’s original motion shaders.
+
+The [matching integration](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/b8924187804b655fb4fe2a19c73e968405a03b90/integration/droiddeck-dev/zerosr/measurements/COAST.md)
 contains the replay builders, network coefficients, measurements and
 known regressions. This tool reads that checkout's observations and
 runs its consistency checks before comparing candidates. No graphics
@@ -27,9 +33,9 @@ python3 -m unittest discover -s comparison/reconstruction
 ```
 
 The integration test uses the adjacent checkout or `ZEROFG_KIT`.
-Use integration commit `8c64fa851cb00985a3f3cbab2f9a3c920fd851d4`
+Use integration commit `b8924187804b655fb4fe2a19c73e968405a03b90`
 to reproduce these results. The JSON output retains unrounded values,
-the three executable digests, static compiler counters and the quality
+the four executable digests, static compiler counters and the quality
 frontier for each comparison.
 
 Open the generated `coast.html` locally or through a remote file preview.
@@ -108,7 +114,12 @@ GPU and 0.86% on the integer route. The other eight pans in the
 nine-pan set match Flint, including vertical half-pixel motion.
 
 Coast adjusts estimated displacement by up to 1.6% for fast diagonal
-motion when the flow samples are far enough apart. At 768 × 448 input,
+motion when the flow samples are far enough apart. The new reversed
+pan uses sheet 4 again. It is separate from the original nine.
+At 1280 × 720 sharp input it increases four-frame RMS by 1.51% on
+both routes. Pooling both directions on the same sheet increases
+image error by 0.309% on GPU and 0.317% on integer. The averaged
+reverse also regresses on all five measures. At 768 × 448 input,
 sharp integer image error **increases 1.315%** in the original direction
 and drops 1.553% in reverse. The small sweeps have tighter sample spacing.
 All 216 small displays, stored histories and phase streams match Flint.
@@ -151,8 +162,10 @@ passes in an offline Turnip compile for an emulated Adreno 740. The
 phase shader grows from 4,121 to 4,163 instructions. Mobile speed,
 energy and quality with late replies still need measurement.
 
-The [native build check](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/8c64fa851cb00985a3f3cbab2f9a3c920fd851d4/integration/droiddeck-dev/BUILDING.md#coast-native-check)
-compares a separate standard build with the trial and verifies all four
+The [native build check](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/b8924187804b655fb4fe2a19c73e968405a03b90/integration/droiddeck-dev/BUILDING.md#coast-native-check)
+uses `--coast-recovery` for the recommended trial. The combined
+experiment remains available through `--coast-trial`. Each build
+is compared with a separate reference. The check verifies all four
 linked shaders against this replay. The optional matched directory
 uses one set of reference workers and contexts for both renderers.
 The compositor and GPU probe still travel together. Android profiles
