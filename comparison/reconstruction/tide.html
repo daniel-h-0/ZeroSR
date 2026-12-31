@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide · Motion and recovery</title>
+<style>
+:root{color-scheme:dark;--fg:#eef5ff;--dim:#b1c1d3;--good:#7ae2c0;--bad:#ffb482;--line:#324357}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:auto;max-width:1100px;padding:clamp(16px,4vw,52px);background:#101820;color:var(--fg);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{color:var(--good);font-size:.84em;font-weight:650;letter-spacing:.14em}
+h1,h2{margin:.3em 0;letter-spacing:-.035em;line-height:1.18}
+h1{font-size:clamp(2em,5vw,3.2em)}
+h2{font-size:1.6em}
+section{border-top:1px solid var(--line);padding-top:1.2rem;margin-top:1.8rem}
+p{margin:.65em 0 1em;color:var(--dim)}
+nav{display:flex;align-items:end;flex-wrap:wrap;gap:.8em;margin:1.3em 0}
+label{min-width:0;color:var(--dim);font-size:.9rem}
+button,select{display:block;margin-top:4px;padding:.6em;border:1px solid #455a70;border-radius:.45em;background:#1c2a3a;color:var(--fg);font:1rem system-ui;max-width:100%;cursor:pointer}
+select:focus-visible,button:hover{outline:2px solid var(--good)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:.6rem .5rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:.87rem;color:var(--dim);font-weight:550}
+th:first-child,td:first-child{text-align:left}
+tbody tr:last-child{background:#143332;color:var(--good)}
+.grid{overflow:auto}
+.good{color:var(--good)}
+.bad{color:var(--bad)}
+#ribbon{display:grid;grid-template-columns:6.5rem repeat(12,1fr);gap:4px;align-items:center;margin:1em 0;font-size:clamp(.76rem,1.9vw,1rem)}
+#ribbon span{text-align:center;background:#1d2b38;padding:.55em 0;border-radius:.25em}
+#ribbon span.bad{background:#482c21}
+#ribbon .start{box-shadow:inset 0 3px 0 #a6c8ff}
+#ribbon b{font-weight:500}
+summary{cursor:pointer;color:var(--dim)}
+code{overflow-wrap:anywhere}
+@media(max-width:640px){
+ #ribbon{grid-template-columns:4rem repeat(12,1fr);gap:2px}
+ #ribbon b{font-size:11px}
+ th,td{padding:.55em .35em;font-size:13px}
+}
+</style>
+<header>ZEROSR &nbsp; / &nbsp; TIDE</header>
+<h1>Detail in motion</h1>
+<p>720p → 1080p · Four jitter phases · Software Vulkan replay. The integer route uses on-time worker replies. Device performance and late replies remain untested.</p>
+<nav><label>Route<select id="route"><option value="worker">Integer worker</option><option value="gpu">GPU</option></select></label>
+<label>Input and pan<select id="view"></select></label>
+<button id="reverse">Reverse pan</button></nav>
+<div class="grid"><table><thead><tr><th>Method</th><th>Image ↓</th><th>Adjacent ↓</th><th>Cycle ↓</th><th>Fine ↓</th><th>Contrast ↑</th></tr></thead><tbody id="motion"></tbody></table></div>
+<p id="delta" aria-live="polite"></p>
+<details><summary>How to read these numbers</summary>
+<p>The four errors compare the image, adjacent frames, frames four arrivals apart and fine texture against the moving target. Lower is better. Contrast measures the part of the target texture recovered in the right place. A perfect match scores 1. The original forward and reverse views use the same 192 patches. The numbered sheets test other diagonals on the integer route.</p></details>
+<section><h2>Recovery after a disruption</h2>
+<p>Coast Recovery and Tide on the integer route. The After column counts wrong phase labels starting at the event. The last two sets use different patches to check whether the rapid-skip gains carry over.</p>
+<nav><label>Clip set<select id="set"></select></label><label>Clip<select id="clip"></select></label><button id="next">Next clip</button></nav>
+<div class="grid"><table><thead><tr><th>Method</th><th>Before</th><th>After</th><th>Clean clips</th><th>Wrong at end</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="change" aria-live="polite"></p>
+<div id="ribbon"></div>
+<p>Each column is one arrival. Blue marks the first affected arrival. <span class="bad">Orange</span> means the selected phase differs from the delivered picture’s phase. A clean clip has no wrong phases from the event onward.</p>
+<details><summary>Replay identities</summary><p id="pins"></p></details></section>
+<script>
+"use strict";
+const report=@DATA@;
+const el=id=>document.getElementById(id);
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast"};
+function options(id,items){
+ const s=el(id), old=s.value;
+ s.replaceChildren(...items.map(([key,label])=>new Option(label,key)));
+ if(items.some(([key])=>key===old))s.value=old;
+}
+function row(id,values){
+ const tr=el(id).insertRow();
+ for(const x of values)tr.insertCell().textContent=x;
+}
+function pct(value,base){const n=100*(value/base-1);return (n>0?"+":"")+n.toFixed(2)+"%"}
+function motion(){
+ const views=report.motion[el("route").value];
+ options("view",Object.keys(views).map(k=>[k,k]));
+ const title=el("view").value;
+ const v=views[title].values, old=v.flint||v.coast;
+ el("motion").replaceChildren();
+ for(const [key,a] of Object.entries(v))row("motion",[names[key],...a.map(x=>x.toFixed(4))]);
+ el("reverse").hidden=!/forward|reverse/.test(title);
+ const label=v.flint?"Flint":"Coast Recovery";
+ const text=v.tide.map((x,i)=>pct(x,old[i]));
+ el("delta").textContent="Against "+label+" · Contrast "+text[4]+" · Adjacent error "+text[1]+" · Cycle error "+text[2]+".";
+ el("delta").className=v.tide[2]>old[2]?"bad":"good";
+}
+el("route").onchange=el("view").onchange=motion;
+el("reverse").onclick=()=>{const s=el("view");s.value=s.value.replace(/forward|reverse/,d=>d==="forward"?"reverse":"forward");motion()};
+const presets=[["resume/rapid","Rapid skips · original"],["exchange","Paired pauses"],["resume/queued","Queued releases"],["resume/mixed","Mixed releases"],["signal/stall","Stalls"],["fresh","Triple and split bursts"],["changed","All changed phase streams"],["all","All 552 established clips"],["rapid/rapid","Rapid skips · other patches"],["rapid/close","Closer skips · other patches"]];
+options("set",presets);
+function recovery(){
+ const [group,event]=el("set").value.split("/");
+ const items=Object.entries(report.clips).filter(([,r])=>group==="all"?r.group!=="rapid":group==="changed"?r.routes.tide.phase!==r.routes.coast.phase:r.group===group&&(!event||r.event===event));
+ options("clip",items.map(([k,r])=>[k,k+" · "+r.event]));
+ el("summary").replaceChildren();
+ for(const key of ["coast","tide"]){
+  let before=0,after=0,clean=0,last=0;
+  for(const [,r] of items){
+   const {wrong,ms}=r.routes[key],n=wrong.filter(x=>x>=32-ms.length).length;
+   before+=wrong.length-n;after+=n;clean+=Number(!n);last+=Number(wrong.includes(31));
+  }
+  row("summary",[names[key],before,after,clean+" / "+items.length,last]);
+ }
+ draw();
+}
+function draw(){
+ const r=report.clips[el("clip").value],start=32-r.routes.tide.ms.length;
+ el("change").textContent="Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+["coast","tide"].map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
+ const box=el("ribbon");box.replaceChildren();
+ for(const name of ["Arrival","Expected","Coast","Tide"]){
+  const label=document.createElement("b");label.textContent=name;box.appendChild(label);
+  for(let i=20;i<32;i++){
+   const cell=document.createElement("span"),route=r.routes[name.toLowerCase()];
+   cell.textContent=route?route.phase[i-7]:name==="Arrival"?i:((r.offset[i]-i)%4+4)%4;
+   if(i===start)cell.classList.add("start");
+   if(route&&route.wrong.includes(i)){cell.classList.add("bad");cell.title="Wrong phase"}
+   box.appendChild(cell);
+  }
+ }
+}
+el("set").onchange=recovery;el("clip").onchange=draw;
+el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s.options.length;draw()};
+for(const [key,value] of Object.entries(report.programs)){
+ const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
+}
+motion();recovery();el("clip").value="resume 7";draw();
+</script></html>

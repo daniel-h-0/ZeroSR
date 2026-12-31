@@ -1,6 +1,52 @@
 # Compare ZeroSR reconstruction under motion
 
-**Use Coast recovery only for the next native test.** Its four-phase
+## Tide native trial
+
+[Tide](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/a61a611c3a7ae10b929c49a5faf84624f582d7ca/integration/droiddeck-dev/zerosr/measurements/TIDE.md)
+keeps Coast Recovery’s release decisions after pauses and improves the
+fast diagonal at 720p → 1080p in both directions. The signed comparison
+includes Lab 13 Full and Balanced on the same patches. GPU and integer
+results are software replays with timely worker replies. Use the existing
+shipping profiles for games.
+
+Use Python 3.11+ and NumPy. Put a trusted Neuron+ checkout at
+`a61a611c3a7ae10b929c49a5faf84624f582d7ca` next to ZeroSR or pass
+`--kit PATH`. The tool imports that checkout’s verifier. From the
+ZeroSR root, run
+
+```sh
+python3 comparison/reconstruction/tide.py
+python3 comparison/reconstruction/tide.py --html tide.html
+python3 comparison/reconstruction/tide.py --json
+```
+
+Open the new HTML file directly or through a remote preview. It embeds
+the scores and phase timelines, with no external resources.
+
+* Select **Sharp · forward** and **Reverse pan**. On both routes the
+  contrast gain over Flint closes about 24% of the remaining forward
+  gap to Balanced and 16–17% in reverse. Tide also reduces image,
+  adjacent, cycle and fine errors against Flint, Balanced and Lab 13
+  Full on this pair. The averaged replays match Flint.
+* Switch to **Integer worker** and **Sheet 5 · -1, +0.75**. The new
+  estimate lowers adjacent error but raises four-frame cycle error
+  1.35%. These additional sheets reuse validation material and stay
+  separate from the original averages.
+* Start with **resume 7**. Eight wrong labels disappear. Across the
+  16 original paired rapid clips, misses after the first skip fall
+  from 35 to 24. Across all 552 established disruptions the count
+  falls from 379 to 364. Only six clips change. The other 32 rapid
+  tests still have 56 misses. A lower total does not imply reliable
+  recovery on an unfamiliar patch.
+
+The [native comparison](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/a61a611c3a7ae10b929c49a5faf84624f582d7ca/integration/droiddeck-dev/BUILDING.md#coast-native-check)
+uses `--tide-trial` and `--coast-recovery` against one reference and
+checks both sets of binaries. Live timing, late replies and visual
+acceptance are still open. The candidate is unsigned.
+
+## Earlier Coast comparison
+
+**Coast Recovery is the control for Tide.** Its four-phase
 output matched Flint in all 40 ordinary 720p replays, including the
 opposite diagonal, and all 216 smaller scale checks. On 552 disruptions
 it matched combined Coast exactly. Wrong phase labels fell from 92 to
@@ -163,7 +209,7 @@ phase shader grows from 4,121 to 4,163 instructions. Mobile speed,
 energy and quality with late replies still need measurement.
 
 The [native build check](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/b8924187804b655fb4fe2a19c73e968405a03b90/integration/droiddeck-dev/BUILDING.md#coast-native-check)
-uses `--coast-recovery` for the recommended trial. The combined
+uses `--coast-recovery` for the control. The combined
 experiment remains available through `--coast-trial`. Each build
 is compared with a separate reference. The check verifies all four
 linked shaders against this replay. The optional matched directory
