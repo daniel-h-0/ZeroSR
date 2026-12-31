@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flint · ZeroSR motion report</title>
+<title>Coast · ZeroSR motion report</title>
 <style>
 :root{color-scheme:dark;--ink:#e8eef6;--muted:#a5b7ce;--mint:#71e3bc;--red:#ffad8e}
 *{box-sizing:border-box}
@@ -42,13 +42,13 @@ tr.active{background:#19313b;font-weight:650}
 }
 </style>
 <header><small>ZEROSR &nbsp; / &nbsp; REPLAY LAB</small>
-<h1>Flint in motion</h1>
+<h1>Coast in motion</h1>
 <p>720p → 1080p · Four-phase jitter · Software Vulkan · 20% sharpening<br>
 GPU uses the continuous shader. Integer uses the portable worker with on-time replies. These results measure reconstruction quality only.</p></header>
 <section>
 <h2>Detail during a pan</h2>
 <div class="controls">
-<label>Compare Flint with<select id="baseline"><option value="beam">Beam</option><option value="arc">Arc</option><option value="prism">Prism</option><option value="lift">Lift</option><option value="focal">Focal</option><option value="balanced">Balanced</option></select></label>
+<label>Compare Coast with<select id="baseline"><option value="flint">Flint</option><option value="beam">Beam</option><option value="arc">Arc</option><option value="prism">Prism</option><option value="lift">Lift</option><option value="focal">Focal</option><option value="balanced">Balanced</option></select></label>
 <label>Route<select id="route"></select></label>
 <label>Input<select id="foot"><option>Sharp</option><option>Averaged</option></select></label>
 <label>Motion in pixels per frame<select id="pan"></select></label>
@@ -60,12 +60,20 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <small>Lower RMS is better for image, adjacent frames, the four-frame cycle and high-pass detail. Contrast measures how much target detail survives. Closer to 1 is better. Green marks the best unrounded value in each column. Hover over a score for more digits.</small>
 </section>
 <section>
+<h2>Opposite directions at 1.5×</h2>
+<p id="midLabel"></p>
+<table aria-label="Change with input size">
+<thead><tr><th>Input</th><th>Motion</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Fine</th><th>Contrast</th></tr></thead>
+<tbody id="mid"></tbody></table>
+<small>Coast vs Flint only. Both directions use the same patches. Green marks lower error or more target contrast. Reversing direction can turn a gain into a loss.</small>
+</section>
+<section>
 <h2>Small pans across scales</h2>
 <p id="small"></p>
 <table aria-label="Small pan changes">
 <thead><tr><th>Scale</th><th>Width</th><th>Image</th><th>Adjacent</th><th>Cycle</th><th>Display</th><th>History</th></tr></thead>
 <tbody id="scales"></tbody></table>
-<small>Percent change in RMS error from the selected baseline to Flint. Lower is better. Display and History count exact matches to the baseline. Balanced lacks stored history digests. Each row pools both footprints.</small>
+<small>Percent change in RMS error from the selected baseline to Coast. Lower is better. Display and History count exact matches to the baseline. Balanced lacks stored history digests. Each row pools both footprints.</small>
 <h3>Reversed motion at 1.5×</h3>
 <p id="subset"></p>
 <table aria-label="Additional small pans">
@@ -84,7 +92,7 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <h2>Recovery after a disruption</h2>
 <p>Compare phase decisions on identical input. Choose a comparison to find clips where the first model gains or loses against the second. Filters affect navigation only. The totals cover all clips of the selected event type.</p>
 <div class="controls">
-<label>Comparison<select id="compare"><option value="beam flint">Flint vs Beam</option><option value="flint margin" selected>Margin vs Flint</option><option value="beam margin">Margin vs Beam</option></select></label>
+<label>Comparison<select id="compare"><option value="flint coast" selected>Coast vs Flint</option><option value="beam coast">Coast vs Beam</option><option value="margin coast">Coast vs Margin</option><option value="beam flint">Flint vs Beam</option><option value="flint margin">Margin vs Flint</option><option value="beam margin">Margin vs Beam</option></select></label>
 <label>Find<select id="criterion">
 <option value="fixed">Fewer missed phases</option>
 <option value="higher">Higher image RMS</option>
@@ -93,7 +101,7 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <option value="trade">Fewer misses, higher RMS</option>
 <option value="end">Ends out of phase</option>
 </select></label>
-<label>Scope<select id="scope"><option value="resume">New releases</option><option value="signal">Signal</option><option value="all">All clips</option></select></label>
+<label>Scope<select id="scope"><option value="resume">Two pauses</option><option value="exchange">Release order</option><option value="signal">Signal</option><option value="all">All clips</option></select></label>
 <button id="nextCase">Next example</button>
 <span id="matches" role="status"></span>
 </div>
@@ -107,8 +115,9 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <button data-pick="signal 0">Signal</button>
 <button data-pick="signal 86">Signal burst</button>
 <button data-pick="signal 36">Signal skip</button>
-<button data-pick="resume 0">New releases</button>
-<button data-pick="resume 34">Wrong after pause</button>
+<button data-pick="resume 0">Two pauses</button>
+<button data-pick="exchange 20">Release order</button>
+<button data-pick="resume 34">Mixed recovery</button>
 <button data-pick="signal 11">Stall recovery</button>
 <button id="swap" hidden>Switch event</button></div>
 <div id="quartet" hidden>Same patches
@@ -117,7 +126,7 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 </div>
 <label><input id="early" type="checkbox"> Show earlier frames</label><p id="desc"></p><p id="pair"></p><div id="grid"></div>
 <p id="readout" aria-live="polite"></p>
-<small>Frame is the arrival index. Source is the game picture delivered. Phase, Revised and Surge keep Focal reconstruction and use the Lift, Prism and Arc phase rules respectively. Each Surge or Transfer pair holds patches and camera motion fixed while toggling a skipped projection. Transfer reverses the pan and changes the starting phase on new patches after the models were frozen. Signal checks four delivery patterns on each of 24 patch sets. On acceleration clips the camera advances twice while jitter advances once. The new set pairs three ways to recover from two pauses with a run of rapid skips on each of 16 additional patch sets. A queued release advances one picture. Catch-up advances three. A mixed pair resumes first and catches up second. The blue bars mark both releases. Margin tests the same evidence threshold for resuming and catching up. It appears only on the 88 older clips with repeated pictures and the 64 new clips. The outlined column starts the disruption. Green matches the expected jitter phase. Orange marks an error. Select a phase to see the frame error.</small>
+<small>Frame is the arrival index. Source is the game picture delivered. Phase, Revised and Surge keep Focal reconstruction and use the Lift, Prism and Arc phase rules respectively. Each Surge or Transfer pair holds patches and camera motion fixed while toggling a skipped projection. Transfer reverses the pan and changes the starting phase on new patches after the models were frozen. Signal checks four delivery patterns on each of 24 patch sets. On acceleration clips the camera advances twice while jitter advances once. Resume pairs three ways to recover from two pauses with a run of rapid skips on each of 16 additional patch sets. A queued release advances one picture. Catch-up advances three. A mixed pair resumes first and catches up second. The blue bars mark both releases. Margin tests the same evidence threshold for resuming and catching up. It appears only on the 88 older clips with repeated pictures and the 64 Resume clips. Exchange pairs both release orders with two queued and two catch-up releases. It uses seven earlier sheets with new motion and one unused sheet. The outlined column starts the disruption. Green matches the expected jitter phase. Orange marks an error. Select a phase to see the frame error.</small>
 <h3 id="group"></h3>
 <table aria-label="Recovery scores">
 <thead><tr><th>Replay</th><th>Before</th><th>After</th><th>Clips</th><th>First</th><th>RMS</th><th>End</th></tr></thead>
@@ -132,11 +141,11 @@ GPU uses the continuous shader. Integer uses the portable worker with on-time re
 <script>
 const raw = document.getElementById("scores").textContent
 if (!raw.startsWith("{")) {
-  document.body.textContent = "Generate a report from the ZeroSR root with python3 comparison/reconstruction/compare.py --html flint.html"
+  document.body.textContent = "Generate a report from the ZeroSR root with python3 comparison/reconstruction/compare.py --html coast.html"
 } else {
 const data = JSON.parse(raw)
 const byId = id => document.getElementById(id)
-const names = {full:"Lab 13 Full",balanced:"Balanced",glide:"Glide",crest:"Crest",focal:"Focal",phase:"Phase",lift:"Lift",revised:"Revised",prism:"Prism",surge:"Surge",arc:"Arc",beam:"Beam",flint:"Flint",margin:"Margin"}
+const names = {full:"Lab 13 Full",balanced:"Balanced",glide:"Glide",crest:"Crest",focal:"Focal",phase:"Phase",lift:"Lift",revised:"Revised",prism:"Prism",surge:"Surge",arc:"Arc",beam:"Beam",flint:"Flint",margin:"Margin",coast:"Coast"}
 const route = byId("route"), foot = byId("foot"), pan = byId("pan"), clip = byId("clip")
 function table(id, values) {
   const body = byId(id)
@@ -144,7 +153,7 @@ function table(id, values) {
   const cost = (v,i) => id !== "burst" && i === 4 ? Math.abs(1-v) : v
   for (const [key, row] of Object.entries(values)) {
     const tr = body.insertRow()
-    if (key === "flint") tr.className = "active"
+    if (key === "coast") tr.className = "active"
     tr.insertCell().textContent = names[key]
     row.forEach((value,i) => {
       const cell = tr.insertCell()
@@ -169,10 +178,25 @@ function detail() {
   table("reverse",data.reverse[subset].values)
   byId("subset").textContent = route.selectedOptions[0].textContent + " · " + foot.value + " · 256 × 192 → 384 × 288"
   byId("small").textContent = route.selectedOptions[0].textContent + " · Output 384 × 288 · 12 clips per scale"
+  const mid = byId("mid")
+  mid.replaceChildren()
+  byId("midLabel").textContent = route.selectedOptions[0].textContent + " · " + foot.value + " · Change from Flint"
+  for (const row of data.spacing[route.value]) {
+    if (row.covered !== (foot.selectedIndex === 1)) continue
+    const tr = mid.insertRow()
+    tr.insertCell().textContent = row.size.join(" × ")
+    tr.insertCell().textContent = row.step.join(", ")
+    row.values.coast.forEach((x,i) => {
+      const delta = 100 * (x / row.values.flint[i] - 1)
+      const td = tr.insertCell()
+      td.className = delta === 0 ? "" : (delta > 0) === (i === 4) ? "pos" : "neg"
+      td.textContent = percent(delta)
+    })
+  }
   const body = byId("scales")
   body.replaceChildren()
   for (const [width,entry] of Object.entries(data.scales[route.value]).reverse()) {
-    const row = reference === "beam" ? entry : entry.against[reference]
+    const row = reference === "flint" ? entry : entry.against[reference]
     const tr = body.insertRow()
     if (width === "256") tr.className = "active"
     tr.insertCell().textContent = (384 / width).toFixed(3) + "×"
@@ -186,14 +210,14 @@ function detail() {
     tr.insertCell().textContent = row.history == null ? "—" : row.history + "/" + row.clips
   }
   const difference = (index) => {
-    const delta = 100*(values.flint[index]/values[reference][index]-1)
+    const delta = 100*(values.coast[index]/values[reference][index]-1)
     return percent(delta)
   }
   const gap = values.balanced[4] - values[reference][4]
-  const gain = values.flint[4] - values[reference][4]
+  const gain = values.coast[4] - values[reference][4]
   const recovery = gap > .005 && gain > 0 && gain < gap
       ? " · " + (100 * gain / gap).toFixed(1) + "% of the contrast gap to Balanced recovered" : ""
-  byId("change").textContent = "Flint vs " + names[reference] + " · Adjacent " + difference(1)
+  byId("change").textContent = "Coast vs " + names[reference] + " · Adjacent " + difference(1)
       + " · Cycle " + difference(2) + " · Contrast " + difference(4) + recovery
       + " · Pareto frontier · " + data.detail[key].frontier.map(k=>names[k]).join(", ")
 }
@@ -237,10 +261,12 @@ function replay() {
   const [group, index] = clip.value.split(" ")
   const swap = byId("swap")
   const quartet = byId("quartet")
-  quartet.hidden = !["signal","resume"].includes(group)
+  quartet.hidden = !["signal","resume","exchange"].includes(group)
   if (!quartet.hidden) {
     for (const b of quartet.querySelectorAll("button")) {
-      b.textContent = (group === "resume" ?
+      b.textContent = (group === "exchange" ?
+          ["Resume twice","Resume then catch up","Catch up twice","Catch up then resume"] :
+          group === "resume" ?
           ["Resume twice","Catch up twice","Resume then catch up","Rapid skips"] :
           ["Single skip","Acceleration","Two bursts","Two stalls"])[Number(b.dataset.event)]
       const target = group + " " + (Number(index) - Number(index)%4 + Number(b.dataset.event))
@@ -255,28 +281,30 @@ function replay() {
     swap.onclick = () => { clip.value = partner; replay() }
   }
   let key = ["more","pilot"].includes(group) ? "bursts" : group
-  if (["bursts","fresh","reentry","pulse","surge","transfer","signal","resume"].includes(key)) key += " " + event
+  if (["bursts","fresh","reentry","pulse","surge","transfer","signal","resume","exchange"].includes(key)) key += " " + event
   byId("group").textContent = "Totals · " + key
   table("burst",data.recovery[key].values)
   const counts = data.recovery[key].paired
   function describe([better, same, worse]) {
     return better + " better, " + same + " tied, " + worse + " worse"
   }
-  byId("pairs").textContent = "Flint vs Beam by clip · Phase misses " + describe(counts.misses)
+  byId("pairs").textContent = "Coast vs Flint by clip · Phase misses " + describe(counts.misses)
       + " · Image RMS " + describe(counts.image)
-  const start = offset.length - routes.flint.ms.length
-  const keys = ["beam","flint","margin"].filter(k=>routes[k])
+  const start = offset.length - routes.coast.ms.length
+  const keys = ["beam","flint","margin","coast"].filter(k=>routes[k])
   const scores = keys.map(k=>summary(routes[k]))
   byId("pair").textContent = "This clip · " + keys.map(k=>names[k]).join(" → ")
       + " · Wrong phases " + scores.map(s=>s.missed).join(" → ")
       + " · Recovery RMS " + scores.map(s=>s.rms.toFixed(3)).join(" → ")
-  const release = group === "resume" && data.releases[event]
+  const release = group === "exchange" ? data.exchange[event] : group === "resume" && data.releases[event]
   const caption = byId("release")
   caption.hidden = !release
   if (release) {
-    const misses = i => [release.beam[i],release.flint[i],release.margin[i]].join(" → ")
-    caption.textContent = "Wrong on release · Beam → Flint → Margin · First " + misses(0) + " / 16 · Second " + misses(2)
-        + " / 16. Including the following arrivals, the two intervals contain "
+    const misses = i => keys.map(k=>release[k][i]).join(" → ")
+    const n = group === "exchange" ? 8 : 16
+    caption.textContent = "Wrong on release · " + keys.map(k=>names[k]).join(" → ")
+        + " · First " + misses(0) + " / " + n + " · Second " + misses(2)
+        + " / " + n + ". Including the following arrivals, the two intervals contain "
         + misses(1) + " and " + misses(3) + " wrong phases."
   }
   const grid = byId("grid")
@@ -312,13 +340,13 @@ function replay() {
   byId("readout").textContent = "Wrong phases since disruption · " + Object.entries(routes).map(
     ([name,r])=>names[name]+" "+r.wrong.filter(i=>i>=start).length).join(" · ")
 }
-byId("digest").textContent = "Flint " + data.program + " · Beam " + data.baseline + " · Margin " + data.margin
+byId("digest").textContent = "Coast " + data.program + " · Flint " + data.baseline + " · Margin " + data.margin
 for (const [pass,label] of [["any","Accumulate"],["show_any","Display"],["phase","Phase"]]) {
-  for (const name of ["beam","flint","margin"]) {
+  for (const name of ["beam","flint","margin","coast"]) {
     if (!data.compiler[name][pass]) continue
     const values = data.compiler[name][pass]
     const tr = byId("compiler").insertRow()
-    if (name === "flint") tr.className = "active"
+    if (name === "coast") tr.className = "active"
     for (const item of [label, names[name], values["Registers used"], values["Max Waves Per Core"], values["Instruction Count"]]) tr.insertCell().textContent = item
   }
 }
