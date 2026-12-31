@@ -6,7 +6,7 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
-[Reconstruction under motion](reconstruction/README.md) compares Finch with Cove, Balanced, Lab 13 Full and earlier trials. Reverse the sharp pan, inspect neighboring input sizes and switch between dropped pictures and matching speed changes.
+[Reconstruction under motion](reconstruction/README.md) compares Wren with Finch, Balanced, Lab 13 Full and earlier trials. Reverse the sharp pan, check the separate smoothing pass and compare genuine triple skips with matching speed changes.
 
 ## ZeroSRCell export
 

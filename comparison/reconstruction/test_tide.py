@@ -455,3 +455,59 @@ class FinchReport(unittest.TestCase):
                 self.assertEqual(slow["offset"][-1] - fast["offset"][-1], 3)
         with self.assertRaises(ValueError):
             tide.collect(None, cove=True, finch=True)
+
+
+class WrenReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/wren_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Wren integration checkout")
+        cls.result = tide.collect(kit, wren=True)
+
+    def test_both_directions(self):
+        for route, views in self.result["motion"].items():
+            for i, key in enumerate(
+                (
+                    "Sharp · forward",
+                    "Sharp · reverse",
+                    "Averaged · forward",
+                    "Averaged · reverse",
+                )
+            ):
+                scores = views[key]
+                v = scores["values"]
+                grain = self.result["grain"][i]["rms"]
+                for arm in ("wren", "smooth"):
+                    for x, y in zip(v[arm][:4], v["finch"][:4], strict=True):
+                        self.assertLess(x, y)
+                    self.assertLess(
+                        scores["residual"][arm], scores["residual"]["finch"]
+                    )
+                    if i < 2:
+                        self.assertLess(v["finch"][4], v[arm][4])
+                        self.assertLess(v[arm][4], v["balanced"][4])
+                self.assertLess(grain["smooth_" + route], grain["finch_" + route])
+            h = views["Sharp · sheet 2 · +1.25, +0"]["values"]
+            self.assertEqual(h["wren"], h["cove"])
+            self.assertLess(h["wren"][2], h["finch"][2])
+
+    def test_recovery_boundaries(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 2676)
+        for k, missed in (
+            ("held 30", [23]),
+            ("advance 59", [20, 21]),
+            ("channel 55", []),
+            ("drift 18", [22, 23, 24]),
+        ):
+            routes = clips[k]["routes"]
+            self.assertEqual(set(routes), {"finch", "wren"})
+            self.assertEqual(routes["wren"]["wrong"], missed)
+        for g in ("three", "two"):
+            self.assertEqual(len([r for r in clips.values() if r["group"] == g]), 64)
+            self.assertIn(g, self.result["discrimination"])
+        with self.assertRaises(ValueError):
+            tide.collect(None, finch=True, wren=True)

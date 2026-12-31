@@ -1,5 +1,47 @@
 # Compare ZeroSR reconstruction under motion
 
+## Wren native trials
+
+[Wren measurements and replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/8df571e8ef997b9fdfa50486bf58209b888479f6/integration/droiddeck-dev/zerosr/measurements/WREN.md)
+cover the isolated direction check, a rank-two network refit and the
+separate Smooth option. To generate a self-contained comparison, use
+Python 3.11+ with NumPy. Put the complete `zerofg-neuron-plus` checkout
+at revision `8df571e8ef997b9fdfa50486bf58209b888479f6` beside this repository.
+For an alternate location, pass `--kit` to the report and set `ZEROFG_KIT`
+for the tests. Choose a fresh HTML output path.
+
+```sh
+python3 comparison/reconstruction/tide.py --wren --html wren.html
+python3 comparison/reconstruction/tide.py --wren --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+* **Sharp detail.** Switch between GPU and integer and reverse the
+  1.5× pan. Wren closes 15–18% of Finch’s remaining contrast gap
+  to Balanced forward and 29–34% in reverse. All four errors and
+  residual texture drop. Inspect the individual horizontal +1.25
+  step as well. Its cycle regression clears at the cost of about
+  0.8% contrast. The original six sharp pans improve in aggregate.
+* **Grain.** Compare the smooth-area RMS under the motion table.
+  Wren slightly increases grain in low-contrast areas even though
+  overall residual falls. Wren + Smooth reduces this measure by
+  0.20–0.57% against Finch. It has independent motion results only.
+* **Recovery.** Held 30 still misses frame 23. Advance 59 clears
+  both late misses, leaving two before the event. Channel 55 stays
+  clean. Across 242 triple skips, wrong phases fall from 358 to
+  329. Matching accelerations improve from 277 to 242. Inspect
+  Three 42 and Two 42 together. On the same mosaic, Wren fixes
+  frame 25 after three skips and loses it after two. The 32 new
+  paths use tiles outside the detail fit.
+* **Scope.** Results are software Vulkan replays with on-time
+  worker replies. The direction, network and smoothing trials
+  built against matched native payloads. Device cost, late replies,
+  dynamic resizing and game presentation still need testing.
+  The Android release and defaults are unchanged.
+
+Use `--finch` for the preceding comparison. Older reports below
+describe their original pinned revisions.
+
 ## Finch native trial
 
 [Finch](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/d0fa52468f1d88f4546ccd0113503418ae343e04/integration/droiddeck-dev/zerosr/measurements/FINCH.md)
@@ -49,7 +91,7 @@ also requires recent motion across the slower axis. It matches Cove
 on the three affected horizontal pans and Finch on the other 25 pans,
 including both primary directions and both neighboring sizes. This
 removes the cycle cost and gives up about 0.8% extra horizontal
-contrast. The two replays still need a matched native comparison.
+contrast. The Wren follow-up above verifies the matched native comparison.
 
 ## Cove native trial
 
