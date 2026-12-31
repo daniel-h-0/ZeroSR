@@ -78,11 +78,15 @@ def discrimination(rows, pair, *, changes=False):
     return result
 
 
-def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False):
-    if sum((swell, surf, wake, reef, cove)) > 1:
+def collect(
+    kit, *, swell=False, surf=False, wake=False, reef=False, cove=False, finch=False
+):
+    if sum((swell, surf, wake, reef, cove, finch)) > 1:
         raise ValueError("choose one comparison")
     name = (
-        "cove"
+        "finch"
+        if finch
+        else "cove"
         if cove
         else "reef"
         if reef
@@ -94,10 +98,12 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
         if swell
         else "tide"
     )
-    extended = cove or reef or wake or surf or swell
+    has_cove = cove or finch
+    extended = has_cove or reef or wake or surf or swell
     extra = (
         ("swell", "surf", "wake", "brake", "reef", "cove")
-        if cove
+        + (("finch",) if finch else ())
+        if has_cove
         else ("swell", "surf", "wake", "brake", "reef")
         if reef
         else ("swell", "surf", "wake")
@@ -121,9 +127,13 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
         sys.path.pop(0)
 
     def view(rows, route, models):
-        if (reef or cove) and len(rows) == 1 and f"taper_{route}" in rows[0]["results"]:
+        if (
+            (reef or has_cove)
+            and len(rows) == 1
+            and f"taper_{route}" in rows[0]["results"]
+        ):
             models = (*models, "taper")
-        if cove and len(rows) == 1 and f"cubic_{route}" in rows[0]["results"]:
+        if has_cove and len(rows) == 1 and f"cubic_{route}" in rows[0]["results"]:
             models = (*models, "cubic")
         result = compare.detail(trial.audit, rows, route, models)
         if extended:
@@ -151,6 +161,15 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
             for group, rows in trial.audit.pans(data, covered):
                 if group in ("original", "all"):
                     views[f"{label} · {len(rows)} pans"] = view(rows, route, models)
+        if finch:
+            # Keep individual horizontal and vertical costs visible beside the pools.
+            for r in data["wide"]:
+                sheet, covered = r["case"]
+                label = "Averaged" if covered else "Sharp"
+                x, y = r["step"]
+                views[f"{label} · sheet {sheet} · {x:+g}, {y:+g}"] = view(
+                    [r], route, models
+                )
         if route == "worker" or extended:
             controls = (
                 ("balanced", "coast", "tide")
@@ -164,9 +183,11 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
                 views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = view(
                     [r], route, controls
                 )
-        if wake or reef or cove:
+        if wake or reef or has_cove:
             neighbors = (
-                data["sizes"] if reef or cove else data["brake"][: len(data["sizes"])]
+                data["sizes"]
+                if reef or has_cove
+                else data["brake"][: len(data["sizes"])]
             )
             for r in neighbors:
                 width, height = r["size"]
@@ -175,14 +196,24 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
                     [r],
                     route,
                     ("balanced", "surf", "wake", "brake")
-                    + (("reef", "cove") if cove else ("reef",) if reef else ()),
+                    + (
+                        ("reef", "cove", "finch")
+                        if finch
+                        else ("reef", "cove")
+                        if cove
+                        else ("reef",)
+                        if reef
+                        else ()
+                    ),
                 )
         motion[route] = views
 
     clips = {}
     groups = {}
     pair = (
-        ("reef", "cove")
+        ("cove", "finch")
+        if finch
+        else ("reef", "cove")
         if cove
         else ("wake", "reef")
         if reef
@@ -219,7 +250,7 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
                     for k in pair
                 },
             }
-    if cove:
+    if has_cove:
         triples = [
             r
             for g in pairs
@@ -227,15 +258,15 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False)
             if r["event"] in ("triple", "triple-speed")
         ]
     return {
-        **({"triples": discrimination(triples, pair)} if cove else {}),
+        **({"triples": discrimination(triples, pair)} if has_cove else {}),
         **(
             {
                 "discrimination": {
-                    g: discrimination(data[g], pair, changes=wake or reef or cove)
+                    g: discrimination(data[g], pair, changes=wake or reef or has_cove)
                     for g in pairs
                 }
             }
-            if surf or wake or reef or cove
+            if surf or wake or reef or has_cove
             else {}
         ),
         "programs": raw["programs"],
@@ -267,6 +298,11 @@ def main():
     p.add_argument("--html", type=Path, help="new self-contained report")
     p.add_argument("--json", action="store_true")
     choices = p.add_mutually_exclusive_group()
+    choices.add_argument(
+        "--finch",
+        action="store_true",
+        help="compare Finch and Cove on learned detail and recovery",
+    )
     choices.add_argument(
         "--cove",
         action="store_true",
@@ -300,6 +336,7 @@ def main():
         wake=args.wake,
         reef=args.reef,
         cove=args.cove,
+        finch=args.finch,
     )
     if args.html:
         save(args.html, result)

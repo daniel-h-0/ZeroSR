@@ -1,5 +1,46 @@
 # Compare ZeroSR reconstruction under motion
 
+## Finch native trial
+
+[Finch](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/53b4f51a803d51bb9fe6c5951b673086170cc7e4/integration/droiddeck-dev/zerosr/measurements/FINCH.md)
+adds a trained rank-two correction to the picture shown by Cove.
+It changes the skip detector separately. The production defaults
+stay unchanged. Use Python 3.11+ with NumPy and the complete
+`zerofg-neuron-plus` source tree at `../zerofg-neuron-plus`,
+revision `53b4f51a803d51bb9fe6c5951b673086170cc7e4`. With another path, use `--kit` for
+the report and set `ZEROFG_KIT` for the tests.
+
+```sh
+python3 comparison/reconstruction/tide.py --finch --html finch.html
+python3 comparison/reconstruction/tide.py --finch --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Choose a new output file and open it offline. Use `--cove` for the
+preceding comparison.
+
+* **Detail.** Reverse the sharp 1.5× pan on each route. All four
+  errors decrease and aligned texture increases by 3.3–3.6%
+  over Cove. Residual texture rises as well. Compare Balanced
+  and Lab 13 Full, then inspect both neighboring sizes.
+* **Stability.** The original six and all nine pans improve on
+  average, including the four-frame cycle. The sharp horizontal
+  +1.25 step alone has about 0.51% more cycle error. The
+  steeper diagonal is unchanged in both directions.
+* **Recovery.** Start with Three Cove regressions. Channel 55 is
+  clean. Advance 59 loses the two extra errors. Held 30 drops
+  from six wrong phases to two. Switch to the paired clock or
+  inspect all the genuine triple skips separately from the same
+  motion without loss. The phase detector works independently of
+  the display network. Channel 55 shares four tiles with the
+  detail fit. Sound shares 49 of 384 and Shoal shares none.
+  The first-arrival comparison requires both clocks to start
+  clean. The full totals include difficult starts.
+
+The report uses software Vulkan and on-time integer replies.
+The matched native packages still need device performance, power
+and presentation checks. The debug shader has higher register use.
+
 ## Cove native trial
 
 [Cove](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/2b4b9a4ae960a197a1fef4e73d826043e91ed5d9/integration/droiddeck-dev/zerosr/measurements/COVE.md)

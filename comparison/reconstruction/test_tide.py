@@ -414,3 +414,44 @@ class CoveReport(unittest.TestCase):
                 self.assertEqual(lost["offset"][-1] - fast["offset"][-1], 3)
         with self.assertRaises(ValueError):
             tide.collect(None, reef=True, cove=True)
+
+
+class FinchReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/finch_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Finch integration checkout")
+        cls.result = tide.collect(kit, finch=True)
+
+    def test_motion(self):
+        for views in self.result["motion"].values():
+            for way in ("forward", "reverse"):
+                for footprint in ("Sharp", "Averaged"):
+                    v = views[f"{footprint} · {way}"]["values"]
+                    for x, y in zip(v["finch"][:4], v["cove"][:4], strict=True):
+                        self.assertLess(x, y)
+                    if footprint == "Sharp":
+                        self.assertLess(v["cove"][4], v["finch"][4])
+                        self.assertLess(v["finch"][4], v["balanced"][4])
+            self.assertEqual(sum(" · sheet " in k for k in views), 18)
+            h = views["Sharp · sheet 2 · +1.25, +0"]["values"]
+            self.assertGreater(h["finch"][2], h["cove"][2])
+
+    def test_review(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 2548)
+        for k, a, b in (("held 30", 6, 2), ("advance 59", 6, 4), ("channel 55", 2, 0)):
+            routes = clips[k]["routes"]
+            self.assertEqual(len(routes["cove"]["wrong"]), a)
+            self.assertEqual(len(routes["finch"]["wrong"]), b)
+        for group in ("sound", "shoal"):
+            self.assertIn(group, self.result["discrimination"])
+            for i in range(0, 64, 2):
+                slow, fast = (clips[f"{group} {j}"] for j in (i, i + 1))
+                self.assertEqual(slow["step"], fast["step"])
+                self.assertEqual(slow["offset"][-1] - fast["offset"][-1], 3)
+        with self.assertRaises(ValueError):
+            tide.collect(None, cove=True, finch=True)

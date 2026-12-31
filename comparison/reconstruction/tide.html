@@ -61,13 +61,14 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",cove:"Cove",cubic:"Cove + cubic (host)",taper:"Taper (host)"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",cove:"Cove",finch:"Finch",cubic:"Cove + cubic (host)",taper:"Taper (host)"};
 const swell=Boolean(report.programs.swell);
 const surf=Boolean(report.programs.surf);
 const wake=Boolean(report.programs.wake);
 const reef=Boolean(report.programs.reef);
 const cove=Boolean(report.programs.cove);
-const methods=cove?["reef","cove"]:reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
+const finch=Boolean(report.programs.finch);
+const methods=finch?["cove","finch"]:cove?["reef","cove"]:reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
 if(swell){
  el("residual").hidden=el("noise").hidden=false;
  document.title=names[methods[1]]+" · Motion and recovery";
@@ -129,6 +130,7 @@ if(surf)Object.assign(pairs,{paired:"Paired",held:"Held",confirm:"Confirm",final
 if(wake)Object.assign(pairs,{advance:"Advance",rotate:"Rotate · rotated"});
 if(reef)pairs.turn="Turn · includes triple skips";
 if(cove)Object.assign(pairs,{passage:"Passage · triple skips",channel:"Channel · new triple skips"});
+if(finch)Object.assign(pairs,{sound:"Sound · triple skips",shoal:"Shoal · triple skips"});
 const onset={gain:new Set(),loss:new Set(),miss:new Set()};
 if(wake){
  for(const [group,scores] of Object.entries(report.discrimination)){
@@ -162,7 +164,10 @@ if(swell){
  if(cove){
   const n=Object.values(report.clips).filter(r=>r.group in pairs&&r.event==="triple").length;
   fresh.unshift(["triples/skipped",n+" triple skips"],["triples/accelerated",n+" matched accelerations"]);
-  el("context").textContent+=" Passage and Channel reuse validation tiles. Channel uses motion paths held back from tuning. Use the triple-skip filters to isolate three consecutive losses.";
+  if(finch){
+   fresh.unshift(["review","Three Cove regressions"]);
+   el("context").textContent+=" Held 30 has repeated losses. Advance 59 and Channel 55 accelerate without dropping a picture. Of 384 tiles per set, Sound shares 49 with the detail fit and Shoal shares none. Channel 55 shares 4 of 12. Phase selection is independent of the detail fit.";
+  }else el("context").textContent+=" Passage and Channel reuse validation tiles. Channel uses motion paths held back from tuning. Use the triple-skip filters to isolate three consecutive losses.";
  }
  presets.unshift(...fresh);
 }
@@ -170,6 +175,7 @@ options("set",presets);
 function recovery(){
  const [group,event]=el("set").value.split("/");
  const items=Object.entries(report.clips).filter(([id,r])=>{
+  if(group==="review")return ["held 30","advance 59","channel 55"].includes(id);
   if(group==="triples")return r.group in pairs&&r.event===(event==="skipped"?"triple":"triple-speed");
   if(group==="first")return onset[event].has(id);
   if(group==="all")return !["rapid","unseen"].includes(r.group)&&!(r.group in pairs);
@@ -236,5 +242,5 @@ el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s
 for(const [key,value] of Object.entries(report.programs)){
  const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
 }
-motion();if(surf)el("set").value=cove?"triples/skipped":reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=cove?"turn 32":reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
+motion();if(surf)el("set").value=finch?"review":cove?"triples/skipped":reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=finch?"channel 55":cove?"turn 32":reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
 </script></html>
