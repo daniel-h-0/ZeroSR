@@ -1,5 +1,51 @@
 # Compare ZeroSR reconstruction under motion
 
+## Surf native trial
+
+[Surf](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/bc3e4b2fa65cabffbea2225af09e70a2441e7c29/integration/droiddeck-dev/zerosr/measurements/SURF.md)
+changes how four-phase history tracks fast motion and recovers after
+a sudden speed change. Use Python 3.11+ with NumPy and the matching
+`zerofg-neuron-plus` checkout at `../zerofg-neuron-plus`, revision
+`bc3e4b2fa65cabffbea2225af09e70a2441e7c29`. For another path use `--kit`
+and set `ZEROFG_KIT` for the tests. From the ZeroSR root, run
+
+```sh
+python3 comparison/reconstruction/tide.py --surf --html surf.html
+python3 comparison/reconstruction/tide.py --surf --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Open the new file offline. The report includes the observations and
+controls. Use `--swell` for the preceding comparison or omit both
+flags for Tide. Each export needs a fresh filename.
+
+1. **Reverse the sharp pan.** Across both routes Surf closes 12–13%
+   of Swell’s remaining contrast gap to Balanced forward and about
+   32% in reverse. Image, adjacent, cycle and fine error all fall.
+   The forward residual rises about 1.1%. Grain or a grid can still
+   look worse even when more texture lines up.
+2. **Check both versions.** The report opens on Cross 42. Surf adds
+   one wrong phase at arrival 29. Switch to the acceleration clip
+   to follow the same camera path without missing pictures. In
+   Swell’s extra set, clip 6 gains one mistake at arrival 27 but
+   clears the last three.
+3. **Read the joint score.** The summary table counts every clip.
+   The paired score keeps only pairs that started correctly on both
+   methods. It counts correct choices on both versions at arrivals
+   where the expected phases differ. Compare the first arrival to
+   the full sequence to separate recognition from recovery.
+
+On three fresh sets Surf gets both versions right on 562 of 940
+eligible arrivals, up from Swell’s 506. Both get the first arrival
+right on 79 of 130 clean-start pairs. Across all 144 accelerations,
+wrong phases fall from 390 to 327. Across the corresponding skips
+they rise from 248 to 251. Inspect Drift 74 and Cross 42 for the two
+skip regressions and Repeat 51 for a false skip during acceleration.
+
+These results use software Vulkan with on-time integer replies.
+The native trial checks the build separately. Hardware performance,
+late deliveries and the shipping settings remain outside this report.
+
 ## Swell native trial
 
 [Swell](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/f86d3ea33918eda1ae9a0df46055d8c65515739b/integration/droiddeck-dev/zerosr/measurements/SWELL.md)

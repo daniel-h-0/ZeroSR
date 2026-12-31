@@ -1,4 +1,4 @@
-"""Compare Tide or Swell with its controls and export a standalone motion and recovery report."""
+"""Compare Tide, Swell or Surf with its controls and export a standalone motion and recovery report."""
 
 import argparse
 import importlib
@@ -41,8 +41,38 @@ def texture_residual(rows, key):
     return math.sqrt(max(0.0, remaining) / frames)
 
 
-def collect(kit, *, swell=False):
-    name = "swell" if swell else "tide"
+def discrimination(rows, pair):
+    """Count correct decisions on both movies when their expected phases differ."""
+    scores = {k: 0 for k in pair}
+    first = {k: 0 for k in pair}
+    samples = accepted = 0
+    for skip, fast in zip(rows[::2], rows[1::2], strict=True):
+        start = 32 - len(skip["results"][pair[0] + "_worker"]["ms"])
+        errors = {
+            k: set(skip["results"][k + "_worker"]["wrong"])
+            | set(fast["results"][k + "_worker"]["wrong"])
+            for k in pair
+        }
+        if any(t < start for misses in errors.values() for t in misses):
+            continue
+        if (skip["offset"][start] - fast["offset"][start]) % 4 == 0:
+            raise ValueError("paired schedules must differ at onset")
+        accepted += 1
+        for i in range(start, 32):
+            if (skip["offset"][i] - fast["offset"][i]) % 4 == 0:
+                continue
+            samples += 1
+            for k in pair:
+                scores[k] += i not in errors[k]
+                first[k] += i == start and i not in errors[k]
+    return {"pairs": accepted, "arrivals": samples, "first": first, "correct": scores}
+
+
+def collect(kit, *, swell=False, surf=False):
+    if swell and surf:
+        raise ValueError("choose one comparison")
+    name = "surf" if surf else "swell" if swell else "tide"
+    extended = surf or swell
     root = kit.resolve() / "integration/droiddeck-dev/zerosr/temporal_bench"
     if not (root / f"{name}_results.py").is_file():
         raise FileNotFoundError(f"Missing {name.title()} replay tools in {root}")
@@ -59,7 +89,7 @@ def collect(kit, *, swell=False):
 
     def view(rows, route, models):
         result = compare.detail(trial.audit, rows, route, models)
-        if swell:
+        if extended:
             # Diagnostic only. Preserve the five-axis frontier for comparison.
             result["residual"] = {
                 model: texture_residual(
@@ -73,8 +103,8 @@ def collect(kit, *, swell=False):
     for route in ("gpu", "worker"):
         views = {}
         models = ("full", "balanced", "flint", "tide")
-        if swell:
-            models += ("swell",)
+        if extended:
+            models += ("swell", "surf") if surf else ("swell",)
         for r in trial.directions(data):
             label = "Averaged" if r["case"][1] else "Sharp"
             name = "forward" if r["step"][0] > 0 else "reverse"
@@ -84,14 +114,14 @@ def collect(kit, *, swell=False):
             for group, rows in trial.audit.pans(data, covered):
                 if group in ("original", "all"):
                     views[f"{label} · {len(rows)} pans"] = view(rows, route, models)
-        if route == "worker" or swell:
+        if route == "worker" or extended:
             controls = (
                 ("balanced", "coast", "tide")
                 if route == "worker"
                 else ("balanced", "tide")
             )
-            if swell:
-                controls += ("swell",)
+            if extended:
+                controls += ("swell", "surf") if surf else ("swell",)
             for r in data["diagonal"]:
                 x, y = r["step"]
                 views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = view(
@@ -101,9 +131,11 @@ def collect(kit, *, swell=False):
 
     clips = {}
     groups = {}
-    pair = ("tide", "swell") if swell else ("coast", "tide")
-    pairs = trial.BANKS if swell else ()
-    sets = (*trial.EVENTS, trial.NEW, *pairs) if swell else (*trial.EVENTS, "rapid")
+    pair = (
+        ("swell", "surf") if surf else ("tide", "swell") if swell else ("coast", "tide")
+    )
+    pairs = trial.BANKS if extended else ()
+    sets = (*trial.EVENTS, trial.NEW, *pairs) if extended else (*trial.EVENTS, "rapid")
     for group in sets:
         rows = data[group]
         if group in pairs:
@@ -128,6 +160,11 @@ def collect(kit, *, swell=False):
                 },
             }
     return {
+        **(
+            {"discrimination": {g: discrimination(data[g], pair) for g in pairs}}
+            if surf
+            else {}
+        ),
         "programs": raw["programs"],
         "motion": motion,
         "groups": groups,
@@ -156,13 +193,19 @@ def main():
     )
     p.add_argument("--html", type=Path, help="new self-contained report")
     p.add_argument("--json", action="store_true")
-    p.add_argument(
+    choices = p.add_mutually_exclusive_group()
+    choices.add_argument(
+        "--surf",
+        action="store_true",
+        help="compare Surf against Swell on matched motion, rapid skips and acceleration",
+    )
+    choices.add_argument(
         "--swell",
         action="store_true",
         help="compare Tide and Swell, including paired acceleration controls",
     )
     args = p.parse_args()
-    result = collect(args.kit, swell=args.swell)
+    result = collect(args.kit, swell=args.swell, surf=args.surf)
     if args.html:
         save(args.html, result)
     if args.json:
@@ -180,6 +223,8 @@ def main():
                 )
     for group, values in result["groups"].items():
         print(group, values)
+    for group, values in result.get("discrimination", {}).items():
+        print(group, "paired decisions", values)
 
 
 if __name__ == "__main__":

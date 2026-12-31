@@ -51,6 +51,7 @@ code{overflow-wrap:anywhere}
 <p id="context">Coast Recovery and Tide on the integer route. The After column counts wrong phase labels starting at the event. The last two sets use different patches to check whether the rapid-skip gains carry over.</p>
 <nav><label>Clip set<select id="set"></select></label><label>Clip<select id="clip"></select></label><button id="next">Next clip</button><button hidden id="switch">Switch projection</button></nav>
 <div class="grid"><table><thead><tr><th>Method</th><th>Before</th><th>After</th><th>Clean clips</th><th>Wrong at end</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="paired" hidden></p>
 <p id="audit" hidden></p>
 <p id="change" aria-live="polite"></p>
 <div id="ribbon"></div>
@@ -60,14 +61,15 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf"};
 const swell=Boolean(report.programs.swell);
-const methods=swell?["tide","swell"]:["coast","tide"];
+const surf=Boolean(report.programs.surf);
+const methods=surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
 if(swell){
  el("residual").hidden=el("noise").hidden=false;
- document.title="Swell · Motion and recovery";
- document.querySelector("header").textContent="ZEROSR  /  SWELL";
- el("context").textContent="Tide and Swell on the integer route. After counts wrong phases starting at the event. In the paired sets, switch between dropped pictures and the same camera motion with every picture delivered.";
+ document.title=names[methods[1]]+" · Motion and recovery";
+ document.querySelector("header").textContent="ZEROSR  /  "+methods[1].toUpperCase();
+ el("context").textContent = methods.map(k=>names[k]).join(" and ")+" on the integer route. After counts wrong phases starting at the event. In the paired sets, switch between dropped pictures and the same camera motion with every picture delivered.";
 }
 function options(id,items){
  const s=el(id), old=s.value;
@@ -83,16 +85,20 @@ function motion(){
  const views=report.motion[el("route").value];
  options("view",Object.keys(views).map(k=>[k,k]));
  const title=el("view").value;
- const v=views[title].values, old=swell?v.tide:v.flint||v.coast, current=v[methods[1]];
+ const v=views[title].values, old=swell?v[methods[0]]:v.flint||v.coast, current=v[methods[1]];
  el("motion").replaceChildren();
  for(const [key,a] of Object.entries(v)){
   const values=swell?[...a,views[title].residual[key]]:a;
   row("motion",[names[key],...values.map(x=>x.toFixed(4))]);
  }
  el("reverse").hidden=!/forward|reverse/.test(title);
- const label=swell?"Tide":v.flint?"Flint":"Coast Recovery";
+ const label=swell?names[methods[0]]:v.flint?"Flint":"Coast Recovery";
  const text=current.map((x,i)=>pct(x,old[i]));
  el("delta").textContent="Against "+label+" · Contrast "+text[4]+" · Adjacent error "+text[1]+" · Cycle error "+text[2]+".";
+ if(surf){
+  const residual=views[title].residual;
+  el("delta").textContent+=" Residual "+pct(residual.surf,residual.swell)+".";
+ }
  el("delta").className=current.some((x,i)=>i===4 ? Math.abs(x-1)>Math.abs(old[i]-1) : x>old[i])?"bad":"good";
 }
 el("route").onchange=el("view").onchange=motion;
@@ -105,6 +111,7 @@ const presets=[
  ["rapid/rapid","Rapid skips · other patches"],["rapid/close","Closer skips · other patches"]
 ];
 const pairs={paired:"Pilot",held:"Second set",confirm:"Third set",final:"Fourth set",challenge:"Holdout"};
+if(surf)Object.assign(pairs,{paired:"Paired",held:"Held",confirm:"Confirm",final:"Final",challenge:"Challenge",drift:"Drift",repeat:"Repeat",cross:"Cross · rotated"});
 function changedFrames(r){
  const [before,after]=methods.map(k=>r.routes[k]);
  const first=32-after.ms.length;
@@ -112,9 +119,10 @@ function changedFrames(r){
  return [delta(before,after),delta(after,before)];
 }
 if(swell){
- const fresh=[["rapid","Tide test · 32 rapid clips"],["unseen","Fresh patches · 32 rapid clips"]];
+ const fresh=[["rapid","Tide test · 32 rapid clips"],["unseen",surf?"Swell test · 32 rapid clips":"Fresh patches · 32 rapid clips"]];
  for(const [key,title] of Object.entries(pairs)){
-  fresh.push([key+"/skipped",title+" · 96 rapid skips"],[key+"/accelerated",title+" · 96 accelerations"]);
+  const n=Object.values(report.clips).filter(r=>r.group===key).length/2;
+  fresh.push([key+"/skipped",title+" · "+n+" rapid skips"],[key+"/accelerated",title+" · "+n+" accelerations"]);
  }
  for(const [i,label] of ["Removed misses","New misses"].entries()){
   const n=Object.values(report.clips).filter(r=>changedFrames(r)[i].length).length;
@@ -133,6 +141,12 @@ function recovery(){
   return r.group===group&&(!event||r.event===event);
  });
  options("clip",items.map(([k,r])=>[k,k+" · "+r.event]));
+ const stats=report.discrimination?.[group];
+ el("paired").hidden=!stats;
+ if(stats){
+  const scores=methods.map(k=>names[k]+" "+stats.correct[k]+" / "+stats.arrivals+" (first arrival "+stats.first[k]+" / "+stats.pairs+")").join(" · ");
+  el("paired").textContent="Correct on both versions · "+scores+". Count only arrivals with different expected phases, across "+stats.pairs+" pairs where both methods were correct before the event.";
+ }
  el("summary").replaceChildren();
  for(const key of methods){
   let before=0,after=0,clean=0,last=0;
@@ -145,7 +159,7 @@ function recovery(){
  draw();
 }
 function draw(){
- const r=report.clips[el("clip").value],start=32-r.routes.tide.ms.length;
+ const r=report.clips[el("clip").value],start=32-r.routes[methods[0]].ms.length;
  el("change").textContent="Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+methods.map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
  el("switch").hidden=!(r.group in pairs);
  if(swell){
@@ -178,5 +192,5 @@ el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s
 for(const [key,value] of Object.entries(report.programs)){
  const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
 }
-motion();recovery();el("clip").value=swell?"rapid 21":"resume 7";draw();
+motion();if(surf)el("set").value="cross/skipped";recovery();el("clip").value=surf?"cross 42":swell?"rapid 21":"resume 7";draw();
 </script></html>

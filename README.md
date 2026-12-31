@@ -7,7 +7,7 @@ ZeroSR turns a small, aliased game picture into a large, steady one. For every r
 
 ![Diagram. The game, the GPU and the NPU are three lanes. The jitter layer in the game shifts each frame. On the GPU the compositor upscales it with a network from the NPU, accumulates frames and sharpens the result. Neuron+ on the NPU makes the frames between two results.](docs/figures/overview.svg)
 
-**[Compare fractional motion and skipped frames](comparison/reconstruction/README.md)** · Swell regains detail at 1.5× and stabilizes the steeper reverse pan. Compare 1,576 disruption clips offline, including matched acceleration controls.
+**[Compare fractional motion and skipped frames](comparison/reconstruction/README.md)** · Surf recovers more detail at 1.5× in both directions. Explore 1,864 clips offline and see where the same camera move causes a false skip.
 
 ## Where each part lives
 

@@ -148,3 +148,104 @@ class TextureResidual(unittest.TestCase):
             score(0, 2, 4)
         with self.assertRaises(ValueError):
             score(0, 0, 0)
+
+
+class JointDecision(unittest.TestCase):
+    def test_count_only_different_phases_after_a_clean_start(self):
+        def row(offset, old, new):
+            return {
+                "offset": list(range(29)) + offset,
+                "results": {
+                    arm + "_worker": {"wrong": errors, "ms": [0] * 3}
+                    for arm, errors in (("swell", old), ("surf", new))
+                },
+            }
+
+        # Last arrival has the same phase again. The other two pairs
+        # have an earlier mistake on just one method or trajectory.
+        skip = row([30, 32, 35], [29], [30])
+        fast = row([29, 30, 31], [30], [])
+        rows = [
+            skip,
+            fast,
+            row([30, 32, 35], [28], []),
+            fast,
+            skip,
+            row([29, 30, 31], [], [26]),
+        ]
+        pair = ("swell", "surf")
+        self.assertEqual(
+            tide.discrimination(rows, pair),
+            {
+                "pairs": 1,
+                "arrivals": 2,
+                "first": {"swell": 0, "surf": 1},
+                "correct": {"swell": 0, "surf": 1},
+            },
+        )
+        for malformed in ([skip], [fast, fast]):
+            with self.assertRaises(ValueError):
+                tide.discrimination(malformed, pair)
+        with self.assertRaises(ValueError):
+            tide.collect(None, swell=True, surf=True)
+
+
+class SurfReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/surf_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Surf integration checkout")
+        cls.result = tide.collect(kit, surf=True)
+
+    def test_primary_pans(self):
+        for views in self.result["motion"].values():
+            for direction, sign in (("forward", 1), ("reverse", -1)):
+                sharp = views["Sharp · " + direction]
+                self.assertEqual(set(sharp["frontier"]), {"surf", "balanced"})
+                self.assertGreater(
+                    sign * (sharp["residual"]["surf"] - sharp["residual"]["swell"]), 0
+                )
+                self.assertLess(
+                    sharp["residual"]["surf"], sharp["residual"]["balanced"]
+                )
+                mean = views["Averaged · " + direction]["values"]
+                self.assertEqual(mean["swell"], mean["surf"])
+
+    def test_two_trajectories(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 1864)
+        for group, expected in {
+            "drift": {
+                "pairs": 42,
+                "arrivals": 299,
+                "first": {"swell": 27, "surf": 27},
+                "correct": {"swell": 167, "surf": 187},
+            },
+            "repeat": {
+                "pairs": 42,
+                "arrivals": 299,
+                "first": {"swell": 28, "surf": 28},
+                "correct": {"swell": 159, "surf": 173},
+            },
+            "cross": {
+                "pairs": 46,
+                "arrivals": 342,
+                "first": {"swell": 24, "surf": 24},
+                "correct": {"swell": 180, "surf": 202},
+            },
+        }.items():
+            self.assertEqual(self.result["discrimination"][group], expected)
+        for group, stats in self.result["discrimination"].items():
+            total = 48 if group in ("drift", "repeat", "cross") else 96
+            for i in range(0, 2 * total, 2):
+                a, b = [clips[f"{group} {j}"] for j in (i, i + 1)]
+                self.assertEqual(a["event"] + "-speed", b["event"])
+                self.assertEqual(a["step"], b["step"])
+                self.assertEqual(b["offset"], list(range(32)))
+            self.assertLessEqual(stats["pairs"], total)
+            for arm in ("swell", "surf"):
+                self.assertLessEqual(stats["first"][arm], stats["pairs"])
+                self.assertLessEqual(stats["correct"][arm], stats["arrivals"])
