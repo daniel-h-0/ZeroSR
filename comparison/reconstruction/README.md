@@ -2,12 +2,12 @@
 
 ## Finch native trial
 
-[Finch](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/53b4f51a803d51bb9fe6c5951b673086170cc7e4/integration/droiddeck-dev/zerosr/measurements/FINCH.md)
+[Finch](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/d0fa52468f1d88f4546ccd0113503418ae343e04/integration/droiddeck-dev/zerosr/measurements/FINCH.md)
 adds a trained rank-two correction to the picture shown by Cove.
 It changes the skip detector separately. The production defaults
 stay unchanged. Use Python 3.11+ with NumPy and the complete
 `zerofg-neuron-plus` source tree at `../zerofg-neuron-plus`,
-revision `53b4f51a803d51bb9fe6c5951b673086170cc7e4`. With another path, use `--kit` for
+revision `d0fa52468f1d88f4546ccd0113503418ae343e04`. With another path, use `--kit` for
 the report and set `ZEROFG_KIT` for the tests.
 
 ```sh
@@ -40,6 +40,16 @@ preceding comparison.
 The report uses software Vulkan and on-time integer replies.
 The matched native packages still need device performance, power
 and presentation checks. The debug shader has higher register use.
+
+### Check the horizontal regression
+
+The native report above includes the +1.25 horizontal cycle cost.
+A separate [host replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/d0fa52468f1d88f4546ccd0113503418ae343e04/integration/droiddeck-dev/zerosr/measurements/FINCH.md#direction-check-on-the-host)
+also requires recent motion across the slower axis. It matches Cove
+on the three affected horizontal pans and Finch on the other 25 pans,
+including both primary directions and both neighboring sizes. This
+removes the cycle cost and gives up about 0.8% extra horizontal
+contrast. The two replays still need a matched native comparison.
 
 ## Cove native trial
 
