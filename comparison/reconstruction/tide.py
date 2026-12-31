@@ -78,13 +78,29 @@ def discrimination(rows, pair, *, changes=False):
     return result
 
 
-def collect(kit, *, swell=False, surf=False, wake=False):
-    if sum((swell, surf, wake)) > 1:
+def collect(kit, *, swell=False, surf=False, wake=False, reef=False):
+    if sum((swell, surf, wake, reef)) > 1:
         raise ValueError("choose one comparison")
-    name = "wake" if wake else "surf" if surf else "swell" if swell else "tide"
-    extended = wake or surf or swell
+    name = (
+        "reef"
+        if reef
+        else "wake"
+        if wake
+        else "surf"
+        if surf
+        else "swell"
+        if swell
+        else "tide"
+    )
+    extended = reef or wake or surf or swell
     extra = (
-        ("swell", "surf", "wake") if wake else ("swell", "surf") if surf else ("swell",)
+        ("swell", "surf", "wake", "brake", "reef")
+        if reef
+        else ("swell", "surf", "wake")
+        if wake
+        else ("swell", "surf")
+        if surf
+        else ("swell",)
     )
     root = kit.resolve() / "integration/droiddeck-dev/zerosr/temporal_bench"
     if not (root / f"{name}_results.py").is_file():
@@ -101,6 +117,8 @@ def collect(kit, *, swell=False, surf=False, wake=False):
         sys.path.pop(0)
 
     def view(rows, route, models):
+        if reef and len(rows) == 1 and f"taper_{route}" in rows[0]["results"]:
+            models = (*models, "taper")
         result = compare.detail(trial.audit, rows, route, models)
         if extended:
             # Diagnostic only. Preserve the five-axis frontier for comparison.
@@ -140,19 +158,24 @@ def collect(kit, *, swell=False, surf=False, wake=False):
                 views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = view(
                     [r], route, controls
                 )
-        if wake:
-            for r in data["brake"][: len(data["sizes"])]:
+        if wake or reef:
+            neighbors = data["sizes"] if reef else data["brake"][: len(data["sizes"])]
+            for r in neighbors:
                 width, height = r["size"]
                 way = "forward" if r["step"][0] > 0 else "reverse"
                 views[f"{width} × {height} · {way}"] = view(
-                    [r], route, ("balanced", "surf", "wake", "brake")
+                    [r],
+                    route,
+                    ("balanced", "surf", "wake", "brake") + (("reef",) if reef else ()),
                 )
         motion[route] = views
 
     clips = {}
     groups = {}
     pair = (
-        ("surf", "wake")
+        ("wake", "reef")
+        if reef
+        else ("surf", "wake")
         if wake
         else ("swell", "surf")
         if surf
@@ -189,10 +212,11 @@ def collect(kit, *, swell=False, surf=False, wake=False):
         **(
             {
                 "discrimination": {
-                    g: discrimination(data[g], pair, changes=wake) for g in pairs
+                    g: discrimination(data[g], pair, changes=wake or reef)
+                    for g in pairs
                 }
             }
-            if surf or wake
+            if surf or wake or reef
             else {}
         ),
         "programs": raw["programs"],
@@ -225,6 +249,11 @@ def main():
     p.add_argument("--json", action="store_true")
     choices = p.add_mutually_exclusive_group()
     choices.add_argument(
+        "--reef",
+        action="store_true",
+        help="compare Reef to Wake with the Brake control",
+    )
+    choices.add_argument(
         "--wake",
         action="store_true",
         help="compare Wake against Surf on motion and first arrivals, including two new sets",
@@ -240,7 +269,9 @@ def main():
         help="compare Tide and Swell, including paired acceleration controls",
     )
     args = p.parse_args()
-    result = collect(args.kit, swell=args.swell, surf=args.surf, wake=args.wake)
+    result = collect(
+        args.kit, swell=args.swell, surf=args.surf, wake=args.wake, reef=args.reef
+    )
     if args.html:
         save(args.html, result)
     if args.json:

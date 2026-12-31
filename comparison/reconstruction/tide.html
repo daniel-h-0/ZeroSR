@@ -61,11 +61,12 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:"Brake (host)"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",taper:"Taper (host)"};
 const swell=Boolean(report.programs.swell);
 const surf=Boolean(report.programs.surf);
 const wake=Boolean(report.programs.wake);
-const methods=wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
+const reef=Boolean(report.programs.reef);
+const methods=reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
 if(swell){
  el("residual").hidden=el("noise").hidden=false;
  document.title=names[methods[1]]+" · Motion and recovery";
@@ -102,7 +103,11 @@ function motion(){
   const residual=views[title].residual;
   el("delta").textContent+=" Residual "+pct(residual[methods[1]],residual[methods[0]])+".";
  }
- if(v.brake){
+ if(reef){
+  const gap=v.balanced[4]-old[4];
+  if(gap>0) el("delta").textContent+=" Share of the contrast gap to Balanced recovered "+(100*(current[4]-old[4])/gap).toFixed(1)+"%.";
+  el("delta").textContent+=" Brake cycle error "+pct(v.brake[2],old[2])+" against Wake.";
+ }else if(v.brake){
   el("delta").textContent+=" Brake is a separate host test. Its cycle error changes "+pct(v.brake[2],old[2])+" against Surf.";
  }
  el("delta").className=current.some((x,i)=>i===4 ? Math.abs(x-1)>Math.abs(old[i]-1) : x>old[i])?"bad":"good";
@@ -119,6 +124,7 @@ const presets=[
 const pairs={paired:"Pilot",held:"Second set",confirm:"Third set",final:"Fourth set",challenge:"Holdout"};
 if(surf)Object.assign(pairs,{paired:"Paired",held:"Held",confirm:"Confirm",final:"Final",challenge:"Challenge",drift:"Drift",repeat:"Repeat",cross:"Cross · rotated"});
 if(wake)Object.assign(pairs,{advance:"Advance",rotate:"Rotate · rotated"});
+if(reef)pairs.turn="Turn · includes triple skips";
 const onset={gain:new Set(),loss:new Set(),miss:new Set()};
 if(wake){
  for(const [group,scores] of Object.entries(report.discrimination)){
@@ -166,7 +172,7 @@ function recovery(){
  const stats=report.discrimination?.[group];
  el("paired").hidden=!stats&&group!=="first";
  if(group==="first"){
-  const method=event==="gain"?"Wake":"Surf";
+  const method=names[methods[event==="gain"?1:0]];
   const outcome=event==="miss"?"Neither method recognized both versions":"Only "+method+" recognized both versions";
   el("paired").textContent=outcome+" on the first affected arrival. Both methods were correct beforehand. Each pair contributes two clips to the table.";
  }
@@ -219,5 +225,5 @@ el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s
 for(const [key,value] of Object.entries(report.programs)){
  const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
 }
-motion();if(surf)el("set").value="cross/skipped";recovery();el("clip").value=surf?"cross 42":swell?"rapid 21":"resume 7";draw();
+motion();if(surf)el("set").value=reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
 </script></html>

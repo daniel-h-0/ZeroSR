@@ -1,5 +1,50 @@
 # Compare ZeroSR reconstruction under motion
 
+## Reef native trial
+
+[Reef and Brake](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/fdb7e02412703b12b1bb9b8361a1b0d317ccc581/integration/droiddeck-dev/zerosr/measurements/REEF.md)
+use the same network as Wake. Reef changes the phase decision and
+where history is sampled. Use Python 3.11+ with NumPy and
+`zerofg-neuron-plus` at `../zerofg-neuron-plus`, revision
+`fdb7e02412703b12b1bb9b8361a1b0d317ccc581`. To change the path, use `--kit` for the
+report and set `ZEROFG_KIT` for the tests.
+
+```sh
+python3 comparison/reconstruction/tide.py --reef --html reef.html
+python3 comparison/reconstruction/tide.py --reef --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Open the file offline. Use a fresh filename for each export. Choose
+`--wake` for the previous comparison. The new report opens on Cross
+43. Switch to its matched skip or select Rotate 43 and do the same.
+
+* **Sharp motion.** Reverse the primary 1.5× pan and switch between
+  GPU and integer. Reef improves image, adjacent, cycle and fine
+  errors and contrast in both directions. It recovers 0.54–0.64%
+  of the forward contrast gap to Balanced and 5.54–5.55% in reverse.
+  On sheet 2 in reverse, the extra texture costs cycle stability.
+* **Render size.** Brake isolates Wake's early overshoot. Reef gains
+  in both neighboring forward pans but loses slightly against Wake
+  on the 1312 × 738 reverse. Taper restores that reverse exactly
+  with a smaller primary detail gain. Taper has only ten host checks.
+* **Recovery.** In each pair only the projection clock changes.
+  The paired count requires a clean start, different expected phases
+  and correct decisions on both versions. First-arrival filters show
+  both clips together. The ordinary summary includes difficult starts.
+
+Reef removes all five wrong phases on both Cross 43 and Rotate 43.
+Their real-skip partners remain clean. Across 662 eligible pairs,
+correct decisions on both clips at onset rise from 438 to 441.
+The 774 real-skip clips reproduce Wake. All 59 removed errors are
+on accelerations. On Turn only one of the 18 real triple-loss clips
+has a clean recovery with either method.
+
+All quality figures use software Vulkan and on-time host worker
+replies. The linked native comparison checks matched payloads.
+Phone performance, live scheduling, resizing within one sequence and
+the remaining regressions keep these trials opt-in.
+
 ## Wake native trial
 
 [Wake](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/2c0d09d388b7ae1fe72659e608dfeff6b4e8c006/integration/droiddeck-dev/zerosr/measurements/WAKE.md)

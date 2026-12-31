@@ -320,3 +320,44 @@ class WakeReport(unittest.TestCase):
                 self.assertEqual(m["first_cases"], changes)
         with self.assertRaises(ValueError):
             tide.collect(None, surf=True, wake=True)
+
+
+class ReefReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/reef_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Reef integration checkout")
+        cls.result = tide.collect(kit, reef=True)
+
+    def test_sharp_both_ways(self):
+        for views in self.result["motion"].values():
+            for way in ("forward", "reverse"):
+                v = views["Sharp · " + way]["values"]
+                self.assertEqual(v["wake"], v["brake"])
+                self.assertIn("taper", v)
+                for name in ("wake", "balanced", "full"):
+                    for value, control in zip(v["reef"][:4], v[name][:4], strict=True):
+                        self.assertLess(value, control)
+                self.assertLess(v["wake"][4], v["reef"][4])
+                self.assertLess(v["reef"][4], v["balanced"][4])
+                a = views["Averaged · " + way]["values"]
+                self.assertEqual(a["wake"], a["reef"])
+            self.assertIn("brake", views["1312 × 738 · forward"]["values"])
+
+    def test_repeated_bursts(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 2164)
+        for group in ("cross", "rotate"):
+            a = clips[group + " 43"]["routes"]
+            self.assertEqual(a["wake"]["wrong"], [25, 26, 27, 29, 30])
+            self.assertEqual(a["reef"]["wrong"], [])
+            b = clips[group + " 42"]["routes"]
+            self.assertEqual(b["wake"], b["reef"])
+        turns = [v for v in clips.values() if v["group"] == "turn"]
+        self.assertEqual(sum(x["event"] == "triple" for x in turns), 18)
+        self.assertEqual(sum(x["event"] == "triple-speed" for x in turns), 18)
+        with self.assertRaises(ValueError):
+            tide.collect(None, wake=True, reef=True)
