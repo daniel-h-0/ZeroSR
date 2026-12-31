@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tide · Motion and recovery</title>
+<title>ZeroSR · Motion and recovery</title>
 <style>
 :root{color-scheme:dark;--fg:#eef5ff;--dim:#b1c1d3;--good:#7ae2c0;--bad:#ffb482;--line:#324357}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -43,14 +43,15 @@ code{overflow-wrap:anywhere}
 <nav><label>Route<select id="route"><option value="worker">Integer worker</option><option value="gpu">GPU</option></select></label>
 <label>Input and pan<select id="view"></select></label>
 <button id="reverse">Reverse pan</button></nav>
-<div class="grid"><table><thead><tr><th>Method</th><th>Image ↓</th><th>Adjacent ↓</th><th>Cycle ↓</th><th>Fine ↓</th><th>Contrast ↑</th></tr></thead><tbody id="motion"></tbody></table></div>
+<div class="grid"><table><thead><tr><th>Method</th><th>Image ↓</th><th>Adjacent ↓</th><th>Cycle ↓</th><th>Fine ↓</th><th>Contrast ↑</th><th id="residual" hidden>Residual ↓</th></tr></thead><tbody id="motion"></tbody></table></div>
 <p id="delta" aria-live="polite"></p>
 <details><summary>How to read these numbers</summary>
-<p>The four errors compare the image, adjacent frames, frames four arrivals apart and fine texture against the moving target. Lower is better. Contrast measures the part of the target texture recovered in the right place. A perfect match scores 1. The original forward and reverse views use the same 192 patches. The numbered sheets test other diagonals on the integer route.</p></details>
+<p>The four errors compare the image, adjacent frames, frames four arrivals apart and fine texture against the moving target. Lower is better. Contrast measures the part of the target texture recovered in the right place. A perfect match scores 1. The original forward and reverse views use the same 192 patches. The numbered sheets test other diagonals.</p><p id="noise" hidden>Residual is the fine texture left over after matching the target’s contrast. Less can mean less grain, ringing or misalignment. It cannot tell those apart. Read it with contrast and fine error. A flat, blurry result can also have a small residual.</p></details>
 <section><h2>Recovery after a disruption</h2>
-<p>Coast Recovery and Tide on the integer route. The After column counts wrong phase labels starting at the event. The last two sets use different patches to check whether the rapid-skip gains carry over.</p>
-<nav><label>Clip set<select id="set"></select></label><label>Clip<select id="clip"></select></label><button id="next">Next clip</button></nav>
+<p id="context">Coast Recovery and Tide on the integer route. The After column counts wrong phase labels starting at the event. The last two sets use different patches to check whether the rapid-skip gains carry over.</p>
+<nav><label>Clip set<select id="set"></select></label><label>Clip<select id="clip"></select></label><button id="next">Next clip</button><button hidden id="switch">Switch projection</button></nav>
 <div class="grid"><table><thead><tr><th>Method</th><th>Before</th><th>After</th><th>Clean clips</th><th>Wrong at end</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="audit" hidden></p>
 <p id="change" aria-live="polite"></p>
 <div id="ribbon"></div>
 <p>Each column is one arrival. Blue marks the first affected arrival. <span class="bad">Orange</span> means the selected phase differs from the delivered picture’s phase. A clean clip has no wrong phases from the event onward.</p>
@@ -59,7 +60,15 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell"};
+const swell=Boolean(report.programs.swell);
+const methods=swell?["tide","swell"]:["coast","tide"];
+if(swell){
+ el("residual").hidden=el("noise").hidden=false;
+ document.title="Swell · Motion and recovery";
+ document.querySelector("header").textContent="ZEROSR  /  SWELL";
+ el("context").textContent="Tide and Swell on the integer route. After counts wrong phases starting at the event. In the paired sets, switch between dropped pictures and the same camera motion with every picture delivered.";
+}
 function options(id,items){
  const s=el(id), old=s.value;
  s.replaceChildren(...items.map(([key,label])=>new Option(label,key)));
@@ -74,25 +83,58 @@ function motion(){
  const views=report.motion[el("route").value];
  options("view",Object.keys(views).map(k=>[k,k]));
  const title=el("view").value;
- const v=views[title].values, old=v.flint||v.coast;
+ const v=views[title].values, old=swell?v.tide:v.flint||v.coast, current=v[methods[1]];
  el("motion").replaceChildren();
- for(const [key,a] of Object.entries(v))row("motion",[names[key],...a.map(x=>x.toFixed(4))]);
+ for(const [key,a] of Object.entries(v)){
+  const values=swell?[...a,views[title].residual[key]]:a;
+  row("motion",[names[key],...values.map(x=>x.toFixed(4))]);
+ }
  el("reverse").hidden=!/forward|reverse/.test(title);
- const label=v.flint?"Flint":"Coast Recovery";
- const text=v.tide.map((x,i)=>pct(x,old[i]));
+ const label=swell?"Tide":v.flint?"Flint":"Coast Recovery";
+ const text=current.map((x,i)=>pct(x,old[i]));
  el("delta").textContent="Against "+label+" · Contrast "+text[4]+" · Adjacent error "+text[1]+" · Cycle error "+text[2]+".";
- el("delta").className=v.tide[2]>old[2]?"bad":"good";
+ el("delta").className=current.some((x,i)=>i===4 ? Math.abs(x-1)>Math.abs(old[i]-1) : x>old[i])?"bad":"good";
 }
 el("route").onchange=el("view").onchange=motion;
 el("reverse").onclick=()=>{const s=el("view");s.value=s.value.replace(/forward|reverse/,d=>d==="forward"?"reverse":"forward");motion()};
-const presets=[["resume/rapid","Rapid skips · original"],["exchange","Paired pauses"],["resume/queued","Queued releases"],["resume/mixed","Mixed releases"],["signal/stall","Stalls"],["fresh","Triple and split bursts"],["changed","All changed phase streams"],["all","All 552 established clips"],["rapid/rapid","Rapid skips · other patches"],["rapid/close","Closer skips · other patches"]];
+const presets=[
+ ["resume/rapid","Rapid skips · original"],["exchange","Paired pauses"],
+ ["resume/queued","Queued releases"],["resume/mixed","Mixed releases"],
+ ["signal/stall","Stalls"],["fresh","Triple and split bursts"],
+ ["changed","All changed phase streams"],["all","All 552 established clips"],
+ ["rapid/rapid","Rapid skips · other patches"],["rapid/close","Closer skips · other patches"]
+];
+const pairs={paired:"Pilot",held:"Second set",confirm:"Third set",final:"Fourth set",challenge:"Holdout"};
+function changedFrames(r){
+ const [before,after]=methods.map(k=>r.routes[k]);
+ const first=32-after.ms.length;
+ const delta=(a,b)=>a.wrong.filter(n=>n>=first&&!b.wrong.includes(n));
+ return [delta(before,after),delta(after,before)];
+}
+if(swell){
+ const fresh=[["rapid","Tide test · 32 rapid clips"],["unseen","Fresh patches · 32 rapid clips"]];
+ for(const [key,title] of Object.entries(pairs)){
+  fresh.push([key+"/skipped",title+" · 96 rapid skips"],[key+"/accelerated",title+" · 96 accelerations"]);
+ }
+ for(const [i,label] of ["Removed misses","New misses"].entries()){
+  const n=Object.values(report.clips).filter(r=>changedFrames(r)[i].length).length;
+  if(n)fresh.push(["delta/"+i,label+" · "+n+" clips"]);
+ }
+ presets.unshift(...fresh);
+}
 options("set",presets);
 function recovery(){
  const [group,event]=el("set").value.split("/");
- const items=Object.entries(report.clips).filter(([,r])=>group==="all"?r.group!=="rapid":group==="changed"?r.routes.tide.phase!==r.routes.coast.phase:r.group===group&&(!event||r.event===event));
+ const items=Object.entries(report.clips).filter(([,r])=>{
+  if(group==="all")return !["rapid","unseen"].includes(r.group)&&!(r.group in pairs);
+  if(group==="delta")return changedFrames(r)[Number(event)].length>0;
+  if(group==="changed")return r.routes[methods[0]].phase!==r.routes[methods[1]].phase;
+  if(group in pairs)return r.group===group&&r.event.endsWith("-speed")===(event==="accelerated");
+  return r.group===group&&(!event||r.event===event);
+ });
  options("clip",items.map(([k,r])=>[k,k+" · "+r.event]));
  el("summary").replaceChildren();
- for(const key of ["coast","tide"]){
+ for(const key of methods){
   let before=0,after=0,clean=0,last=0;
   for(const [,r] of items){
    const {wrong,ms}=r.routes[key],n=wrong.filter(x=>x>=32-ms.length).length;
@@ -104,9 +146,17 @@ function recovery(){
 }
 function draw(){
  const r=report.clips[el("clip").value],start=32-r.routes.tide.ms.length;
- el("change").textContent="Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+["coast","tide"].map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
+ el("change").textContent="Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+methods.map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
+ el("switch").hidden=!(r.group in pairs);
+ if(swell){
+  const [removed,added]=changedFrames(r);
+  el("audit").hidden=false;
+  el("audit").className=added.length?"bad":removed.length?"good":"";
+  el("audit").textContent="From the event · Removed misses "+(removed.join(", ")||"none")+" · New misses "+(added.join(", ")||"none");
+ }
+ el("switch").textContent=r.event.endsWith("-speed")?"Show skipped pictures":"Show acceleration";
  const box=el("ribbon");box.replaceChildren();
- for(const name of ["Arrival","Expected","Coast","Tide"]){
+ for(const name of ["Arrival","Expected",...methods.map(k=>names[k])]){
   const label=document.createElement("b");label.textContent=name;box.appendChild(label);
   for(let i=20;i<32;i++){
    const cell=document.createElement("span"),route=r.routes[name.toLowerCase()];
@@ -117,10 +167,16 @@ function draw(){
   }
  }
 }
+el("switch").onclick=()=>{
+ const index=Number(el("clip").value.split(" ")[1]);
+ const set=report.clips[el("clip").value].group;
+ el("set").value=set+(index%2?"/skipped":"/accelerated");
+ recovery();el("clip").value=set+" "+(index^1);draw();
+};
 el("set").onchange=recovery;el("clip").onchange=draw;
 el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s.options.length;draw()};
 for(const [key,value] of Object.entries(report.programs)){
  const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
 }
-motion();recovery();el("clip").value="resume 7";draw();
+motion();recovery();el("clip").value=swell?"rapid 21":"resume 7";draw();
 </script></html>

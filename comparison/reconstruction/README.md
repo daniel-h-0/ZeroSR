@@ -1,5 +1,48 @@
 # Compare ZeroSR reconstruction under motion
 
+## Swell native trial
+
+[Swell](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/f86d3ea33918eda1ae9a0df46055d8c65515739b/integration/droiddeck-dev/zerosr/measurements/SWELL.md)
+compares a revised four-phase history estimator against Tide. Use
+Python 3.11+ with NumPy and put the trusted integration checkout at
+`../zerofg-neuron-plus`, or pass its path with `--kit` and set `ZEROFG_KIT` to the same path for tests. The measured
+commit is `f86d3ea33918eda1ae9a0df46055d8c65515739b`. From the ZeroSR root, run
+
+```sh
+python3 comparison/reconstruction/tide.py --swell --html swell.html
+python3 comparison/reconstruction/tide.py --swell --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Open the new HTML file directly. All data and controls are embedded.
+No image server or device is required. Omit `--swell` for the original
+Tide comparison. Use a new file name for each export.
+
+- **Sharp detail.** Reverse the pan and switch both routes. Swell
+  recovers 8–9% of Tide’s remaining aligned contrast gap to Balanced
+  forward and 18–19% in reverse. All four errors fall. At (−1, +0.75)
+  cycle error falls more than 7%. On sheet 2 in reverse, aligned
+  contrast falls 0.37%.
+- **Residual texture.** The last column shows the RMS fine detail left
+  after matching the target with a single gain. This diagnostic rises
+  about 1% forward and falls 1.1% in reverse. It can include grain,
+  ringing and alignment errors. The five ranking measures are unchanged.
+- **Recovery.** Start with rapid clip 21 and check which wrong phases
+  disappeared. The 552 established clips and two sets of 32 rapid
+  clips stay separate. Five more sets use 32 mosaics each, three
+  skip patterns and three matching accelerations. Choose **Show acceleration**
+  to compare the same camera movement with no lost pictures.
+  The last set uses patches held back until the rule was frozen.
+
+Swell reduces wrong phases from 56 to 50 on Tide’s 32 rapid clips.
+It clears three more in the pilot. All 192 holdout outputs match Tide,
+including 125 misses after skips and 248 on accelerations. The data
+support a targeted recovery fix. General recovery remains open.
+
+These are software Vulkan trials with on-time worker replies. They
+do not measure scheduling or sustained performance on a device.
+The shipping profiles stay unchanged.
+
 ## Tide native trial
 
 [Tide](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/a61a611c3a7ae10b929c49a5faf84624f582d7ca/integration/droiddeck-dev/zerosr/measurements/TIDE.md)

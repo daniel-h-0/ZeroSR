@@ -6,7 +6,7 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
-[Reconstruction under motion](reconstruction/README.md) compares Tide, Flint, Balanced and Lab 13 Full on both directions of a fast 1.5× pan. Inspect 552 established disruptions, 32 more rapid skips and the earlier nine-scale comparison offline.
+[Reconstruction under motion](reconstruction/README.md) compares Swell, Tide, Flint, Balanced and Lab 13 Full in both directions at 1.5×. Inspect aligned detail, residual texture and 1,576 delivery sequences, including paired camera accelerations.
 
 ## ZeroSRCell export
 

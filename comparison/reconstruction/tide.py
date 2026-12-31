@@ -1,7 +1,9 @@
-"""Compare Tide with its controls and export a standalone motion and recovery report."""
+"""Compare Tide or Swell with its controls and export a standalone motion and recovery report."""
 
 import argparse
+import importlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -23,49 +25,94 @@ def count(rows, arm):
     return {"before": early, "after": misses, "clean": clean, "last": last}
 
 
-def collect(kit):
+def texture_residual(rows, key):
+    """RMS of the fine output perpendicular to the target, after one fitted gain."""
+    metrics = [row["results"][key]["metrics"] for row in rows]
+    error, cross, energy = (
+        math.fsum(x for m in metrics for x in m[i]) for i in (3, 4, 5)
+    )
+    frames = sum(len(m[3]) for m in metrics)
+    if not frames or energy <= 0:
+        raise ValueError("need a textured reference")
+    # Squared error splits into contrast loss and the orthogonal residual.
+    remaining = error - (energy - cross) ** 2 / energy
+    if remaining < -1e-6 * max(error, energy):
+        raise ValueError("inconsistent fine error and target projection")
+    return math.sqrt(max(0.0, remaining) / frames)
+
+
+def collect(kit, *, swell=False):
+    name = "swell" if swell else "tide"
     root = kit.resolve() / "integration/droiddeck-dev/zerosr/temporal_bench"
-    if not (root / "tide_results.py").is_file():
-        raise FileNotFoundError(f"Missing Tide replay tools in {root}")
+    if not (root / f"{name}_results.py").is_file():
+        raise FileNotFoundError(f"Missing {name.title()} replay tools in {root}")
     sys.path.insert(0, str(root))
     try:
-        import tide_results as trial
+        trial = importlib.import_module(name + "_results")
 
         if Path(trial.__file__).resolve().parent != root:
-            raise ValueError("different Tide verifier already loaded")
+            raise ValueError("different reconstruction verifier already loaded")
         raw = trial.read(trial.RECORD)
         data = trial.verify(raw)
     finally:
         sys.path.pop(0)
 
+    def view(rows, route, models):
+        result = compare.detail(trial.audit, rows, route, models)
+        if swell:
+            # Diagnostic only. Preserve the five-axis frontier for comparison.
+            result["residual"] = {
+                model: texture_residual(
+                    rows, model if model == "full" else model + "_" + route
+                )
+                for model in models
+            }
+        return result
+
     motion = {}
     for route in ("gpu", "worker"):
         views = {}
         models = ("full", "balanced", "flint", "tide")
+        if swell:
+            models += ("swell",)
         for r in trial.directions(data):
             label = "Averaged" if r["case"][1] else "Sharp"
             name = "forward" if r["step"][0] > 0 else "reverse"
-            views[f"{label} · {name}"] = compare.detail(trial.audit, [r], route, models)
+            views[f"{label} · {name}"] = view([r], route, models)
         for covered in (False, True):
             label = "Averaged" if covered else "Sharp"
             for group, rows in trial.audit.pans(data, covered):
                 if group in ("original", "all"):
-                    views[f"{label} · {len(rows)} pans"] = compare.detail(
-                        trial.audit, rows, route, models
-                    )
-        if route == "worker":
+                    views[f"{label} · {len(rows)} pans"] = view(rows, route, models)
+        if route == "worker" or swell:
+            controls = (
+                ("balanced", "coast", "tide")
+                if route == "worker"
+                else ("balanced", "tide")
+            )
+            if swell:
+                controls += ("swell",)
             for r in data["diagonal"]:
                 x, y = r["step"]
-                views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = compare.detail(
-                    trial.audit, [r], route, ("balanced", "coast", "tide")
+                views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = view(
+                    [r], route, controls
                 )
         motion[route] = views
 
     clips = {}
     groups = {}
-    for group in (*trial.EVENTS, "rapid"):
+    pair = ("tide", "swell") if swell else ("coast", "tide")
+    pairs = trial.BANKS if swell else ()
+    sets = (*trial.EVENTS, trial.NEW, *pairs) if swell else (*trial.EVENTS, "rapid")
+    for group in sets:
         rows = data[group]
-        groups[group] = {k: count(rows, k + "_worker") for k in ("coast", "tide")}
+        if group in pairs:
+            for label, part in (("skipped", rows[::2]), ("accelerated", rows[1::2])):
+                groups[group + "-" + label] = {
+                    k: count(part, k + "_worker") for k in pair
+                }
+        else:
+            groups[group] = {k: count(rows, k + "_worker") for k in pair}
         for i, r in enumerate(rows):
             clips[f"{group} {i}"] = {
                 "group": group,
@@ -77,7 +124,7 @@ def collect(kit):
                         field: r["results"][k + "_worker"][field]
                         for field in ("wrong", "phase", "ms")
                     }
-                    for k in ("coast", "tide")
+                    for k in pair
                 },
             }
     return {
@@ -109,8 +156,13 @@ def main():
     )
     p.add_argument("--html", type=Path, help="new self-contained report")
     p.add_argument("--json", action="store_true")
+    p.add_argument(
+        "--swell",
+        action="store_true",
+        help="compare Tide and Swell, including paired acceleration controls",
+    )
     args = p.parse_args()
-    result = collect(args.kit)
+    result = collect(args.kit, swell=args.swell)
     if args.html:
         save(args.html, result)
     if args.json:
@@ -121,6 +173,11 @@ def main():
             print(route, name, "frontier", ", ".join(view["frontier"]))
             for key, metrics in view["values"].items():
                 print(key, *(round(m, 5) for m in metrics))
+            if "residual" in view:
+                print(
+                    "texture residual",
+                    {k: round(v, 5) for k, v in view["residual"].items()},
+                )
     for group, values in result["groups"].items():
         print(group, values)
 
