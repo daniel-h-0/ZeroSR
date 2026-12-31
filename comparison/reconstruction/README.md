@@ -1,5 +1,42 @@
 # Compare ZeroSR reconstruction under motion
 
+## Cove native trial
+
+[Cove](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/2b4b9a4ae960a197a1fef4e73d826043e91ed5d9/integration/droiddeck-dev/zerosr/measurements/COVE.md)
+changes the motion used to fetch history and checks for three missing
+pictures. It retains Reef’s network and the shipping defaults. Use Python
+3.11+ with NumPy and the complete `zerofg-neuron-plus` source tree at
+`../zerofg-neuron-plus`, revision `2b4b9a4ae960a197a1fef4e73d826043e91ed5d9`. With another path, use
+`--kit` for the report and set `ZEROFG_KIT` for the tests.
+
+```sh
+python3 comparison/reconstruction/tide.py --cove --html cove.html
+python3 comparison/reconstruction/tide.py --cove --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Choose a new output file. Open it offline. Use `--reef` for the previous
+comparison.
+
+* **Sharp motion.** Switch the GPU and integer routes and reverse the
+  1.5× pan. All four errors fall and contrast improves a little in
+  both directions. Balanced still recovers more texture. The two
+  reverse controls improve or return to Wake, as does 1312 × 738 reverse. Inspect the forward
+  tradeoff at 1248 × 702 separately.
+* **Three missing pictures.** Start at Turn 32 and switch to the matching
+  acceleration. Repeat on Channel 6 and 55. Among 146 genuine triple
+  skips, wrong phases fell from 304 to 239. On the paired accelerations
+  they rose from 158 to 160. Channel uses new paths on reused validation
+  patches. Only Channel was reserved for this revision.
+* **Controls.** The complete report includes 2,420 disruptions.
+  The paired counts require correct tracking before the event on
+  both clocks. The clip totals include difficult starts. Check
+  the first-arrival losses and new misses before judging a change.
+
+The report uses software Vulkan replay with on-time integer results.
+Late replies, resizing during motion, device cost and actual presentation
+still need hardware qualification. These are opt-in native experiments.
+
 ## Reef native trial
 
 [Reef and Brake](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/fdb7e02412703b12b1bb9b8361a1b0d317ccc581/integration/droiddeck-dev/zerosr/measurements/REEF.md)

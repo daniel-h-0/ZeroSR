@@ -361,3 +361,56 @@ class ReefReport(unittest.TestCase):
         self.assertEqual(sum(x["event"] == "triple-speed" for x in turns), 18)
         with self.assertRaises(ValueError):
             tide.collect(None, wake=True, reef=True)
+
+
+class CoveReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/cove_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Cove integration checkout")
+        cls.result = tide.collect(kit, cove=True)
+
+    def test_sharp_both_ways(self):
+        for views in self.result["motion"].values():
+            for way in ("forward", "reverse"):
+                v = views["Sharp · " + way]["values"]
+                self.assertIn("taper", v)
+                for name in ("reef", "balanced", "full"):
+                    for value, control in zip(v["cove"][:4], v[name][:4], strict=True):
+                        self.assertLess(value, control)
+                self.assertLess(v["reef"][4], v["cove"][4])
+                self.assertLess(v["cove"][4], v["balanced"][4])
+                a = views["Averaged · " + way]["values"]
+                self.assertEqual(a["reef"], a["cove"])
+            self.assertIn("brake", views["1312 × 738 · forward"]["values"])
+
+    def test_triple_loss(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 2420)
+        self.assertEqual(self.result["triples"]["first"], {"reef": 14, "cove": 32})
+        self.assertEqual(self.result["triples"]["correct"], {"reef": 698, "cove": 747})
+        for views in self.result["motion"].values():
+            for way in ("forward", "reverse"):
+                v = views["Sharp · " + way]["values"]
+                self.assertGreater(v["cubic"][4], v["cove"][4])
+                self.assertGreater(
+                    views["Sharp · " + way]["residual"]["cubic"],
+                    views["Sharp · " + way]["residual"]["cove"],
+                )
+        self.assertEqual(clips["channel 55"]["routes"]["cove"]["wrong"], [25, 26])
+        for g in ("cross", "rotate"):
+            for method in ("reef", "cove"):
+                self.assertEqual(clips[g + " 43"]["routes"][method]["wrong"], [])
+        for group in ("passage", "channel"):
+            for i in range(0, 128, 2):
+                lost = clips[f"{group} {i}"]
+                fast = clips[f"{group} {i + 1}"]
+                self.assertEqual(lost["event"], "triple")
+                self.assertEqual(fast["event"], "triple-speed")
+                self.assertEqual(lost["step"], fast["step"])
+                self.assertEqual(lost["offset"][-1] - fast["offset"][-1], 3)
+        with self.assertRaises(ValueError):
+            tide.collect(None, reef=True, cove=True)

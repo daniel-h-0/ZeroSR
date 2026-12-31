@@ -7,7 +7,7 @@ ZeroSR turns a small, aliased game picture into a large, steady one. For every r
 
 ![Diagram. The game, the GPU and the NPU are three lanes. The jitter layer in the game shifts each frame. On the GPU the compositor upscales it with a network from the NPU, accumulates frames and sharpens the result. Neuron+ on the NPU makes the frames between two results.](docs/figures/overview.svg)
 
-**[Compare fractional motion and skipped frames](comparison/reconstruction/README.md)** · Reef improves both directions of a sharp 1.5× pan over Wake and clears Cross 43 and Rotate 43. Check the remaining detail gap to Balanced and explore 2,164 disruption clips offline.
+**[Compare fractional motion and skipped frames](comparison/reconstruction/README.md)** · Cove recovers more detail in both directions at 1.5× and improves triple-skip recovery over Reef. Inspect the remaining gap to Balanced and matched acceleration errors across 2,420 disruptions.
 
 ## Where each part lives
 

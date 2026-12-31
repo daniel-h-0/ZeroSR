@@ -1,4 +1,4 @@
-"""Compare Tide, Swell or Surf with its controls and export a standalone motion and recovery report."""
+"""Compare reconstruction trials with matched controls and export an offline report."""
 
 import argparse
 import importlib
@@ -78,11 +78,13 @@ def discrimination(rows, pair, *, changes=False):
     return result
 
 
-def collect(kit, *, swell=False, surf=False, wake=False, reef=False):
-    if sum((swell, surf, wake, reef)) > 1:
+def collect(kit, *, swell=False, surf=False, wake=False, reef=False, cove=False):
+    if sum((swell, surf, wake, reef, cove)) > 1:
         raise ValueError("choose one comparison")
     name = (
-        "reef"
+        "cove"
+        if cove
+        else "reef"
         if reef
         else "wake"
         if wake
@@ -92,9 +94,11 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False):
         if swell
         else "tide"
     )
-    extended = reef or wake or surf or swell
+    extended = cove or reef or wake or surf or swell
     extra = (
-        ("swell", "surf", "wake", "brake", "reef")
+        ("swell", "surf", "wake", "brake", "reef", "cove")
+        if cove
+        else ("swell", "surf", "wake", "brake", "reef")
         if reef
         else ("swell", "surf", "wake")
         if wake
@@ -117,8 +121,10 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False):
         sys.path.pop(0)
 
     def view(rows, route, models):
-        if reef and len(rows) == 1 and f"taper_{route}" in rows[0]["results"]:
+        if (reef or cove) and len(rows) == 1 and f"taper_{route}" in rows[0]["results"]:
             models = (*models, "taper")
+        if cove and len(rows) == 1 and f"cubic_{route}" in rows[0]["results"]:
+            models = (*models, "cubic")
         result = compare.detail(trial.audit, rows, route, models)
         if extended:
             # Diagnostic only. Preserve the five-axis frontier for comparison.
@@ -158,22 +164,27 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False):
                 views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = view(
                     [r], route, controls
                 )
-        if wake or reef:
-            neighbors = data["sizes"] if reef else data["brake"][: len(data["sizes"])]
+        if wake or reef or cove:
+            neighbors = (
+                data["sizes"] if reef or cove else data["brake"][: len(data["sizes"])]
+            )
             for r in neighbors:
                 width, height = r["size"]
                 way = "forward" if r["step"][0] > 0 else "reverse"
                 views[f"{width} × {height} · {way}"] = view(
                     [r],
                     route,
-                    ("balanced", "surf", "wake", "brake") + (("reef",) if reef else ()),
+                    ("balanced", "surf", "wake", "brake")
+                    + (("reef", "cove") if cove else ("reef",) if reef else ()),
                 )
         motion[route] = views
 
     clips = {}
     groups = {}
     pair = (
-        ("wake", "reef")
+        ("reef", "cove")
+        if cove
+        else ("wake", "reef")
         if reef
         else ("surf", "wake")
         if wake
@@ -208,15 +219,23 @@ def collect(kit, *, swell=False, surf=False, wake=False, reef=False):
                     for k in pair
                 },
             }
+    if cove:
+        triples = [
+            r
+            for g in pairs
+            for r in data[g]
+            if r["event"] in ("triple", "triple-speed")
+        ]
     return {
+        **({"triples": discrimination(triples, pair)} if cove else {}),
         **(
             {
                 "discrimination": {
-                    g: discrimination(data[g], pair, changes=wake or reef)
+                    g: discrimination(data[g], pair, changes=wake or reef or cove)
                     for g in pairs
                 }
             }
-            if surf or wake or reef
+            if surf or wake or reef or cove
             else {}
         ),
         "programs": raw["programs"],
@@ -249,6 +268,11 @@ def main():
     p.add_argument("--json", action="store_true")
     choices = p.add_mutually_exclusive_group()
     choices.add_argument(
+        "--cove",
+        action="store_true",
+        help="compare Cove and Reef on sharp detail and triple skips",
+    )
+    choices.add_argument(
         "--reef",
         action="store_true",
         help="compare Reef to Wake with the Brake control",
@@ -270,7 +294,12 @@ def main():
     )
     args = p.parse_args()
     result = collect(
-        args.kit, swell=args.swell, surf=args.surf, wake=args.wake, reef=args.reef
+        args.kit,
+        swell=args.swell,
+        surf=args.surf,
+        wake=args.wake,
+        reef=args.reef,
+        cove=args.cove,
     )
     if args.html:
         save(args.html, result)

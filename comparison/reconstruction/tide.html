@@ -20,7 +20,7 @@ table{width:100%;border-collapse:collapse}
 th,td{padding:.6rem .5rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th{font-size:.87rem;color:var(--dim);font-weight:550}
 th:first-child,td:first-child{text-align:left}
-tbody tr:last-child{background:#143332;color:var(--good)}
+tbody tr.candidate{background:#143332;color:var(--good)}
 .grid{overflow:auto}
 .good{color:var(--good)}
 .bad{color:var(--bad)}
@@ -61,12 +61,13 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",taper:"Taper (host)"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",cove:"Cove",cubic:"Cove + cubic (host)",taper:"Taper (host)"};
 const swell=Boolean(report.programs.swell);
 const surf=Boolean(report.programs.surf);
 const wake=Boolean(report.programs.wake);
 const reef=Boolean(report.programs.reef);
-const methods=reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
+const cove=Boolean(report.programs.cove);
+const methods=cove?["reef","cove"]:reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
 if(swell){
  el("residual").hidden=el("noise").hidden=false;
  document.title=names[methods[1]]+" · Motion and recovery";
@@ -78,8 +79,9 @@ function options(id,items){
  s.replaceChildren(...items.map(([key,label])=>new Option(label,key)));
  if(items.some(([key])=>key===old))s.value=old;
 }
-function row(id,values){
+function row(id,key,values){
  const tr=el(id).insertRow();
+ if(key===methods[1])tr.className="candidate";
  for(const x of values)tr.insertCell().textContent=x;
 }
 function pct(value,base){const n=100*(value/base-1);return (n>0?"+":"")+n.toFixed(2)+"%"}
@@ -93,7 +95,7 @@ function motion(){
  el("motion").replaceChildren();
  for(const [key,a] of Object.entries(v)){
   const values=swell?[...a,views[title].residual[key]]:a;
-  row("motion",[names[key],...values.map(x=>x.toFixed(4))]);
+  row("motion",key,[names[key],...values.map(x=>x.toFixed(4))]);
  }
  el("reverse").hidden=!/forward|reverse/.test(title);
  const label=swell?names[methods[0]]:v.flint?"Flint":"Coast Recovery";
@@ -106,7 +108,8 @@ function motion(){
  if(reef){
   const gap=v.balanced[4]-old[4];
   if(gap>0) el("delta").textContent+=" Share of the contrast gap to Balanced recovered "+(100*(current[4]-old[4])/gap).toFixed(1)+"%.";
-  el("delta").textContent+=" Brake cycle error "+pct(v.brake[2],old[2])+" against Wake.";
+  if(cove&&v.cubic)el("delta").textContent+=" The extra cubic blend is a host diagnostic. Compare its residual texture before judging sharpness.";
+  if(!cove)el("delta").textContent+=" Brake cycle error "+pct(v.brake[2],old[2])+" against Wake.";
  }else if(v.brake){
   el("delta").textContent+=" Brake is a separate host test. Its cycle error changes "+pct(v.brake[2],old[2])+" against Surf.";
  }
@@ -125,6 +128,7 @@ const pairs={paired:"Pilot",held:"Second set",confirm:"Third set",final:"Fourth 
 if(surf)Object.assign(pairs,{paired:"Paired",held:"Held",confirm:"Confirm",final:"Final",challenge:"Challenge",drift:"Drift",repeat:"Repeat",cross:"Cross · rotated"});
 if(wake)Object.assign(pairs,{advance:"Advance",rotate:"Rotate · rotated"});
 if(reef)pairs.turn="Turn · includes triple skips";
+if(cove)Object.assign(pairs,{passage:"Passage · triple skips",channel:"Channel · new triple skips"});
 const onset={gain:new Set(),loss:new Set(),miss:new Set()};
 if(wake){
  for(const [group,scores] of Object.entries(report.discrimination)){
@@ -143,7 +147,7 @@ if(swell){
  const fresh=[["rapid","Tide test · 32 rapid clips"],["unseen",surf?"Swell test · 32 rapid clips":"Fresh patches · 32 rapid clips"]];
  for(const [key,title] of Object.entries(pairs)){
   const n=Object.values(report.clips).filter(r=>r.group===key).length/2;
-  fresh.push([key+"/skipped",title+" · "+n+" rapid skips"],[key+"/accelerated",title+" · "+n+" accelerations"]);
+  fresh.push([key+"/skipped",title+" · "+n+" losses"],[key+"/accelerated",title+" · "+n+" accelerations"]);
  }
  for(const [i,label] of ["Removed misses","New misses"].entries()){
   const n=Object.values(report.clips).filter(r=>changedFrames(r)[i].length).length;
@@ -155,12 +159,18 @@ if(swell){
    if(count)fresh.unshift(["first/"+key,title+" · "+count+" pairs"]);
   }
  }
+ if(cove){
+  const n=Object.values(report.clips).filter(r=>r.group in pairs&&r.event==="triple").length;
+  fresh.unshift(["triples/skipped",n+" triple skips"],["triples/accelerated",n+" matched accelerations"]);
+  el("context").textContent+=" Passage and Channel reuse validation tiles. Channel uses motion paths held back from tuning. Use the triple-skip filters to isolate three consecutive losses.";
+ }
  presets.unshift(...fresh);
 }
 options("set",presets);
 function recovery(){
  const [group,event]=el("set").value.split("/");
  const items=Object.entries(report.clips).filter(([id,r])=>{
+  if(group==="triples")return r.group in pairs&&r.event===(event==="skipped"?"triple":"triple-speed");
   if(group==="first")return onset[event].has(id);
   if(group==="all")return !["rapid","unseen"].includes(r.group)&&!(r.group in pairs);
   if(group==="delta")return changedFrames(r)[Number(event)].length>0;
@@ -168,8 +178,8 @@ function recovery(){
   if(group in pairs)return r.group===group&&r.event.endsWith("-speed")===(event==="accelerated");
   return r.group===group&&(!event||r.event===event);
  });
- options("clip",items.map(([k,r])=>[k,k+" · "+r.event]));
- const stats=report.discrimination?.[group];
+ options("clip",items.map(([k,r])=>[k,k+" · "+(r.group==="fresh"&&r.event==="triple"?"repeated skips":r.event)]));
+ const stats=group==="triples"?report.triples:report.discrimination?.[group];
  el("paired").hidden=!stats&&group!=="first";
  if(group==="first"){
   const method=names[methods[event==="gain"?1:0]];
@@ -187,13 +197,13 @@ function recovery(){
    const {wrong,ms}=r.routes[key],n=wrong.filter(x=>x>=32-ms.length).length;
    before+=wrong.length-n;after+=n;clean+=Number(!n);last+=Number(wrong.includes(31));
   }
-  row("summary",[names[key],before,after,clean+" / "+items.length,last]);
+  row("summary",key,[names[key],before,after,clean+" / "+items.length,last]);
  }
  draw();
 }
 function draw(){
  const r=report.clips[el("clip").value],start=32-r.routes[methods[0]].ms.length;
- el("change").textContent="Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+methods.map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
+ el("change").textContent=(cove?(r.group==="fresh"&&r.event==="triple"?"repeated skips":r.event)+" · ":"")+"Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+methods.map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
  el("switch").hidden=!(r.group in pairs);
  if(swell){
   const [removed,added]=changedFrames(r);
@@ -216,14 +226,15 @@ function draw(){
 }
 el("switch").onclick=()=>{
  const index=Number(el("clip").value.split(" ")[1]);
- const set=report.clips[el("clip").value].group;
+ const key=report.clips[el("clip").value].group;
+ const set=el("set").value.startsWith("triples/")?"triples":key;
  if(!el("set").value.startsWith("first/"))el("set").value=set+(index%2?"/skipped":"/accelerated");
- recovery();el("clip").value=set+" "+(index^1);draw();
+ recovery();el("clip").value=key+" "+(index^1);draw();
 };
 el("set").onchange=recovery;el("clip").onchange=draw;
 el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s.options.length;draw()};
 for(const [key,value] of Object.entries(report.programs)){
  const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
 }
-motion();if(surf)el("set").value=reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
+motion();if(surf)el("set").value=cove?"triples/skipped":reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=cove?"turn 32":reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
 </script></html>
