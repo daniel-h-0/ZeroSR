@@ -41,6 +41,23 @@ def texture_residual(rows, key):
     return math.sqrt(max(0.0, remaining) / frames)
 
 
+def by_arrival(metrics):
+    """Align each difference with the later of the two arrivals it scores."""
+    if list(map(len, metrics)) != [12, 11, 8, 12, 12, 12]:
+        raise ValueError("expected one complete scored motion window")
+    image, adjacent, cycle, fine, cross, energy = metrics
+    return [
+        [
+            math.sqrt(image[i]),
+            math.sqrt(adjacent[i - 1]) if i else None,
+            math.sqrt(cycle[i - 4]) if i >= 4 else None,
+            math.sqrt(fine[i]),
+            cross[i] / energy[i] if energy[i] else None,
+        ]
+        for i in range(12)
+    ]
+
+
 def discrimination(rows, pair, *, changes=False):
     """Count correct decisions on both movies when their expected phases differ."""
     scores = {k: 0 for k in pair}
@@ -59,7 +76,9 @@ def discrimination(rows, pair, *, changes=False):
         if (skip["offset"][start] - fast["offset"][start]) % 4 == 0:
             raise ValueError("paired schedules must differ at onset")
         accepted += 1
-        before, after = (start in errors[k] for k in pair)
+        # First-arrival changes use the primary pair. The optional third
+        # arm has the same phase decisions as Wren, verified by the kit.
+        before, after = (start in errors[k] for k in pair[:2])
         if before != after:
             # Keep the index of the skipped clip. Its partner follows it.
             changed["gain" if before else "loss"].append(2 * n)
@@ -88,11 +107,14 @@ def collect(
     cove=False,
     finch=False,
     wren=False,
+    lark=False,
 ):
-    if sum((swell, surf, wake, reef, cove, finch, wren)) > 1:
+    if sum((swell, surf, wake, reef, cove, finch, wren, lark)) > 1:
         raise ValueError("choose one comparison")
     name = (
-        "wren"
+        "lark"
+        if lark
+        else "wren"
         if wren
         else "finch"
         if finch
@@ -108,13 +130,15 @@ def collect(
         if swell
         else "tide"
     )
-    has_finch = finch or wren
+    has_wren = wren or lark
+    has_finch = finch or has_wren
     has_cove = cove or has_finch
     extended = has_cove or reef or wake or surf or swell
     extra = (
         ("swell", "surf", "wake", "brake", "reef", "cove")
         + (("finch",) if has_finch else ())
-        + (("wren", "smooth") if wren else ())
+        + (("wren", "smooth") if has_wren else ())
+        + (("lark",) if lark else ())
         if has_cove
         else ("swell", "surf", "wake", "brake", "reef")
         if reef
@@ -155,6 +179,11 @@ def collect(
                     rows, model if model == "full" else model + "_" + route
                 )
                 for model in models
+            }
+        if lark and len(rows) == 1:
+            result["arrivals"] = {
+                k: by_arrival(rows[0]["results"][k + "_" + route]["metrics"])
+                for k in ("wren", "smooth", "lark", "balanced")
             }
         return result
 
@@ -210,7 +239,8 @@ def collect(
                     ("balanced", "surf", "wake", "brake")
                     + (
                         ("reef", "cove", "finch", "wren", "smooth")
-                        if wren
+                        + (("lark",) if lark else ())
+                        if has_wren
                         else ("reef", "cove", "finch")
                         if finch
                         else ("reef", "cove")
@@ -225,7 +255,9 @@ def collect(
     clips = {}
     groups = {}
     pair = (
-        ("finch", "wren")
+        ("wren", "lark", "smooth")
+        if lark
+        else ("finch", "wren")
         if wren
         else ("cove", "finch")
         if finch
@@ -266,6 +298,14 @@ def collect(
                     for k in pair
                 },
             }
+    if lark:
+        for group, i, _, counts in raw["work"]:
+            clips[f"{group} {i}"]["samples"] = {
+                k.removesuffix("_worker"): [
+                    points + 192 * matches for _, points, matches in rows
+                ]
+                for k, rows in counts.items()
+            }
     if has_cove:
         triples = [
             r
@@ -285,7 +325,13 @@ def collect(
             if surf or wake or reef or has_cove
             else {}
         ),
-        **({"grain": raw["smooth"]["grain"]} if wren else {}),
+        **(
+            {"grain": raw["grain"]}
+            if lark
+            else {"grain": raw["smooth"]["grain"]}
+            if wren
+            else {}
+        ),
         "programs": raw["programs"],
         "motion": motion,
         "groups": groups,
@@ -315,6 +361,11 @@ def main():
     p.add_argument("--html", type=Path, help="new self-contained report")
     p.add_argument("--json", action="store_true")
     choices = p.add_mutually_exclusive_group()
+    choices.add_argument(
+        "--lark",
+        action="store_true",
+        help="compare Wren, Smooth and Lark on matched motion and recovery",
+    )
     choices.add_argument(
         "--wren",
         action="store_true",
@@ -360,6 +411,7 @@ def main():
         cove=args.cove,
         finch=args.finch,
         wren=args.wren,
+        lark=args.lark,
     )
     if args.html:
         save(args.html, result)

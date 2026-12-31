@@ -1,5 +1,48 @@
 # Compare ZeroSR reconstruction under motion
 
+## Lark native trial
+
+[Lark measurements, source and replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/281064e238bd3cf02ef5082028ff070d92efe829/integration/droiddeck-dev/zerosr/measurements/LARK.md)
+cover the combined detail, grain and phase changes. Use Python 3.11+
+with NumPy and the complete `zerofg-neuron-plus` checkout at
+`281064e238bd3cf02ef5082028ff070d92efe829` beside this repository.
+For another location pass `--kit` to the report and set `ZEROFG_KIT`
+for the tests. Choose a new file and open it offline.
+
+```sh
+python3 comparison/reconstruction/tide.py --lark --html lark.html
+python3 comparison/reconstruction/tide.py --lark --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+* **Detail.** Reverse the sharp 1.5× pan on both routes. Lark closes
+  2.3–2.4% of Wren’s remaining contrast gap to Balanced forward and
+  8.5–9.8% in reverse. All four pooled errors fall. Expand **By picture**
+  to see the two forward image regressions in each 12-picture run.
+  Change the frame reference to Balanced and try **1248 × 702 · reverse**.
+  All four errors still trail Balanced at that size in that direction.
+* **Grain.** Switch the comparison to Wren + Smooth to isolate the
+  additional changes. Against Wren, Lark improves smooth-area RMS
+  and average 3×3 pattern error on all eight main comparisons. The
+  pattern tail sometimes rises. The sharp pans also add a little
+  unaligned texture. Check both before judging the extra contrast.
+* **Recovery.** Start on Two 42. Switch to Three 42, then to the
+  matching acceleration. Lark gets all four clips right. Inspect
+  **Phase samples** for the change scan and displacement matches.
+  Lark requires 37.6% fewer samples within these two searches on
+  160 clips. Across 2,676 earlier clips, Lark removes 18 wrong
+  phases without introducing a new miss. The genuine three-loss
+  cases still tie. Device time remains unknown. On the 128 Doublet and Triplet clips, all three methods
+  tie. For three losses, both clocks are correct at onset on only
+  8 of 31 eligible pairs.
+* **Scope.** All 2,804 clips are integer-worker software replays.
+  Motion comparisons also include the GPU path. Both assume on-time
+  inputs. The opt-in native build passed route checks. Release
+  defaults stay unchanged pending device, timing and visual checks.
+
+Use `--wren` for the original Wren comparison with Finch. The
+following sections describe their pinned revisions.
+
 ## Wren native trials
 
 [Wren measurements and replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/8df571e8ef997b9fdfa50486bf58209b888479f6/integration/droiddeck-dev/zerosr/measurements/WREN.md)

@@ -41,19 +41,32 @@ code{overflow-wrap:anywhere}
 <h1>Detail in motion</h1>
 <p><span id="source">720p</span> → 1080p · Four jitter phases · Software Vulkan replay. The integer route uses on-time worker replies. Device performance and late replies remain untested.</p>
 <nav><label>Route<select id="route"><option value="worker">Integer worker</option><option value="gpu">GPU</option></select></label>
+<label id="control" hidden>Compare Lark with<select id="baseline"><option value="wren">Wren</option><option value="smooth">Wren + Smooth</option></select></label>
 <label>Input and pan<select id="view"></select></label>
 <button id="reverse">Reverse pan</button></nav>
 <div class="grid"><table><thead><tr><th>Method</th><th>Image ↓</th><th>Adjacent ↓</th><th>Cycle ↓</th><th>Fine ↓</th><th>Contrast ↑</th><th id="residual" hidden>Residual ↓</th></tr></thead><tbody id="motion"></tbody></table></div>
 <p id="delta" aria-live="polite"></p>
+<details id="frames" hidden>
+<summary id="frameTitle"></summary>
+<p>Each row compares Lark to the selected reference on one scored picture. Adjacent and cycle errors appear on the later picture. A dash means the comparison is unavailable. The contrast column shows relative change in aligned texture.</p>
+<label>Frame reference<select id="frameRef"><option value="primary">Use comparison above</option><option value="balanced">Balanced</option></select></label>
+<div class="grid"><table><thead><tr><th>Picture</th><th>Image ↓</th><th>Adjacent ↓</th><th>Cycle ↓</th><th>Fine ↓</th><th>Contrast ↑</th></tr></thead><tbody id="perframe"></tbody></table></div>
+</details>
 <details><summary>How to read these numbers</summary>
+<p id="flatNotes" hidden>Smooth-area RMS measures error on regions spanning at most three target luma codes. Pattern RMS measures recurring error at each position within flat 3×3 blocks, separately by picture and tile. Check the 95th percentile for a worse grid on a small subset.</p>
 <p>The four errors compare the image, adjacent frames, frames four arrivals apart and fine texture against the moving target. Lower is better. Contrast measures the part of the target texture recovered in the right place. A perfect match scores 1. The original forward and reverse views use the same 192 patches. The numbered sheets test other diagonals.</p><p id="noise" hidden>Residual is the fine texture left over after matching the target’s contrast. Less can mean less grain, ringing or misalignment. It cannot tell those apart. Read it with contrast and fine error. A flat, blurry result can also have a small residual.</p></details>
 <section><h2>Recovery after a disruption</h2>
 <p id="context">Coast Recovery and Tide on the integer route. The After column counts wrong phase labels starting at the event. The last two sets use different patches to check whether the rapid-skip gains carry over.</p>
-<nav><label>Clip set<select id="set"></select></label><label>Clip<select id="clip"></select></label><button id="next">Next clip</button><button hidden id="switch">Switch projection</button></nav>
+<nav><label>Clip set<select id="set"></select></label><label>Clip<select id="clip"></select></label><button id="next">Next clip</button><button hidden id="length">Change skip count</button><button hidden id="switch">Switch projection</button></nav>
 <div class="grid"><table><thead><tr><th>Method</th><th>Before</th><th>After</th><th>Clean clips</th><th>Wrong at end</th></tr></thead><tbody id="summary"></tbody></table></div>
 <p id="paired" hidden></p>
 <p id="audit" hidden></p>
 <p id="change" aria-live="polite"></p>
+<details id="work" hidden>
+<summary id="worktitle"></summary>
+<p>Samples requested by the change scan and displacement matches, per phase invocation. These are source counts on Wren and Lark only. They exclude the common tile scan and do not measure GPU time.</p>
+<div class="grid"><table><thead><tr><th>Method</th><th>Clip total</th><th>First affected arrival</th><th>Most in one vote</th></tr></thead><tbody id="workrows"></tbody></table></div>
+</details>
 <div id="ribbon"></div>
 <p>Each column is one arrival. Blue marks the first affected arrival. <span class="bad">Orange</span> means the selected phase differs from the delivered picture’s phase. A clean clip has no wrong phases from the event onward.</p>
 <details><summary>Replay identities</summary><p id="pins"></p></details></section>
@@ -61,7 +74,7 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",cove:"Cove",finch:"Finch",wren:"Wren",smooth:"Wren + Smooth",cubic:"Cove + cubic (host)",taper:"Taper (host)"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:report.programs.reef?"Brake":"Brake (host)",reef:"Reef",cove:"Cove",finch:"Finch",wren:"Wren",smooth:"Wren + Smooth",lark:"Lark",cubic:"Cove + cubic (host)",taper:"Taper (host)"};
 const swell=Boolean(report.programs.swell);
 const surf=Boolean(report.programs.surf);
 const wake=Boolean(report.programs.wake);
@@ -69,7 +82,8 @@ const reef=Boolean(report.programs.reef);
 const cove=Boolean(report.programs.cove);
 const finch=Boolean(report.programs.finch);
 const wren=Boolean(report.programs.wren);
-const methods=wren?["finch","wren"]:finch?["cove","finch"]:cove?["reef","cove"]:reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
+const lark=Boolean(report.programs.lark);
+const methods=lark?["wren","lark"]:wren?["finch","wren"]:finch?["cove","finch"]:cove?["reef","cove"]:reef?["wake","reef"]:wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
 if(swell){
  el("residual").hidden=el("noise").hidden=false;
  document.title=names[methods[1]]+" · Motion and recovery";
@@ -87,6 +101,26 @@ function row(id,key,values){
  for(const x of values)tr.insertCell().textContent=x;
 }
 function pct(value,base){const n=100*(value/base-1);return (n>0?"+":"")+n.toFixed(2)+"%"}
+function showFrames(records){
+ el("frames").hidden=!records;
+ el("perframe").replaceChildren();
+ if(!records)return;
+ const method=el("frameRef").value==="primary"?methods[0]:"balanced";
+ const base=records[method];
+ const lost=records.lark.filter((a,i)=>a[0]>base[i][0]).length;
+ el("frameTitle").textContent="By picture · Image error rises on "+lost+" of 12 against "+names[method];
+ records.lark.forEach((values,i)=>{
+  const tr=el("perframe").insertRow();
+  tr.insertCell().textContent=i+1;
+  values.forEach((v,j)=>{
+   const td=tr.insertCell(),b=base[i][j];
+   if(v===null||b===null||b<=0){td.textContent="—";return}
+   const d=100*(v/b-1);
+   td.textContent=Math.abs(d)<.0005?"0.000%":(d>0?"+":"")+d.toFixed(3)+"%";
+   if(Math.abs(d)>=.0005)td.className=(j===4?d>0:d<0)?"good":"bad";
+  });
+ });
+}
 function motion(){
  const views=report.motion[el("route").value];
  options("view",Object.keys(views).map(k=>[k,k]));
@@ -94,6 +128,7 @@ function motion(){
  const input=title.match(/^([0-9]+ × [0-9]+)/);
  el("source").textContent=input?input[1]:"720p";
  const v=views[title].values, old=swell?v[methods[0]]:v.flint||v.coast, current=v[methods[1]];
+ showFrames(views[title].arrivals);
  el("motion").replaceChildren();
  for(const [key,a] of Object.entries(v)){
   const values=swell?[...a,views[title].residual[key]]:a;
@@ -111,20 +146,25 @@ function motion(){
   const index=["Sharp · forward","Sharp · reverse","Averaged · forward","Averaged · reverse"].indexOf(title);
   if(index>=0){
    const sample=report.grain[index], route="_"+el("route").value;
-   el("delta").textContent+=" Smooth area RMS on "+sample.count.toLocaleString("en-US")+" pixels · "+["finch","wren","smooth"].map(k=>names[k]+" "+sample.rms[k+route].toFixed(5)).join(" · ")+".";
+   el("delta").textContent+=" Smooth area RMS on "+sample.count.toLocaleString("en-US")+" pixels · "+(lark?["wren","smooth","lark"]:["finch","wren","smooth"]).map(k=>names[k]+" "+sample.rms[k+route].toFixed(5)).join(" · ")+".";
+   if(lark)el("delta").textContent+=" 3×3 pattern RMS / 95th percentile · "+methods.map(k=>names[k]+" "+sample.grid[k+route].map(n=>n.toFixed(5)).join(" / ")).join(" → ")+".";
   }
+ }
+ if(lark){
+  const higher=["image","adjacent","cycle","fine"].filter((_,i)=>current[i]>v.balanced[i]);
+  if(higher.length)el("delta").textContent+=" Higher error than Balanced · "+higher.join(", ")+".";
  }
  if(reef){
   const gap=v.balanced[4]-old[4];
   if(gap>0) el("delta").textContent+=" Share of the contrast gap to Balanced recovered "+(100*(current[4]-old[4])/gap).toFixed(1)+"%.";
-  if(cove&&v.cubic)el("delta").textContent+=" The extra cubic blend is a host diagnostic. Compare its residual texture before judging sharpness.";
+  if(!lark&&cove&&v.cubic)el("delta").textContent+=" The extra cubic blend is a host diagnostic. Compare its residual texture before judging sharpness.";
   if(!cove)el("delta").textContent+=" Brake cycle error "+pct(v.brake[2],old[2])+" against Wake.";
  }else if(v.brake){
   el("delta").textContent+=" Brake is a separate host test. Its cycle error changes "+pct(v.brake[2],old[2])+" against Surf.";
  }
- el("delta").className=current.some((x,i)=>i===4 ? Math.abs(x-1)>Math.abs(old[i]-1) : x>old[i])?"bad":"good";
+ el("delta").className=lark&&views[title].residual.lark>views[title].residual[methods[0]]?"":current.some((x,i)=>i===4 ? Math.abs(x-1)>Math.abs(old[i]-1) : x>old[i])?"bad":"good";
 }
-el("route").onchange=el("view").onchange=motion;
+el("frameRef").onchange=el("route").onchange=el("view").onchange=motion;
 el("reverse").onclick=()=>{const s=el("view");s.value=s.value.replace(/forward|reverse/,d=>d==="forward"?"reverse":"forward");motion()};
 const presets=[
  ["resume/rapid","Rapid skips · original"],["exchange","Paired pauses"],
@@ -138,7 +178,8 @@ if(surf)Object.assign(pairs,{paired:"Paired",held:"Held",confirm:"Confirm",final
 if(wake)Object.assign(pairs,{advance:"Advance",rotate:"Rotate · rotated"});
 if(reef)pairs.turn="Turn · includes triple skips";
 if(cove)Object.assign(pairs,{passage:"Passage · triple skips",channel:"Channel · new triple skips"});
-if(wren)Object.assign(pairs,{three:"New · three skipped",two:"New · two skipped"});
+if(lark)Object.assign(pairs,{triplet:"Triplet · new three-skip set",doublet:"Doublet · new two-skip set"});
+if(wren)Object.assign(pairs,{three:lark?"Three · Wren controls":"New · three skipped",two:lark?"Two · Wren controls":"New · two skipped"});
 if(finch)Object.assign(pairs,{sound:"Sound · triple skips",shoal:"Shoal · triple skips"});
 const onset={gain:new Set(),loss:new Set(),miss:new Set()};
 if(wake){
@@ -173,10 +214,11 @@ if(swell){
  if(cove){
   const n=Object.values(report.clips).filter(r=>r.group in pairs&&r.event==="triple").length;
   fresh.unshift(["triples/skipped",n+" triple skips"],["triples/accelerated",n+" matched accelerations"]);
-  if(wren)el("context").textContent+=" Wren + Smooth is a separate display trial tested on motion only. Smooth area RMS measures error on pixels whose four neighbors and center span at most three target luma codes. Lower is better.";
+  if(lark)el("context").textContent="Compare two and three skips, then switch to the same motion without dropped pictures. Wren and Smooth made identical phase decisions. Doublet and Triplet use the same 32 new mosaics and four clocks per mosaic. Their 384 patches all appeared in earlier disruptions. None came from Two, Three or the detail fit.";
+  else if(wren)el("context").textContent+=" Wren + Smooth is a separate display trial tested on motion only. Smooth area RMS measures error on pixels whose four neighbors and center span at most three target luma codes. Lower is better.";
   if(finch){
-   fresh.unshift(["review",wren?"Held, Advance and Channel":"Three Cove regressions"]);
-   el("context").textContent+=" Held 30 has repeated losses. Advance 59 and Channel 55 accelerate without dropping a picture. Of 384 tiles per set, Sound shares 49 with the detail fit and Shoal shares none. Channel 55 shares 4 of 12. Phase selection is independent of the detail fit.";
+   fresh.unshift(["review",lark?"Two vs Three · focused checks":wren?"Held, Advance and Channel":"Three Cove regressions"]);
+   if(!lark)el("context").textContent+=" Held 30 has repeated losses. Advance 59 and Channel 55 accelerate without dropping a picture. Of 384 tiles per set, Sound shares 49 with the detail fit and Shoal shares none. Channel 55 shares 4 of 12. Phase selection is independent of the detail fit.";
   }else el("context").textContent+=" Passage and Channel reuse validation tiles. Channel uses motion paths held back from tuning. Use the triple-skip filters to isolate three consecutive losses.";
  }
  presets.unshift(...fresh);
@@ -185,6 +227,7 @@ options("set",presets);
 function recovery(){
  const [group,event]=el("set").value.split("/");
  const items=Object.entries(report.clips).filter(([id,r])=>{
+  if(group==="review"&&lark)return ["two 42","two 43","three 42","three 43","fresh 11","fresh 23","drift 18","passage 101","sound 31","held 30","advance 59","channel 55"].includes(id);
   if(group==="review")return ["held 30","advance 59","channel 55"].includes(id);
   if(group==="triples")return r.group in pairs&&r.event===(event==="skipped"?"triple":"triple-speed");
   if(group==="first")return onset[event].has(id);
@@ -220,7 +263,17 @@ function recovery(){
 function draw(){
  const r=report.clips[el("clip").value],start=32-r.routes[methods[0]].ms.length;
  el("change").textContent=(cove?(r.group==="fresh"&&r.event==="triple"?"repeated skips":r.event)+" · ":"")+"Step "+r.step.join(", ")+" · First affected arrival "+start+" · Image RMS "+methods.map(k=>{const a=r.routes[k].ms;return Math.sqrt(a.reduce((s,v)=>s+v,0)/a.length).toFixed(3)}).join(" → ");
+ el("work").hidden=!r.samples;
+ el("workrows").replaceChildren();
+ if(r.samples){
+  const total=k=>r.samples[k].reduce((a,b)=>a+b,0);
+  el("worktitle").textContent="Phase samples · Wren "+total("wren")+" → Lark "+total("lark");
+  for(const k of ["wren","lark"])row("workrows",k,[names[k],total(k),r.samples[k][start-7],Math.max(...r.samples[k])]);
+ }
  el("switch").hidden=!(r.group in pairs);
+ const related=lark?otherLength[r.group]:null;
+ el("length").hidden=!related;
+ if(related)el("length").textContent=["three","triplet"].includes(related)?"Show three skips":"Show two skips";
  if(swell){
   const [removed,added]=changedFrames(r);
   el("audit").hidden=false;
@@ -240,11 +293,25 @@ function draw(){
   }
  }
 }
+const otherLength={two:"three",three:"two",doublet:"triplet",triplet:"doublet"};
+if(lark){
+ el("control").hidden=el("flatNotes").hidden=false;
+ el("baseline").onchange=()=>{
+  methods[0]=el("baseline").value;
+  motion();recovery();
+ };
+ el("length").onclick=()=>{
+  const [group,index]=el("clip").value.split(" ");
+  const to=otherLength[group];
+  if(el("set").value!=="review")el("set").value=to+(Number(index)%2?"/accelerated":"/skipped");
+  recovery();el("clip").value=to+" "+index;draw();
+ };
+}
 el("switch").onclick=()=>{
  const index=Number(el("clip").value.split(" ")[1]);
  const key=report.clips[el("clip").value].group;
  const set=el("set").value.startsWith("triples/")?"triples":key;
- if(!el("set").value.startsWith("first/"))el("set").value=set+(index%2?"/skipped":"/accelerated");
+ if(!(lark&&el("set").value==="review"&&otherLength[key])&&!el("set").value.startsWith("first/"))el("set").value=set+(index%2?"/skipped":"/accelerated");
  recovery();el("clip").value=key+" "+(index^1);draw();
 };
 el("set").onchange=recovery;el("clip").onchange=draw;
@@ -252,5 +319,5 @@ el("next").onclick=()=>{const s=el("clip");s.selectedIndex=(s.selectedIndex+1)%s
 for(const [key,value] of Object.entries(report.programs)){
  const p=document.createElement("code");p.textContent=key+" · "+value;el("pins").append(p,document.createElement("br"));
 }
-motion();if(surf)el("set").value=finch?"review":cove?"triples/skipped":reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=wren?"held 30":finch?"channel 55":cove?"turn 32":reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
+motion();if(surf)el("set").value=finch?"review":cove?"triples/skipped":reef?"cross/accelerated":"cross/skipped";recovery();el("clip").value=lark?"two 42":wren?"held 30":finch?"channel 55":cove?"turn 32":reef?"cross 43":surf?"cross 42":swell?"rapid 21":"resume 7";draw();
 </script></html>

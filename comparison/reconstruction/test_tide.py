@@ -511,3 +511,86 @@ class WrenReport(unittest.TestCase):
             self.assertIn(g, self.result["discrimination"])
         with self.assertRaises(ValueError):
             tide.collect(None, finch=True, wren=True)
+
+
+class LarkReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/lark_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Lark integration checkout")
+        cls.result = tide.collect(kit, lark=True)
+
+    def test_motion_and_grain(self):
+        for route, views in self.result["motion"].items():
+            for i, title in enumerate(
+                (
+                    "Sharp · forward",
+                    "Sharp · reverse",
+                    "Averaged · forward",
+                    "Averaged · reverse",
+                )
+            ):
+                values = views[title]["values"]
+                for a, b in zip(values["lark"][:4], values["wren"][:4], strict=True):
+                    self.assertLess(a, b)
+                if i < 2:
+                    self.assertLess(values["wren"][4], values["lark"][4])
+                    self.assertLess(values["lark"][4], values["balanced"][4])
+                rms = self.result["grain"][i]["rms"]
+                self.assertLess(rms["lark_" + route], rms["smooth_" + route])
+
+    def test_single_pan_frames(self):
+        for views in self.result["motion"].values():
+            for title, view in views.items():
+                if title.endswith(" pans"):
+                    self.assertNotIn("arrivals", view)
+                    continue
+                for arm, frames in view["arrivals"].items():
+                    self.assertEqual(len(frames), 12)
+                    for j, gap in enumerate([0, 1, 4, 0]):
+                        col = [row[j] for row in frames]
+                        self.assertEqual(col[:gap], [None] * gap)
+                        score = (sum(x * x for x in col[gap:]) / (12 - gap)) ** 0.5
+                        self.assertAlmostEqual(score, view["values"][arm][j], places=6)
+            for title, count in [("Sharp · forward", 11), ("Sharp · reverse", 6)]:
+                values = views[title]["arrivals"]
+                self.assertEqual(
+                    sum(
+                        a[4] > b[4]
+                        for a, b in zip(values["lark"], values["wren"], strict=True)
+                    ),
+                    count,
+                )
+        with self.assertRaises(ValueError):
+            tide.by_arrival([[1.0] * 12] * 6)
+
+    def test_phase_sample_counts(self):
+        traces = [c["samples"] for c in self.result["clips"].values() if "samples" in c]
+        self.assertEqual(len(traces), 160)
+        for name, total in (("wren", 187200), ("lark", 116792)):
+            self.assertTrue(all(len(row[name]) == 25 for row in traces))
+            self.assertEqual(sum(sum(row[name]) for row in traces), total)
+
+    def test_both_clocks(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 2804)
+        for item in clips.values():
+            routes = item["routes"]
+            self.assertEqual(set(routes), {"wren", "smooth", "lark"})
+            self.assertEqual(routes["wren"]["phase"], routes["smooth"]["phase"])
+        for group in ("two", "three"):
+            for i in (42, 43):
+                self.assertEqual(clips[f"{group} {i}"]["routes"]["lark"]["wrong"], [])
+        for group in ("doublet", "triplet"):
+            self.assertIn(group, self.result["discrimination"])
+            for i in range(0, 64, 2):
+                a, b = (clips[f"{group} {j}"] for j in (i, i + 1))
+                self.assertEqual(a["step"], b["step"])
+                self.assertEqual(
+                    a["offset"][-1] - b["offset"][-1], 2 if group == "doublet" else 3
+                )
+        with self.assertRaises(ValueError):
+            tide.collect(None, wren=True, lark=True)
