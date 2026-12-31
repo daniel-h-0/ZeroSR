@@ -41,12 +41,13 @@ def texture_residual(rows, key):
     return math.sqrt(max(0.0, remaining) / frames)
 
 
-def discrimination(rows, pair):
+def discrimination(rows, pair, *, changes=False):
     """Count correct decisions on both movies when their expected phases differ."""
     scores = {k: 0 for k in pair}
     first = {k: 0 for k in pair}
     samples = accepted = 0
-    for skip, fast in zip(rows[::2], rows[1::2], strict=True):
+    changed = {"gain": [], "loss": [], "miss": []}
+    for n, (skip, fast) in enumerate(zip(rows[::2], rows[1::2], strict=True)):
         start = 32 - len(skip["results"][pair[0] + "_worker"]["ms"])
         errors = {
             k: set(skip["results"][k + "_worker"]["wrong"])
@@ -58,6 +59,12 @@ def discrimination(rows, pair):
         if (skip["offset"][start] - fast["offset"][start]) % 4 == 0:
             raise ValueError("paired schedules must differ at onset")
         accepted += 1
+        before, after = (start in errors[k] for k in pair)
+        if before != after:
+            # Keep the index of the skipped clip. Its partner follows it.
+            changed["gain" if before else "loss"].append(2 * n)
+        elif after:
+            changed["miss"].append(2 * n)
         for i in range(start, 32):
             if (skip["offset"][i] - fast["offset"][i]) % 4 == 0:
                 continue
@@ -65,14 +72,20 @@ def discrimination(rows, pair):
             for k in pair:
                 scores[k] += i not in errors[k]
                 first[k] += i == start and i not in errors[k]
-    return {"pairs": accepted, "arrivals": samples, "first": first, "correct": scores}
+    result = {"pairs": accepted, "arrivals": samples, "first": first, "correct": scores}
+    if changes:
+        result["first_cases"] = changed
+    return result
 
 
-def collect(kit, *, swell=False, surf=False):
-    if swell and surf:
+def collect(kit, *, swell=False, surf=False, wake=False):
+    if sum((swell, surf, wake)) > 1:
         raise ValueError("choose one comparison")
-    name = "surf" if surf else "swell" if swell else "tide"
-    extended = surf or swell
+    name = "wake" if wake else "surf" if surf else "swell" if swell else "tide"
+    extended = wake or surf or swell
+    extra = (
+        ("swell", "surf", "wake") if wake else ("swell", "surf") if surf else ("swell",)
+    )
     root = kit.resolve() / "integration/droiddeck-dev/zerosr/temporal_bench"
     if not (root / f"{name}_results.py").is_file():
         raise FileNotFoundError(f"Missing {name.title()} replay tools in {root}")
@@ -104,7 +117,7 @@ def collect(kit, *, swell=False, surf=False):
         views = {}
         models = ("full", "balanced", "flint", "tide")
         if extended:
-            models += ("swell", "surf") if surf else ("swell",)
+            models += extra
         for r in trial.directions(data):
             label = "Averaged" if r["case"][1] else "Sharp"
             name = "forward" if r["step"][0] > 0 else "reverse"
@@ -121,18 +134,31 @@ def collect(kit, *, swell=False, surf=False):
                 else ("balanced", "tide")
             )
             if extended:
-                controls += ("swell", "surf") if surf else ("swell",)
+                controls += extra
             for r in data["diagonal"]:
                 x, y = r["step"]
                 views[f"Sheet {r['case'][0]} · {x:+g}, {y:+g}"] = view(
                     [r], route, controls
+                )
+        if wake:
+            for r in data["brake"][: len(data["sizes"])]:
+                width, height = r["size"]
+                way = "forward" if r["step"][0] > 0 else "reverse"
+                views[f"{width} × {height} · {way}"] = view(
+                    [r], route, ("balanced", "surf", "wake", "brake")
                 )
         motion[route] = views
 
     clips = {}
     groups = {}
     pair = (
-        ("swell", "surf") if surf else ("tide", "swell") if swell else ("coast", "tide")
+        ("surf", "wake")
+        if wake
+        else ("swell", "surf")
+        if surf
+        else ("tide", "swell")
+        if swell
+        else ("coast", "tide")
     )
     pairs = trial.BANKS if extended else ()
     sets = (*trial.EVENTS, trial.NEW, *pairs) if extended else (*trial.EVENTS, "rapid")
@@ -161,8 +187,12 @@ def collect(kit, *, swell=False, surf=False):
             }
     return {
         **(
-            {"discrimination": {g: discrimination(data[g], pair) for g in pairs}}
-            if surf
+            {
+                "discrimination": {
+                    g: discrimination(data[g], pair, changes=wake) for g in pairs
+                }
+            }
+            if surf or wake
             else {}
         ),
         "programs": raw["programs"],
@@ -195,6 +225,11 @@ def main():
     p.add_argument("--json", action="store_true")
     choices = p.add_mutually_exclusive_group()
     choices.add_argument(
+        "--wake",
+        action="store_true",
+        help="compare Wake against Surf on motion and first arrivals, including two new sets",
+    )
+    choices.add_argument(
         "--surf",
         action="store_true",
         help="compare Surf against Swell on matched motion, rapid skips and acceleration",
@@ -205,7 +240,7 @@ def main():
         help="compare Tide and Swell, including paired acceleration controls",
     )
     args = p.parse_args()
-    result = collect(args.kit, swell=args.swell, surf=args.surf)
+    result = collect(args.kit, swell=args.swell, surf=args.surf, wake=args.wake)
     if args.html:
         save(args.html, result)
     if args.json:

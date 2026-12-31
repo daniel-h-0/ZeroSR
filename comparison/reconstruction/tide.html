@@ -39,7 +39,7 @@ code{overflow-wrap:anywhere}
 </style>
 <header>ZEROSR &nbsp; / &nbsp; TIDE</header>
 <h1>Detail in motion</h1>
-<p>720p → 1080p · Four jitter phases · Software Vulkan replay. The integer route uses on-time worker replies. Device performance and late replies remain untested.</p>
+<p><span id="source">720p</span> → 1080p · Four jitter phases · Software Vulkan replay. The integer route uses on-time worker replies. Device performance and late replies remain untested.</p>
 <nav><label>Route<select id="route"><option value="worker">Integer worker</option><option value="gpu">GPU</option></select></label>
 <label>Input and pan<select id="view"></select></label>
 <button id="reverse">Reverse pan</button></nav>
@@ -61,10 +61,11 @@ code{overflow-wrap:anywhere}
 "use strict";
 const report=@DATA@;
 const el=id=>document.getElementById(id);
-const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf"};
+const names={full:"Lab 13 Full",balanced:"Balanced",flint:"Flint",tide:"Tide",coast:"Coast",swell:"Swell",surf:"Surf",wake:"Wake",brake:"Brake (host)"};
 const swell=Boolean(report.programs.swell);
 const surf=Boolean(report.programs.surf);
-const methods=surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
+const wake=Boolean(report.programs.wake);
+const methods=wake?["surf","wake"]:surf?["swell","surf"]:swell?["tide","swell"]:["coast","tide"];
 if(swell){
  el("residual").hidden=el("noise").hidden=false;
  document.title=names[methods[1]]+" · Motion and recovery";
@@ -85,6 +86,8 @@ function motion(){
  const views=report.motion[el("route").value];
  options("view",Object.keys(views).map(k=>[k,k]));
  const title=el("view").value;
+ const input=title.match(/^([0-9]+ × [0-9]+)/);
+ el("source").textContent=input?input[1]:"720p";
  const v=views[title].values, old=swell?v[methods[0]]:v.flint||v.coast, current=v[methods[1]];
  el("motion").replaceChildren();
  for(const [key,a] of Object.entries(v)){
@@ -97,7 +100,10 @@ function motion(){
  el("delta").textContent="Against "+label+" · Contrast "+text[4]+" · Adjacent error "+text[1]+" · Cycle error "+text[2]+".";
  if(surf){
   const residual=views[title].residual;
-  el("delta").textContent+=" Residual "+pct(residual.surf,residual.swell)+".";
+  el("delta").textContent+=" Residual "+pct(residual[methods[1]],residual[methods[0]])+".";
+ }
+ if(v.brake){
+  el("delta").textContent+=" Brake is a separate host test. Its cycle error changes "+pct(v.brake[2],old[2])+" against Surf.";
  }
  el("delta").className=current.some((x,i)=>i===4 ? Math.abs(x-1)>Math.abs(old[i]-1) : x>old[i])?"bad":"good";
 }
@@ -112,6 +118,15 @@ const presets=[
 ];
 const pairs={paired:"Pilot",held:"Second set",confirm:"Third set",final:"Fourth set",challenge:"Holdout"};
 if(surf)Object.assign(pairs,{paired:"Paired",held:"Held",confirm:"Confirm",final:"Final",challenge:"Challenge",drift:"Drift",repeat:"Repeat",cross:"Cross · rotated"});
+if(wake)Object.assign(pairs,{advance:"Advance",rotate:"Rotate · rotated"});
+const onset={gain:new Set(),loss:new Set(),miss:new Set()};
+if(wake){
+ for(const [group,scores] of Object.entries(report.discrimination)){
+  for(const [type,indices] of Object.entries(scores.first_cases)){
+   for(const i of indices)onset[type].add(group+" "+i).add(group+" "+(i+1));
+  }
+ }
+}
 function changedFrames(r){
  const [before,after]=methods.map(k=>r.routes[k]);
  const first=32-after.ms.length;
@@ -128,12 +143,19 @@ if(swell){
   const n=Object.values(report.clips).filter(r=>changedFrames(r)[i].length).length;
   if(n)fresh.push(["delta/"+i,label+" · "+n+" clips"]);
  }
+ if(wake){
+  for(const [key,title] of [["miss","First arrival unresolved"],["loss","First arrival lost"],["gain","First arrival fixed"]]){
+   const count=onset[key].size/2;
+   if(count)fresh.unshift(["first/"+key,title+" · "+count+" pairs"]);
+  }
+ }
  presets.unshift(...fresh);
 }
 options("set",presets);
 function recovery(){
  const [group,event]=el("set").value.split("/");
- const items=Object.entries(report.clips).filter(([,r])=>{
+ const items=Object.entries(report.clips).filter(([id,r])=>{
+  if(group==="first")return onset[event].has(id);
   if(group==="all")return !["rapid","unseen"].includes(r.group)&&!(r.group in pairs);
   if(group==="delta")return changedFrames(r)[Number(event)].length>0;
   if(group==="changed")return r.routes[methods[0]].phase!==r.routes[methods[1]].phase;
@@ -142,7 +164,12 @@ function recovery(){
  });
  options("clip",items.map(([k,r])=>[k,k+" · "+r.event]));
  const stats=report.discrimination?.[group];
- el("paired").hidden=!stats;
+ el("paired").hidden=!stats&&group!=="first";
+ if(group==="first"){
+  const method=event==="gain"?"Wake":"Surf";
+  const outcome=event==="miss"?"Neither method recognized both versions":"Only "+method+" recognized both versions";
+  el("paired").textContent=outcome+" on the first affected arrival. Both methods were correct beforehand. Each pair contributes two clips to the table.";
+ }
  if(stats){
   const scores=methods.map(k=>names[k]+" "+stats.correct[k]+" / "+stats.arrivals+" (first arrival "+stats.first[k]+" / "+stats.pairs+")").join(" · ");
   el("paired").textContent="Correct on both versions · "+scores+". Count only arrivals with different expected phases, across "+stats.pairs+" pairs where both methods were correct before the event.";
@@ -184,7 +211,7 @@ function draw(){
 el("switch").onclick=()=>{
  const index=Number(el("clip").value.split(" ")[1]);
  const set=report.clips[el("clip").value].group;
- el("set").value=set+(index%2?"/skipped":"/accelerated");
+ if(!el("set").value.startsWith("first/"))el("set").value=set+(index%2?"/skipped":"/accelerated");
  recovery();el("clip").value=set+" "+(index^1);draw();
 };
 el("set").onchange=recovery;el("clip").onchange=draw;

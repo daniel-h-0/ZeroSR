@@ -249,3 +249,74 @@ class SurfReport(unittest.TestCase):
             for arm in ("swell", "surf"):
                 self.assertLessEqual(stats["first"][arm], stats["pairs"])
                 self.assertLessEqual(stats["correct"][arm], stats["arrivals"])
+
+
+class WakeReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        kit = Path(os.environ.get("ZEROFG_KIT", tide.compare.DEFAULT))
+        if not (
+            kit / "integration/droiddeck-dev/zerosr/temporal_bench/wake_results.py"
+        ).is_file():
+            raise unittest.SkipTest("requires Wake integration checkout")
+        cls.result = tide.collect(kit, wake=True)
+
+    def test_matched_trajectories(self):
+        for views in self.result["motion"].values():
+            for direction in ("forward", "reverse"):
+                sharp = views["Sharp · " + direction]
+                self.assertEqual(set(sharp["frontier"]), {"wake", "balanced"})
+                v = sharp["values"]
+                for old in ("surf", "full", "balanced"):
+                    for value, control in zip(v["wake"][:4], v[old][:4], strict=True):
+                        self.assertLess(value, control)
+                self.assertLess(v["surf"][4], v["wake"][4])
+                self.assertLess(v["wake"][4], v["balanced"][4])
+                averaged = views["Averaged · " + direction]["values"]
+                self.assertEqual(averaged["wake"], averaged["surf"])
+                below = views["1248 × 702 · " + direction]["values"]
+                self.assertEqual(below["wake"], below["surf"])
+            above = views["1312 × 738 · forward"]["values"]
+            self.assertGreater(above["wake"][2], above["surf"][2])
+            self.assertLess(above["wake"][2], above["balanced"][2])
+            self.assertLess(above["brake"][2], above["surf"][2])
+            self.assertLess(above["brake"][1], above["surf"][1])
+
+    def test_first_decision_in_both_clips(self):
+        clips = self.result["clips"]
+        self.assertEqual(len(clips), 2056)
+        for group, m in self.result["discrimination"].items():
+            with self.subTest(group=group):
+                changes = {"gain": [], "loss": [], "miss": []}
+                scores = {"surf": 0, "wake": 0}
+                kept = 0
+                n = sum(x["group"] == group for x in clips.values())
+                for i in range(0, n, 2):
+                    a, b = [clips[f"{group} {j}"] for j in (i, i + 1)]
+                    self.assertEqual(a["event"] + "-speed", b["event"])
+                    j = next(k for k in range(32) if a["offset"][k] != b["offset"][k])
+
+                    # Use phase strings, independent of the stored lists of errors.
+                    def correct(method, t, rows=(a, b)):
+                        return all(
+                            int(row["routes"][method]["phase"][t - 7])
+                            == (row["offset"][t] - t) % 4
+                            for row in rows
+                        )
+
+                    if not all(
+                        correct(method, k) for k in range(7, j) for method in scores
+                    ):
+                        continue
+                    kept += 1
+                    for method in scores:
+                        scores[method] += correct(method, j)
+                    if correct("surf", j) != correct("wake", j):
+                        changes["gain" if correct("wake", j) else "loss"].append(i)
+                    elif not correct("wake", j):
+                        changes["miss"].append(i)
+                self.assertEqual(m["pairs"], kept)
+                self.assertEqual(m["first"], scores)
+                self.assertEqual(m["first_cases"], changes)
+        with self.assertRaises(ValueError):
+            tide.collect(None, surf=True, wake=True)

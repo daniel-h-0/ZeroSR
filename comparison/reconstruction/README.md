@@ -1,5 +1,60 @@
 # Compare ZeroSR reconstruction under motion
 
+## Wake native trial
+
+[Wake](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/2c0d09d388b7ae1fe72659e608dfeff6b4e8c006/integration/droiddeck-dev/zerosr/measurements/WAKE.md)
+changes how four-phase history tracks fast motion and recovers after
+a sudden speed change. Use Python 3.11+ with NumPy and the matching
+`zerofg-neuron-plus` checkout at `../zerofg-neuron-plus`, revision
+`2c0d09d388b7ae1fe72659e608dfeff6b4e8c006`. For another path use `--kit`
+and set `ZEROFG_KIT` for the tests. From the ZeroSR root, run
+
+```sh
+python3 comparison/reconstruction/tide.py --wake --html wake.html
+python3 comparison/reconstruction/tide.py --wake --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Open the new file offline. The report includes the observations and
+controls. Use `--surf` for the preceding comparison or omit all
+flags for Tide. Each export needs a fresh filename.
+
+1. **Reverse the sharp pan.** Against Surf, Wake recovers about 1%
+   of the remaining contrast gap to Balanced forward and 8.2% in
+   reverse. Image, adjacent, cycle and fine error fall. Check
+   residual texture separately. It rises slightly on the reverse
+   integer pan.
+2. **Change the render size.** At 1312 × 738 forward Wake gives
+   back some of the motion advantage over Balanced. At 1248 × 702
+   in reverse both Surf and Wake trail Balanced on all five measures.
+   These comparisons keep the 1080p output and the trajectory fixed.
+   Brake is a separate host test of the early gain. It removes the
+   1312-wide cycle regression on both routes and still loses a little
+   integer contrast. Only Wake has the new native trial.
+3. **Check both versions.** Wake clears the extra miss at arrival 29
+   on Cross 42. Show acceleration to see the same camera move with
+   every projection delivered. Wake adds a miss at 30 there. On
+   Drift 74 Wake removes misses 30 and 31 but keeps 27.
+4. **Check the first arrival.** The summary counts every selected
+   clip. For the paired score both methods must start correctly on
+   both clips. At each arrival with distinct expected phases a method
+   must get both right. The first-arrival filters keep both clips
+   together so you can inspect the gains and losses.
+
+Across eight earlier sets Wake recognizes both versions on 361 of
+529 first arrivals against Surf’s 329, retaining all 329. On Drift,
+Repeat and Cross, missed phases after skips fall from 251 to 228
+and misses on acceleration fall from 327 to 307.
+
+On the new Advance and Rotate sets, the same first-arrival score
+rises from 47 to 54 out of 88 with no losses. First arrival unresolved
+shows the 202 pairs across all ten sets where neither method got both
+versions right. Rotate 43 repeats the extra acceleration miss at 30.
+
+These results use software Vulkan with on-time integer replies.
+The native trial checks the build separately. Hardware performance,
+late deliveries and the shipping settings remain outside this report.
+
 ## Surf native trial
 
 [Surf](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/bc3e4b2fa65cabffbea2225af09e70a2441e7c29/integration/droiddeck-dev/zerosr/measurements/SURF.md)
