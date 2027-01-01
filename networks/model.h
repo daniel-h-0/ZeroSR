@@ -26,6 +26,7 @@ inline std::vector<Layer> read(std::istream &input, int side = 3) {
         depth < 2 || depth > 8 || width < 4 || width > 32 || width % 4)
         throw std::runtime_error("invalid ZeroSR architecture or scale");
     std::vector<Layer> layers;
+    layers.reserve(depth);
     for (int i = 0; i < depth; ++i) {
         const int in = i ? width : 4;
         const int out = i == depth - 1 ? side * side : width;
