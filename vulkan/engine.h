@@ -84,10 +84,13 @@ struct Engine : Spatial {
             for (int x = 0; x < mp::columns; ++x) {
                 const auto &v = r.grid[y][x];
                 auto p = arr[y][x];
-                p[2] = (r.flags & mp::camera) ? v.camera_x / 16.f : 0;
-                p[3] = (r.flags & mp::camera) ? v.camera_y / 16.f : 0;
-                p[0] = (r.flags & mp::local) ? v.dx / 16.f : p[2];
-                p[1] = (r.flags & mp::local) ? v.dy / 16.f : p[3];
+                // Keep the fallback in locals: reading mapped memory back can be very slow.
+                const float cx = (r.flags & mp::camera) ? v.camera_x / 16.f : 0;
+                const float cy = (r.flags & mp::camera) ? v.camera_y / 16.f : 0;
+                p[2] = cx;
+                p[3] = cy;
+                p[0] = (r.flags & mp::local) ? v.dx / 16.f : cx;
+                p[1] = (r.flags & mp::local) ? v.dy / 16.f : cy;
             }
     }
     void search(Im current, unsigned i) {
