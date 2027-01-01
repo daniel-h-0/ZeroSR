@@ -47,6 +47,7 @@ inline std::vector<GridLayer> readGrid(std::istream &input, unsigned side) {
     };
 
     std::vector<GridLayer> layers;
+    layers.reserve(depth);
     for (int i = 0; i < depth; ++i) {
         const bool last = i + 1 == depth;
         const unsigned in = i ? 8 : 1;
