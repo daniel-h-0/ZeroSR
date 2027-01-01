@@ -6,7 +6,7 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
-[Reconstruction under motion](reconstruction/README.md) compares Kestrel with Lark, Balanced and Lab 13 Full. Separate the learned detail from the history filter, check both directions and compare genuine triple skips with matched acceleration on two Vulkan drivers.
+[Reconstruction under motion](reconstruction/README.md) compares Merlin, Kestrel, Lark, Balanced and Lab 13 Full. The offline report shows 28 camera paths and both sides of 48 full-size skip and acceleration pairs. It isolates the network from the phase decision and tracks errors after the initial vote.
 
 ## ZeroSRCell export
 

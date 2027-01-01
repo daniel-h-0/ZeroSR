@@ -1,5 +1,45 @@
 # Compare ZeroSR reconstruction under motion
 
+## Merlin native trial
+
+[Build, replay and measurements](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/e402cb6e85e911a9f6456e446de5ce12b1b5284a/integration/droiddeck-dev/zerosr/measurements/MERLIN.md)
+are in `zerofg-neuron-plus` at `e402cb6e85e911a9f6456e446de5ce12b1b5284a`.
+Use a trusted checkout at that revision next to ZeroSR, Python 3.11 or
+later and NumPy. For a different location, supply `--kit` to the command
+and set `ZEROFG_KIT` for the tests.
+
+```sh
+python3 comparison/reconstruction/merlin.py --html merlin.html
+python3 comparison/reconstruction/merlin.py --json
+python3 -m unittest discover -s comparison/reconstruction -p test_merlin.py
+```
+
+Choose a new filename. The report embeds all scores and runs offline.
+The input panels contain no game pictures. The raw records in Neuron+
+carry the per-frame metrics, phase sequences, input identities and output
+digests. The report checks them before comparing routes.
+
+* **Sharp detail.** On the two target 720p pans, Merlin recovers
+  9.83–13.79% more aligned contrast than Balanced across the two paths.
+  All four errors fall against Lark. Reverse 702p gains 1.60–1.72%
+  aligned contrast against Kestrel, with lower image and motion errors.
+  Kestrel still has slightly more contrast on reverse 720p and at 738p.
+  Compare the clock and display components in rows 4, 22 and 51.
+* **True skips.** The camera follows the same path in both members of
+  a pair. Only one actually loses three exposures. On full-size images,
+  both are correct immediately in 40/48 pairs with Merlin and 29/48 with
+  Kestrel. Both are still correct without a single later miss in 38 and
+  27 pairs. Inspect pair 28 after two steps to see a remaining failure.
+* **Short tracks.** The separate 144-group panel covers a second burst
+  three frames later. At first motion a matched control can submit the
+  exact same pixels for a different phase. The next-picture score shows
+  when evidence appears. It never replaces the arrival score.
+* **Limits.** The large runs use NVIDIA Vulkan. The small runs use
+  software Vulkan. The integer worker runs on the host. This reports
+  temporal reconstruction and does not qualify a hardware default or
+  change single-frame scaling. The shared phase tally now uses 24
+  registers instead of 16 in the offline Adreno 740 compiler model.
+
 ## Kestrel native trial
 
 [Measurements, source, build and replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/d8728021b33c8f45425d4552265eb92a37748969/integration/droiddeck-dev/zerosr/measurements/KESTREL.md)

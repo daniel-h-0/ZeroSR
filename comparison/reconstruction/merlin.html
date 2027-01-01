@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZeroSR · Merlin against Kestrel</title>
+<style>
+:root {color-scheme:light dark;--old-ink:var(--chart-2,light-dark(#5665ac,#aaafff));--new-ink:var(--chart-1,light-dark(#00745c,#67dbb1));--old:color-mix(in srgb,var(--old-ink) 79%,var(--foreground,CanvasText));--new:color-mix(in srgb,var(--new-ink) 76%,var(--foreground,CanvasText));--muted-text:color-mix(in srgb,var(--muted-foreground,light-dark(#49576b,#bbc5cf)) 67%,var(--foreground,CanvasText));--hair:var(--border,light-dark(#d5dce3,#34404d))}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText);font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto}
+h2{margin:0;font-size:16px;line-height:1.3}
+h2 small{font-size:12px;font-weight:500;color:var(--muted-text)}
+p{margin:5px 0 9px;color:var(--muted-text);font-size:12px}
+label{display:flex;flex-direction:column;gap:4px;color:var(--muted-text);font-size:12px}
+select{color:inherit;background:var(--card,Canvas);border:1px solid var(--hair);font:inherit;font-size:13px;line-height:1.4;padding:6px;max-width:100%;border-radius:6px;min-width:0}
+.controls{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:8px;margin:9px 0}
+.key,.lines{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.key{font-size:12px;margin:8px 0 10px}
+.key b::before{display:inline-block;content:'';width:9px;height:9px;margin-right:6px;border-radius:3px;background:currentColor}
+.old{color:var(--old)}
+.new{color:var(--new)}
+.row{display:grid;grid-template-columns:112px 1fr;align-items:center;font-size:12px;gap:8px;margin:8px 0}
+.lines{display:grid;grid-template-columns:1fr;gap:3px}
+.line{display:grid;grid-template-columns:1fr 57px;align-items:center;gap:7px;line-height:1.12;font-weight:600}
+.track{background:var(--secondary,light-dark(#edf0f4,#293441));border-radius:4px;overflow:hidden}
+.bar{height:9px;border-radius:0 4px 4px 0;background:currentColor}
+.rule{border-top:1px solid var(--hair);margin:16px 0 12px}
+.table{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--hair)}
+th{font-weight:550;color:var(--muted-text)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+.new td,.old td{font-weight:620}
+summary{cursor:pointer;font-size:12px;margin:8px 0;color:var(--muted-text)}
+details[open] summary{color:inherit}
+.caption{margin-bottom:0}
+@media(max-width:520px){.controls{grid-template-columns:1fr}.row{grid-template-columns:89px 1fr}.line{grid-template-columns:1fr 45px}.line,.row,table{font-size:11px}td,th{padding:5px 3px}}
+</style>
+</head>
+<body>
+<main>
+<h2>Can the phase tracker tell a skip from acceleration?</h2>
+<p>Each pair follows the same path. One camera loses three exposures. The other speeds up and keeps its projection sequence.</p>
+<div class="key"><b class="old">Kestrel</b><b class="new">Merlin</b></div>
+<label>Comparison<select id="group">
+<option value="full">Full size · 48 pairs</option>
+<option value="first">Small patches · 144 pairs</option>
+<option value="second">Second burst vs no further skip · 144 pairs</option>
+<option value="onset">Identical first movement · 144 pairs</option>
+<option value="next">Next picture after identical movement · 144 pairs</option>
+</select></label>
+<div id="bars" aria-live="polite"></div>
+<p id="clockNote"></p>
+<details><summary>Inspect a full-size pair</summary>
+<label>Motion before the event<select id="event"></select></label>
+<div class="table"><table><thead><tr><th>Trial</th><th>Decision</th><th>At arrival</th><th>Wrong frames from arrival</th></tr></thead><tbody id="timeline"></tbody></table></div>
+<p>Frame numbers start at zero. The drops and accelerations share a scene and target. Both processing routes produced the same phase labels.</p>
+</details>
+<div class="rule"></div>
+<h2>Sharpness and motion <small>· 1080p output</small></h2>
+<div class="controls">
+<label>Source and travel in output pixels per frame<select id="pan"></select></label>
+<label>Host replay<select id="route"><option value="gpu">GPU</option><option value="worker">Integer worker</option></select></label>
+</div>
+<div class="table" tabindex="0" role="region" aria-label="Pan measurements"><table>
+<thead><tr><th>Renderer</th><th>Image</th><th>Adjacent</th><th>4-frame</th><th>Fine</th><th>Contrast</th><th>Residual</th></tr></thead>
+<tbody id="motion"></tbody></table></div>
+<p>Lower error is better. Contrast measures detail aligned with the target, where 1 is ideal. Residual measures texture unrelated to that detail.</p>
+<p id="change" aria-live="polite"></p>
+<details><summary>Component checks and smooth regions</summary>
+<div id="notes"></div>
+<p>Clock only includes the registration changes. Display only replaces Kestrel’s learned projection. The smooth-region tests use a mask from the target and measure 3 × 3 repetition separately.</p>
+</details>
+<p class="caption">Laptop Vulkan replays. The integer worker simulates the NPU route. All comparisons use camera jitter and history. These runs do not measure handheld speed.</p>
+</main>
+<script type="application/json" id="observations">{{MEASUREMENTS}}</script>
+<script>
+"use strict";
+const byId = key => document.getElementById(key);
+const data = JSON.parse(byId("observations").textContent);
+const labels = {full:"Lab 13 Full", balanced:"Balanced",lark:"Lark",kestrel:"Kestrel",merlin:"Merlin",clock:"Clock only",display:"Display only"};
+const style = {kestrel:"old",merlin:"new"};
+const trialNames = ["kestrel","merlin"];
+function elem(type,parent,text,cls) {
+  const node=document.createElement(type);
+  if (text!==undefined) node.textContent=text;
+  if (cls) node.className=cls;
+  parent.append(node);
+  return node;
+}
+function clocks(){
+  const key=byId("group").value, group=data.pairs[key], n=key==="full"?48:144;
+  const twin=key==="onset" || key==="next", twice=key==="second";
+  const titles=[twice?"Second skip":"Triple skip", twice?"No repeat":twin?"Matched twin":"Acceleration","Both right","Both kept"];
+  const bars=byId("bars");
+  bars.replaceChildren();
+  titles.forEach((title,i)=>{
+    const row=elem("div",bars,undefined,"row");
+    elem("span",row,title);
+    const lines=elem("div",row,undefined,"lines");
+    for(const name of trialNames){
+      const hits=group[name][i];
+      const line=elem("div",lines,undefined,"line "+style[name]);
+      line.setAttribute("aria-label",labels[name]+" "+hits+" of "+n);
+      const track=elem("div",line,undefined,"track");
+      elem("div",track,undefined,"bar").style.width=100*hits/n+"%";
+      elem("span",line,hits+" / "+n);
+    }
+  });
+  byId("clockNote").textContent=(key==="next"?"Scored one picture after movement begins. ":twin?"The two cameras submit identical pixels through this first movement. ":twice?"Scored three pictures after the first burst. ":"Scored on the first disputed picture. ")+
+    "Both kept means every decision on both paths stayed correct from that point through frame 31.";
+}
+function example(){
+  const item=data.events[Number(byId("event").value)], list=byId("timeline");
+  list.replaceChildren();
+  for (const name of trialNames){
+    item.arms[name].forEach(({arrival,misses},i)=>{
+      const row=elem("tr",list,undefined,style[name]);
+      [labels[name],i?"Speed":"Skip",misses.includes(arrival)?"Miss":"Hit",misses.length?misses.join(", "):"None"].forEach(x=>elem("td",row,x));
+    });
+  }
+}
+function delta(v,ref){
+  if (!ref) return "n/a";
+  const d=100*(v/ref-1);
+  return Math.abs(d)<.005?"unchanged":(d<0?"−":"+")+Math.abs(d).toFixed(2)+"%";
+}
+function pan(){
+  const id=byId("pan").value, route=byId("route").value;
+  const values=data.views[route][id].values;
+  const table=byId("motion"), notes=byId("notes");
+  table.replaceChildren();
+  notes.replaceChildren();
+  for (const name of Object.keys(values)){
+    const row=elem("tr",table,undefined,style[name]);
+    elem("td",row,labels[name]);
+    values[name].forEach((value,i)=>elem("td",row,value.toFixed(i===4?4:3)));
+  }
+  byId("change").textContent="Merlin vs Kestrel · "+["image","adjacent","4-frame","fine","contrast","residual"].map((m,i)=>m+" "+delta(values.merlin[i],values.kestrel[i])).join(" · ");
+  const test=data.grain[id];
+  if(test) {
+    for (const name of trialNames){
+      const k=name+"_"+route,[avg,p95]=test.grid[k];
+      elem("p",notes,labels[name]+" · smooth error "+test.rms[k].toFixed(5)+" · grid "+avg.toFixed(5)+" · grid p95 "+p95.toFixed(5));
+    }
+  } else elem("p",notes,"No flat-region test for this pan. Select sheet 4 at 720p for those measurements.");
+}
+for(const [i,e] of data.events.entries()){
+  byId("event").add(new Option("Pair "+i+" · "+e.lead+" steps · "+e.size[1]+"p · "+(e.average?"average":"sharp")+" · frame "+e.arms.merlin[0].arrival,i));
+}
+const highlights=["4","22","51","sharp-6","average-6","sharp-9","average-9","50","52","53","13","31"];
+for(const id of [...highlights,...Object.keys(data.views.gpu).filter(k=>!highlights.includes(k))]){
+  byId("pan").add(new Option(data.views.gpu[id].label,id));
+}
+byId("event").value="28";
+byId("group").onchange=clocks;
+byId("event").onchange=example;
+byId("pan").onchange=pan;
+byId("route").onchange=pan;
+clocks();example();pan();
+</script>
+</body>
+</html>
