@@ -115,7 +115,7 @@ struct Commands : Resources {
                 if (k >= 48)
                     img[n].sampler = samplers[k - 48];
                 else {
-                    require(table[k], string(name) + " is missing slot " + std::to_string(k));
+                    if (!table[k]) throw std::runtime_error(string(name) + " is missing slot " + std::to_string(k));
                     img[n].imageView = table[k]->view;
                     img[n].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
                     for (unsigned t = 0; t < k && k >= 32; ++t)
