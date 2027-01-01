@@ -1,5 +1,53 @@
 # Compare ZeroSR reconstruction under motion
 
+## Kestrel native trial
+
+[Measurements, source, build and replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/d8728021b33c8f45425d4552265eb92a37748969/integration/droiddeck-dev/zerosr/measurements/KESTREL.md)
+are in `zerofg-neuron-plus` at `d8728021b33c8f45425d4552265eb92a37748969`.
+Put a complete checkout of that revision next to this repository.
+Use Python 3.11 or later with NumPy. For another location, use
+`--kit /path/to/zerofg-neuron-plus` and set `ZEROFG_KIT` for the tests.
+
+```sh
+python3 comparison/reconstruction/tide.py --kestrel --html kestrel.html
+python3 comparison/reconstruction/tide.py --kestrel --json
+python3 -m unittest discover -s comparison/reconstruction
+```
+
+Choose a fresh filename for the first command. Open the resulting
+file offline. All eight views use the checked measurements embedded
+in that file. No game images or training data are required.
+
+1. **Reconstruction.** Compare the sharp 720p pan in both directions.
+   Kestrel exceeds Balanced's target-aligned contrast by 8.1–8.8%
+   across nine sheets on software Vulkan. It also reduces image, adjacent,
+   four-frame and fine-detail error against Lark on both routes.
+   Use the network-off row to isolate the learned contribution.
+   Reverse 702p improves overall. Check individual losses under **Scale sweep**.
+2. **Single vs jitter.** The centred control has no projection offset
+   and uses no history. Kestrel leaves that path unchanged. It trails
+   Lab 13 Full on sharp 720p. The assisted runs also include a control
+   that gives Full the right phase on every picture.
+3. **Scale sweep.** Check neighbouring render sizes and both
+   footprints. A group average can hide a weak direction.
+4. **Skip recovery.** The camera advances four steps with either
+   clock. The sampler advances four ticks on a genuine three-frame
+   loss and one tick on the matched speed change. Inspect the
+   first vote and whether both clocks stay correct. Some short
+   histories cannot distinguish the two explanations yet.
+5. **Game and worker.** Compare recorded camera motion, smooth-area
+   grain, worker availability and a resize during a pan. Reply timing
+   is scripted. The integer path uses a host model of the worker.
+6. **Regressions.** Check the eighth-pixel speeds, sharp contrast,
+   averaged-input stability and newly lost votes before recommending
+   a trial for a device.
+7. **Vulkan replay.** Compare software with laptop hardware. On the
+   48 held-out pairs the laptop recognises 32 triples on arrival,
+   versus 7 for Lark. Both drivers still have two clips ending wrong.
+8. **Shader cost.** Compare the shared tally, phase and display passes.
+   Compiler statistics and sample counts leave mobile time and power
+   open. Keep this experiment opt-in.
+
 ## Lark native trial
 
 [Lark measurements, source and replay](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/281064e238bd3cf02ef5082028ff070d92efe829/integration/droiddeck-dev/zerosr/measurements/LARK.md)

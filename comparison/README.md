@@ -6,7 +6,7 @@ See the [native-render comparison](RESULTS.md) for the paired window experiment,
 
 Use aligned low-resolution, native and supersampled renders. [Arena setup](../tools/arena/README.md) · [Experiment guide](../docs/comparing-networks.md)
 
-[Reconstruction under motion](reconstruction/README.md) compares Lark with Wren, Smooth, Balanced, Lab 13 Full and earlier trials. Reverse the sharp pan and switch between two skips, three skips and their matching camera accelerations.
+[Reconstruction under motion](reconstruction/README.md) compares Kestrel with Lark, Balanced and Lab 13 Full. Separate the learned detail from the history filter, check both directions and compare genuine triple skips with matched acceleration on two Vulkan drivers.
 
 ## ZeroSRCell export
 

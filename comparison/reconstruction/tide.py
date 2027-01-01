@@ -108,9 +108,14 @@ def collect(
     finch=False,
     wren=False,
     lark=False,
+    kestrel=False,
 ):
-    if sum((swell, surf, wake, reef, cove, finch, wren, lark)) > 1:
+    if sum((swell, surf, wake, reef, cove, finch, wren, lark, kestrel)) > 1:
         raise ValueError("choose one comparison")
+    if kestrel:
+        import kestrel_report
+
+        return kestrel_report.collect(kit, by_arrival)
     name = (
         "lark"
         if lark
@@ -340,7 +345,10 @@ def collect(
 
 
 def save(path, report):
-    template = TEMPLATE.read_text(encoding="utf-8")
+    path_in = TEMPLATE
+    if report.get("format") == "kestrel-v1":
+        path_in = TEMPLATE.with_name("kestrel.html")
+    template = path_in.read_text(encoding="utf-8")
     if template.count("@DATA@") != 1:
         raise ValueError("invalid report template")
     data = json.dumps(report, allow_nan=False, separators=(",", ":")).replace(
@@ -361,6 +369,11 @@ def main():
     p.add_argument("--html", type=Path, help="new self-contained report")
     p.add_argument("--json", action="store_true")
     choices = p.add_mutually_exclusive_group()
+    choices.add_argument(
+        "--kestrel",
+        action="store_true",
+        help="compare Kestrel with Lark, Balanced and Full on moving detail and recovery",
+    )
     choices.add_argument(
         "--lark",
         action="store_true",
@@ -412,6 +425,7 @@ def main():
         finch=args.finch,
         wren=args.wren,
         lark=args.lark,
+        kestrel=args.kestrel,
     )
     if args.html:
         save(args.html, result)
@@ -428,6 +442,10 @@ def main():
                     "texture residual",
                     {k: round(v, 5) for k, v in view["residual"].items()},
                 )
+    if args.kestrel:
+        import kestrel_report
+
+        kestrel_report.report(result)
     for group, values in result["groups"].items():
         print(group, values)
     for group, values in result.get("discrimination", {}).items():

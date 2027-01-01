@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>ZeroSR · Kestrel comparison</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1016;--surface:#111923;--raised:#172231;--line:#2a3748;--ink:#edf4fe;--soft:#a9bacc;--live:#57e3c2;--base:#ffbf79;--ref:#8fbfff;--loss:#ff998a;--cool:#9da8fd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1240px,95%);margin:0 auto;padding:26px 0 48px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,35px);letter-spacing:-.03em;line-height:1.18}h2{font-size:20px;letter-spacing:-.015em}h3{font-size:16px}p,.note,small{color:var(--soft)}p{max-width:94ch}header,.row,nav,.choices,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}header>div{min-width:0}.kicker,.badge{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.12em;color:var(--live);text-transform:uppercase;margin-bottom:6px}
+.badge{border:1px solid var(--line);padding:5px 10px;border-radius:5px;letter-spacing:.04em;color:var(--soft)}header p{margin-top:8px}nav{margin:23px 0 20px;border-bottom:1px solid var(--line);gap:5px}
+button,select{font:inherit;line-height:1.35;min-height:40px;max-width:100%;background:var(--raised);color:var(--ink);border:1px solid var(--line);padding:8px 12px;border-radius:6px;cursor:pointer}select{min-width:90px;text-overflow:ellipsis}button:hover,select:hover{border-color:var(--live)}nav button{border:0;border-radius:0;background:transparent;border-bottom:3px solid transparent;color:var(--soft);font-weight:600;padding:10px 13px}nav button[aria-pressed=true]{border-color:var(--live);color:var(--ink)}
+:focus-visible{outline:3px solid var(--ref);outline-offset:2px}label{font-size:13px;color:var(--soft);display:grid;gap:4px;max-width:100%;min-width:0}label select{font-size:15px}.choices{align-items:flex-end;margin:15px 0 9px}.choices label:first-child{flex:1 1 285px}.choices label:not(:first-child){flex:0 1 auto}.choices button{margin-left:auto}
+.block{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:13px;min-width:0}.block>*{min-width:0}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin-top:18px}.metric{padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:9px}.metric b{display:block;letter-spacing:-.02em;font-size:25px}.metric div{font-size:13px}.good,.kestrel{color:var(--live)}.bad{color:var(--loss)}.lark{color:var(--base)}.balanced{color:var(--ref)}.full{color:var(--cool)}.legend{font-size:14px;gap:17px}.legend span::before{content:"";display:inline-block;width:15px;height:3px;margin:0 6px 4px 0;background:currentColor}
+.scroll{overflow-x:auto;max-width:100%}table{font-size:14px;width:100%;border-collapse:separate;border-spacing:0;text-align:right;white-space:nowrap}td,th{padding:8px 11px;border-bottom:1px solid var(--line)}th{font-weight:560}thead th{font-weight:500;color:var(--soft);font-size:13px}tr:last-child td,tr:last-child th{border-bottom:0}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;padding-left:4px}tbody tr:hover>*,tr.highlight>*{background:var(--raised)}.note{font-size:14px}details{margin-top:16px;padding:13px 0 0;border-top:1px solid var(--line)}summary{color:var(--ref);cursor:pointer}.plot{display:block;min-width:640px;width:100%;height:auto}.plot text{font-family:system-ui,sans-serif;fill:var(--soft);font-size:13px}
+.clock{border-spacing:2px;font:14px/1.5 ui-monospace,monospace}.clock td,.clock th{text-align:center;border:none;padding:5px 4px;min-width:23px}.clock td{background:var(--raised);border-radius:3px}.clock td.bad{background:#582c31;color:#ffe0d7}.clock .start{box-shadow:inset 0 0 0 2px var(--ref)}.clock th:first-child{text-align:left}.clock thead th{font-size:12px}.foot{margin-top:25px;font-size:13px}code{overflow-wrap:anywhere}
+@media(max-width:630px){main{width:93%;padding-top:16px}.block{padding:12px}.metrics{grid-template-columns:1fr 1fr}.metric{padding:10px}.metric b{font-size:21px}.choices{gap:8px}.choices label:not(:first-child){flex:1 1 130px}nav{margin-top:14px;gap:1px}nav button{font-size:14px;padding:8px}th,td{padding:7px 9px}h2{font-size:18px}.choices button{margin-left:0}}
+</style>
+<main>
+<header>
+<div><div class="kicker">ZeroSR / Reconstruction</div>
+<h1>Kestrel and Lark</h1>
+<p>Host replays at 1080p. GPU and integer name the rendering paths. Four-phase runs use 20% sharpening.</p></div>
+<div class="badge">Experimental · Offline</div>
+</header>
+<nav aria-label="Comparison" id="tabs"></nav>
+<section id="page" aria-label="Selected comparison"></section>
+<p class="foot">The integer path uses a reference worker. The measurements do not establish handheld performance, energy use or a change of default. All data is in this file.</p>
+</main>
+<script>
+"use strict";
+const data=@DATA@;
+const byId=id=>document.getElementById(id);
+const page=byId("page");
+const pair=["lark","kestrel"], main=["full","balanced",...pair];
+const names={full:"Lab 13 Full",full_matched:"Full · R8 filter",exact_full:"Full · known phase",balanced:"Balanced",lark:"Lark",kestrel:"Kestrel","no-network":"New head off","no-retention":"Retention change off"};
+const colors={full:"#9da8fd",balanced:"#8fbfff",lark:"#ffbf79",kestrel:"#57e3c2"};
+const measures=["Image","Adjacent","Four apart","Fine error","Contrast","Residual"];
+const fmt=(n,d=4)=>n==null?"—":n.toFixed(d);
+const rate=(n,b)=>b?100*(n/b-1):null;
+const signed=n=>n==null?"—":((n>0?"+":"")+fmt(n,2)+"%").replace("-0.00%","0.00%");
+const state={vkPan:"",vkEvent:"",vkSubset:"challenge",vkCase:"",singleHeight:"720",panel:"pans",against:"lark",lossMetric:"any",individual:"",route:"gpu",tab:"detail",view:Object.keys(data.motion.gpu)[0],metric:"4",direction:"forward",sampling:"sharp",height:720,scope:"pooled",bank:"pan",cohort:"challenge",event:"triple",case:"",loss:"3",prefix:"all",group:"fresh",filter:"all",patch:"",game:"",reply:"",delivery:"ready"};
+function node(tag,text,cls){
+ const a=document.createElement(tag);
+ if(text!=null)a.textContent=text;
+ if(cls)a.className=cls;
+ return a;
+}
+const heading=(s,n=2)=>node("h"+n,s);
+const note=s=>node("p",s,"note");
+function box(parent,cls,...children){
+ const b=node("div",null,cls);
+ b.append(...children);
+ parent.append(b);
+ return b;
+}
+const block=(title,...rest)=>box(page,"block",heading(title),...rest);
+function table(parent,head,rows){
+ const wrap=box(parent,"scroll");
+ const t=node("table"),tr=t.createTHead().insertRow();
+ for(const s of head)tr.append(node("th",s));
+ const body=t.createTBody();
+ for(const r of rows){
+  const line=body.insertRow();
+  if(r.emphasis)line.className="highlight";
+  r.forEach((v,i)=>{
+   const cell=node(i?"td":"th");
+   if(!i)cell.scope="row";
+   if(v instanceof Node)cell.append(v);else cell.textContent=v;
+   line.append(cell);
+  });
+ }
+ wrap.append(t);
+ return wrap;
+}
+function select(parent,title,key,list){
+ const label=node("label",title);
+ const control=node("select");control.id=key;
+ for(const v of list){
+  const [id,s]=Array.isArray(v)?v:[v,v];
+  control.add(new Option(s,id));
+ }
+ control.value=String(state[key]);
+ if(control.selectedIndex===-1&&list.length){control.selectedIndex=0;state[key]=control.value}
+ control.disabled=!list.length;
+ label.append(control);parent.append(label);
+ control.onchange=()=>{
+  state[key]=control.value;
+  refresh(key);
+ };
+ return control;
+}
+function button(parent,name,action){
+ const b=node("button",name);b.type="button";b.onclick=action;parent.append(b);return b;
+}
+const label=k=>node("span",names[k]||k,k);
+function route(parent){
+ select(parent,"Rendering path","route",[["gpu","GPU"],["worker","Integer"]]);
+}
+function metric(parent,desc,value,sub,cls){
+ box(parent,"metric",node("div",desc),node("b",value,cls),node("small",sub));
+}
+function changes(v,base="lark"){
+ const row=box(page,"metrics");
+ const current=v.values.kestrel;
+ for(const i of [4,0,1,2,3,5]){
+  const ref=i===4?"balanced":base;
+  const pct=rate(i===5?v.residual.kestrel:current[i],i===5?v.residual[ref]:v.values[ref][i]);
+  const gain=i===4?pct:-pct;
+  metric(row,measures[i],signed(pct),"vs "+names[ref],Math.abs(gain)<.005?"":gain>0?"good":"bad");
+ }
+}
+function values(parent,v){
+ const rows=Object.entries(v.values).map(([id,nums])=>[label(id),...nums.map(z=>fmt(z,5)),fmt(v.residual[id],5)]);
+ table(parent,["Method",...measures],rows);
+ parent.append(note("Smaller errors are better. Contrast is fine detail aligned with the target, where 1 is an exact match. Residual measures unaligned texture. The five-axis frontier uses the four errors and distance from contrast 1."));
+ parent.append(node("div","On the frontier · "+v.frontier.map(k=>names[k]).join(" / ")));
+}
+function plot(parent,records,models,description){
+ const w=980,h=245,x0=95,x1=932,y0=26,y1=202;
+ const numbers=records.flatMap(r=>models.map(m=>r[m])).filter(Number.isFinite);
+ const low=Math.min(...numbers),high=Math.max(...numbers);
+ const pad=Math.max((high-low)*.14,1e-5),lo=low-pad,hi=high+pad;
+ const x=i=>x0+(x1-x0)*i/(records.length-1),y=z=>y1-(y1-y0)*(z-lo)/(hi-lo);
+ const legend=box(parent,"legend");models.forEach(k=>legend.append(label(k)));
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.classList.add("plot");svg.setAttribute("viewBox","0 0 "+w+" "+h);
+ svg.setAttribute("role","img");svg.setAttribute("aria-label",description);
+ function add(tag,attrs,text){
+  const e=document.createElementNS(svg.namespaceURI,tag);
+  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+  if(text!=null)e.textContent=text;
+  svg.append(e);return e;
+ }
+ for(let i=0;i<5;i++){
+  const a=lo+(hi-lo)*i/4;
+  add("line",{x1:x0,x2:x1,y1:y(a),y2:y(a),stroke:"#2a3748"});
+  add("text",{x:x0-12,y:y(a)+4,"text-anchor":"end"},fmt(a,4));
+ }
+ records.forEach((r,i)=>{
+  if(r.chosen)add("rect",{x:x(i)-14,width:28,y:y0,height:y1-y0,fill:"#8fbfff",opacity:.12});
+  add("text",{x:x(i),y:y1+24,"text-anchor":"middle"},r.title);
+ });
+ for(const k of models){
+  const series=records.map((r,i)=>[r[k],i]).filter(p=>Number.isFinite(p[0]));
+  add("polyline",{points:series.map(([z,i])=>x(i)+","+y(z)).join(" "),fill:"none",stroke:colors[k],"stroke-dasharray":k==="lark"?"5 3":"none","stroke-width":2.2});
+  for(const [z,i] of series){
+   const point=add("circle",{cx:x(i),cy:y(z),r:records[i].chosen?5:3.1,fill:colors[k]});
+   const title=document.createElementNS(svg.namespaceURI,"title");title.textContent=records[i].title+" · "+names[k]+" "+fmt(z,6);point.append(title);
+  }
+ }
+ box(parent,"scroll",svg);
+}
+function detail(){
+ const controls=box(page,"choices"),all=data.motion[state.route];
+ select(controls,"Motion","view",Object.keys(all));route(controls);
+ const v=all[state.view];
+ if(v.arrivals)select(controls,"Plot by arrival","metric",measures.slice(0,5).map((x,i)=>[i,x]));
+ changes(v);
+ const b=block("Reconstruction at 1080p");
+ values(b,v);
+ if(v.arrivals){
+  b.append(note("The two controls disable just the new network head or just the history adjustment. Both keep Kestrel’s motion estimator and phase logic."));
+  const i=Number(state.metric);
+  const title=measures[i]+" by arrival";
+  const p=block(title,note("A point belongs to the later frame of a difference. Earlier arrivals have no comparable value."));
+  const series=v.arrivals.lark.map((_,j)=>({title:String(j+20),...Object.fromEntries(main.map(k=>[k,v.arrivals[k][j][i]]))}));
+  plot(p,series,main,title);
+  const detail=node("details");detail.append(node("summary","Arrival values"));
+  table(detail,["Arrival",...main.map(k=>names[k])],series.map(r=>[r.title,...main.map(k=>fmt(r[k],6))]));p.append(detail);
+ }
+ if(v.grain){
+  const g=block("Grain on smooth surfaces",note("The masks come from the reference image. The grid check measures a repeating three-pixel pattern. Smaller is better."));
+  table(g,["Method","Smooth RMS","Grid RMS","Grid p95"],pair.map(k=>[label(k),...v.grain[k].map(x=>fmt(x,6))]));
+ }
+}
+const number=(v,k,i)=>i===5?v.residual[k]:v.values[k][i];
+function spatial(){
+ const row=box(page,"choices");
+ select(row,"Pan direction","direction",["forward","reverse"]);
+ select(row,"Input","sampling",["sharp","averaged"]);
+ select(row,"Input height","singleHeight",["702","720","738"]);
+ route(row);
+ const x=data.spatial[state.route].find(r=>r.averaged===(state.sampling==="averaged")&&r.reverse===(state.direction==="reverse")&&String(r.size[1])===state.singleHeight);
+ const a=block("Single frame · "+x.size.join(" × "),note("No camera jitter or frame history. The original Lab 13 Full spatial filter ignores the sharpening slider. The second row runs Full through the R8 filter with sharpening set to zero. A separate replay verifies each control. Balanced, Lark and Kestrel have identical output on this path."));
+ values(a,x.single);
+ const b=block("Four phases · same target",note("The renderer shifts the samples, uses frame history and applies 20% sharpening to every method. These results use the same 192 patches, trajectory and reference pictures as the single frames above."));
+ b.append(note("Full · known phase gives Lab 13 the correct camera phase at every arrival. "+(x.clock_changes.length?"The original chose a different phase at arrivals "+x.clock_changes.join(", ")+".":"The original chose every phase correctly. Both Full pictures match.")));
+ values(b,x.jitter);
+ const c=block("Kestrel compared with Lab 13 Full",note("Changes within each mode. Negative error changes are better. Positive contrast changes indicate more aligned detail when both values are below 1."));
+ const rows=[[x.single,"full","Single · original"],[x.single,"full_matched","Single · R8 filter"],[x.jitter,"full","Four phases"],[x.jitter,"exact_full","Four · known phase"]].map(([v,key,name])=>{
+  const vector=n=>[...v.values[n],v.residual[n]];
+  const ref=vector(key);
+  return [name,...vector("kestrel").map((q,i)=>signed(rate(q,ref[i])))];
+ });
+ table(c,["Baseline",...measures],rows);
+}
+function scales(){
+ const c=box(page,"choices");
+ select(c,"Pan direction","direction",["forward","reverse"]);
+ select(c,"Input","sampling",["sharp","averaged"]);
+ select(c,"Measure","metric",measures.map((n,i)=>[i,n]));
+ route(c);
+ const i=Number(state.metric);
+ const rows=data.scales[state.route].filter(r=>r.averaged===(state.sampling==="averaged")&&r.reverse===(state.direction==="reverse"));
+ const x=rows.find(r=>r.size[1]===Number(state.height));
+ const b=block(measures[i]+" by render height",note("Same scene and motion throughout. Each point uses the actual integer width and height. The horizontal spacing follows the test order."));
+ const models=["balanced",...pair];
+ plot(b,rows.map(r=>({title:r.size[1],chosen:r===x,...Object.fromEntries(models.map(k=>[k,number(r.main,k,i)]))})),models,measures[i]+" over the 17 primary input heights");
+ const chosen=box(b,"choices");
+ select(chosen,"Input size","height",rows.map(r=>[r.size[1],r.size.join(" × ")+" · "+fmt(1080/r.size[1],4)+"×"]));
+ if(x.pooled)select(chosen,"Patches","scope",[["main","Primary sheet"],["pooled","All nine sheets"],...Object.keys(x.sheets).map(z=>[z,"Sheet "+z])]);
+ const v=x.pooled?(x.sheets[state.scope]||x[state.scope]):x.main;
+ values(b,v);
+ if(!x.pooled)b.append(note("The nine-sheet repeat and Full reference are available at 702p, 720p and 738p."));
+ const b2=block("Across the nine sheets",note("Pooled errors use all matched samples before taking square roots. The count shows the sheets where Kestrel improved on Lark. Exact ties are excluded."));
+ const rows2=rows.filter(r=>r.pooled).map(r=>{
+  let wins=0;
+  for(const s of Object.values(r.sheets)){
+   const cost=k=>i===4?Math.abs(1-number(s,k,i)):number(s,k,i);
+   if(cost("kestrel")<cost("lark"))wins++;
+  }
+  return [r.size[1]+"p",...main.map(k=>fmt(number(r.pooled,k,i),5)),wins+" / "+Object.keys(r.sheets).length];
+ });
+ table(b2,[measures[i],...main.map(k=>names[k]),"Improved"],rows2);
+ const omit=block("Does one sheet decide the result?",note("Each range comes from nine repeats, leaving out one sheet at a time. Negative values mean less error with Kestrel. Contrast uses distance from 1. These are sensitivity checks on the same patches."));
+ const extent=(r,key)=>{
+  const values=Object.entries(r.omissions).map(([s,o])=>[s,o[key][i]]);
+  if(values.some(([,v])=>v==null))return "—";
+  values.sort((a,b)=>a[1]-b[1]);
+  const [s,worst]=values[values.length-1];
+  return signed(values[0][1])+" to "+signed(worst)+(values[0][1]===worst?"":" · worst without "+s);
+ };
+ table(omit,[i===4?"Contrast error":measures[i],"vs Balanced","vs Lark"],rows.filter(r=>r.omissions).map(r=>[r.size[1]+"p",extent(r,"balanced"),extent(r,"lark")]));
+ const eights=data.eighths[state.route].filter(r=>r.averaged===(state.sampling==="averaged")&&((r.case%2===1)===(state.direction==="reverse")));
+ const b3=block("Eighth-pixel motion",note("These velocities return to a common sampling position after eight arrivals. The repeat error here uses eight frames of separation. The challenge changes trajectories and patch layouts on the same source bank."));
+ table(b3,[i===2?"Eight apart":measures[i],"Size","Step · x, y","Set",...main.map(k=>names[k])],eights.map(r=>[r.case,r.size.join(" × "),r.step.join(", "),r.new?"Challenge":"Development",...main.map(k=>fmt(number(r,k,i),5))]));
+}
+const eventName={ordinary:"Ordinary",one:"One skip",double:"Two skips",triple:"Three skips","one-speed":"2× speed","double-speed":"3× speed","mid-speed":"3.5× speed","triple-speed":"4× speed"};
+function eventTitle(k){return eventName[k]||k}
+function clock(parent,row){
+ const ticks=Array.from({length:25},(_,i)=>7+i);
+ const wrap=table(parent,["Arrival",...ticks],["expected",...pair].map(k=>[
+   label(k==="expected"?"Expected":k),...row[k].split("")
+ ]));
+ const t=wrap.firstChild;t.classList.add("clock");
+ for(const r of t.rows)r.cells[row.frame-6].classList.add("start");
+ for(let i=0;i<2;i++)for(let j=0;j<25;j++){
+  const cell=t.tBodies[0].rows[i+1].cells[j+1];
+  if(row[pair[i]][j]!==row.expected[j]){
+   cell.classList.add("bad");
+   cell.title="Incorrect phase at arrival "+ticks[j];
+  }
+ }
+}
+function scoreRows(rows){
+ return pair.map(k=>{
+  const correct=(r,j)=>r.expected[j]===r[k][j];
+  const after=r=>Array.from(r.expected).slice(r.frame-7).every((c,i)=>c===r[k][r.frame-7+i]);
+  const post=r=>Array.from(r.expected).filter((c,i)=>i>=r.frame-7&&c!==r[k][i]).length;
+  const fraction=f=>rows.filter(f).length+" / "+rows.length;
+  return [label(k),fraction(r=>correct(r,r.frame-7)),fraction(r=>correct(r,r.frame-6)),fraction(after),rows.reduce((n,r)=>n+post(r),0),rows.filter(r=>!correct(r,24)).length];
+ });
+}
+function summary(b,rows){
+ table(b,["Method","Right at onset","Right one later","Correct to end","Wrong votes from onset","Wrong at end"],scoreRows(rows));
+}
+function changedVotes(parent,sets){
+ const rows=sets.map(([name,key])=>{
+  const c=data.changes[key];
+  return [name,...["before","onset","later"].flatMap(j=>[c[j].fixed,c[j].new])];
+ });
+ table(parent,["Set","Before · fixed","Before · new","Onset · fixed","Onset · new","Later · fixed","Later · new"],rows);
+ parent.append(note("Fixed means Lark missed that exact vote and Kestrel got it right. New means only Kestrel missed it. A single clip can include both."));
+}
+function recovery(){
+ const c=box(page,"choices");
+ select(c,"Full-size event","bank",[["pan","Established pan"],["startup","Moving start"]]);
+ select(c,"Set","cohort",["challenge","development"]);
+ const options=Object.keys(eventName).filter(k=>state.bank==="startup"||!["ordinary","one","one-speed"].includes(k));
+ select(c,"Clock or speed","event",options.map(k=>[k,eventTitle(k)]));
+ const list=Object.values(data.starts).filter(r=>r.group===state.bank&&r.new===(state.cohort==="challenge")&&r.event===state.event);
+ const b=block("First arrival at 1080p",note("A genuine triple skip advances four ticks in one draw. The speed controls make the camera jump while the sampling clock advances by one. Both rendering paths produced identical phase votes."));
+ summary(b,list);
+ changedVotes(b,[[eventTitle(state.event),[state.bank,state.cohort,state.event].join(" ")]]);
+ const ambiguous=list.filter(r=>r.shared);
+ if(ambiguous.length){
+  const split=ambiguous.filter(r=>r.delay===1);
+  const known=list.filter(r=>r.delay!==null);
+  b.append(note(ambiguous.length+" of these runs share every input picture through onset with another clock. These runs count above. The next table scores the first picture that distinguishes the clocks in these controls. "+(list.length-known.length)+" remain tied through the next picture."));
+  const rate=(num,den)=>den?num+" / "+den:"—";
+  table(b,["Method","Right on distinct starts","Right after split","Right at first distinction","Correct from there"],pair.map(k=>{
+   const exact=(r,d)=>r[k][r.frame-7+d]===r.expected[r.frame-7+d];
+   return [label(k),
+    rate(list.filter(r=>!r.shared&&exact(r,0)).length,list.length-ambiguous.length),
+    rate(split.filter(r=>exact(r,1)).length,split.length),
+    rate(known.filter(r=>exact(r,r.delay)).length,known.length),
+    rate(known.filter(r=>r[k].slice(r.frame-7+r.delay)===r.expected.slice(r.frame-7+r.delay)).length,known.length)];
+  }));
+ }
+ const d=box(b,"choices");
+ select(d,"Inspect timeline","case",list.map(r=>{
+  const j=r.frame-7;
+  const status=r.shared?"identical prefix":r.kestrel[j]!==r.expected[j]?"miss at onset":r.lark[j]!==r.expected[j]?"onset recovered":"both right at onset";
+  return [r.index,"Case "+r.index+" · "+status];
+ }));
+ const chosen=list.find(r=>r.index===Number(state.case));
+ clock(b,chosen);
+ for(const contrast of chosen.matches){
+  b.append(heading("Same pictures through onset · "+eventTitle(contrast),3));
+  clock(b,data.starts[state.bank+" "+chosen.index+" "+contrast]);
+ }
+ b.append(note("The outline marks the first affected arrival. Warm cells show a wrong phase offset. The first seven input pictures precede the recorded votes."));
+ const p=block("Small patches · integer path",note("Each pair uses the same displacement for a real skip and a speed change. Joint recognition requires both first arrivals to be correct. Retained means no wrong vote in either clip from that point through the end."));
+ const ctrl=box(p,"choices");
+ select(ctrl,"Patch set","group",[["fresh","New patches"],["original","Original patches"]]);
+ select(ctrl,"Loss count","loss",[["3","Three skips"],["2","Two skips"]]);
+ select(ctrl,"Prefix","prefix",[["all","All pairs"],["clean","Clean Lark prefix"]]);
+ const scores=data.paired[state.group+"-"+state.loss][state.prefix];
+ table(p,["Method","Pairs","Skip correct","Speed correct","Joint","Retained","Earlier misses"],pair.map(k=>{
+  const s=scores[k];return [label(k),s.pairs,s.skip,s.speed,s.joint,s.retained,s.earlier_misses];
+ }));
+ const t=box(p,"choices");
+ select(t,"Filter patch timelines","filter",[["all","All pairs"],["miss","Unresolved"],["loss","Regressions"],["gain","Recovered"],["new","New errors anywhere"],["fixed","Fixed errors anywhere"],["set","Entire patch set"]]);
+ const correct=(r,k)=>r.expected[r.frame-7]===r[k][r.frame-7];
+ const loss=state.loss==="3"?"triple":"double";
+ const clips=Object.entries(data.patches).filter(([,r])=>{
+  if(r.cohort!==state.group)return false;
+  if(state.filter==="set")return true;
+  if(["new","fixed"].includes(state.filter)){
+   const [old,next]=state.filter==="new"?["lark","kestrel"]:["kestrel","lark"];
+   return Array.from(r.expected).some((target,i)=>r[old][i]===target&&r[next][i]!==target);
+  }
+  if(!r.partner||r.event!==loss||(state.prefix==="clean"&&!r.clean))return false;
+  const joint=k=>correct(r,k)&&correct(data.patches[r.partner],k);
+  const a=joint("lark"),z=joint("kestrel");
+  return state.filter==="all"||state.filter===(!a&&!z?"miss":a&&!z?"loss":!a&&z?"gain":"");
+ });
+ select(t,"Clip · zero-based index","patch",clips.map(([k,r])=>[k,k+" · "+eventTitle(r.event)]));
+ if(clips.length){
+  const r=data.patches[state.patch];
+  clock(p,r);
+  if(r.partner){
+   p.append(heading("Matched "+eventTitle(data.patches[r.partner].event)+" · "+r.partner,3));
+   clock(p,data.patches[r.partner]);
+  }
+ }else p.append(note("No clips match this filter."));
+ p.append(note("Unresolved, recovered and regressed refer to joint recognition at onset. The two “anywhere” filters and Entire patch set include unpaired stalls, repeated bursts and split releases across all loss counts and prefixes."));
+ const g=block("All disruption schedules",note("These totals include unpaired events. Misses count incorrect votes. The last column counts clips ending on a wrong phase."));
+ const lines=[];
+ for(const name of ["original","fresh"])for(const k of pair){
+   const r=data.groups[name][k];
+   lines.push([name,label(k),r.count,r.before,r.after,r.clean,r.last]);
+ }
+ table(g,["Set","Method","Clips","Misses before","Misses from onset","Correct to end","Wrong at end"],lines);
+ changedVotes(g,[["Original","original"],["New","fresh"]]);
+}
+function playback(){
+ const c=box(page,"choices");
+ const choices=[...data.games].sort((a,b)=>Number(Boolean(b.results.full.inspection))-Number(Boolean(a.results.full.inspection)));
+ select(c,"Recorded 720p source","game",choices.map(r=>[r.clip,r.game+" · "+r.clip+(r.results.full.inspection?" · inspected crop":"")]));
+ route(c);
+ const game=data.games.find(r=>r.clip===state.game);
+ const clip=k=>game.results[k==="full"?"full":k+"_"+state.route];
+ const b=block("Readback against the captured game",note("These four-phase comparisons have no high-resolution target. Lanczos 3 reads the output at each camera position. Lower next-sample error can coexist with visible noise or periodic texture."));
+ table(b,["Method","Next","Later cycle","Held","Current","Change","Contrast"],main.map(k=>[label(k),...["next","cycle","hold","current","change","contrast"].map(s=>fmt(clip(k).next[s],5))]));
+ if(clip("full").inspection){
+  const inspect=block("Inspected crop · "+(game.clip.includes("k_w1")?"Aircraft":"Sky"),note("The region was selected after examining the original pictures. These are eight-frame measurements on that same area, followed by two for the fifth picture alone."));
+  table(inspect,["Method","High pass","3 × 3 grid","Red − blue","Change","Fifth high pass","Fifth grid"],main.map(k=>[label(k),...clip(k).inspection.map(v=>fmt(v,5))]));
+ }
+ const group=block("Interior tiles",note("The source defines three overlapping groups. A dash means no eligible tiles. Texture strength alone cannot separate real detail from noise."));
+ const rows=[];
+ ["Quiet","Phase-sensitive","Flat"].forEach((s,i)=>{
+  for(const k of main){
+   const [n,...a]=clip(k).inside[i];
+   rows.push([s,label(k),n,...a.map(z=>n?fmt(Math.sqrt(z/n),5):"—")]);
+  }
+ });
+ table(group,["Group","Method","Tiles","High pass","Grid","Change","Red − blue","Cycle"],rows);
+ const drs=block("Resolution changes and delayed replies",note("Each 48-draw sequence visits three input sizes. The last twelve pictures measure recovery after landing. Matched packets, stale packet IDs and fully missing replies exercise the integer path."));
+ const d=box(drs,"choices");
+ select(d,"Reply policy","delivery",[["ready","Ready"],["mixed","Mixed with stale IDs"],["worker","No replies"],["gpu","GPU"]]);
+ const dr=[];
+ for(const example of data.switches){
+  const a=example[state.delivery];
+  dr.push([example.height+"p",example.reverse?"Reverse":"Forward",...a.kestrel.map((z,i)=>signed(rate(z,a.lark[i])))]);
+ }
+ table(drs,["Landing","Pan",...measures.slice(0,5)],dr);
+ const counts=["ready","stale","mixed","missing"].map(k=>{
+  const values=data.switches.flatMap(test=>pair.map(name=>test.used[name][k]));
+  return [k,...new Set(values)].join(" ");
+ });
+ drs.append(note("Changes are relative to Lark. Accepted packets per sequence · "+counts.join("   /   ")+". Each stale-only run reproduced all no-reply pictures. Each mixed run matched the same schedule with stale replies omitted."));
+ const fixed=block("Fixed-size reply interruptions",note("The source clock advances normally. Only the worker’s availability changes. Each value is relative to the same interruption with Lark."));
+ select(box(fixed,"choices"),"Motion","reply",Object.keys(data.misses));
+ table(fixed,["Availability",...measures],Object.entries(data.misses[state.reply]).map(([s,v])=>[s,...v.kestrel.map((z,i)=>signed(rate(z,v.lark[i])))]));
+}
+function driver(){
+ const v=data.driver, controls=box(page,"choices");
+ select(controls,"Source motion","vkPan",Object.keys(v.pans));
+ route(controls);
+ const take=v.pans[state.vkPan][state.route], d=v.device;
+ changes(take.other);
+ const on=block("Second Vulkan replay");
+ on.append(node("p",d.device+" · "+d.driver+" "+d.version+". Percent changes above use baselines from this driver. The integer option replays the same host worker packets on both drivers."));
+ values(on,take.other);
+ const base=block("Same source on software Vulkan");
+ values(base,take.base);
+ const match=take.phase[0]===take.phase[1];
+ base.append(node("p",match?"Kestrel chose the same phase on both drivers for every draw after lock.":"Kestrel chose a different phase on at least one draw. Check the effect on motion error."));
+ const events=block("Which driver caught the skip?");
+ const options=box(events,"choices");
+ select(options,"Matching event","vkEvent",Object.keys(v.events));
+ select(options,"Paths","vkSubset",[["challenge","Held out"],["dev","Development"],["all","All"]]);
+ const r=v.events[state.vkEvent];
+ const first=r.base.length===64?16:8;
+ const indexes=r.base.map((_,i)=>i).filter(i=>state.vkSubset==="all"||(state.vkSubset==="challenge")===(i>=first));
+ const rowsFor=key=>indexes.map(i=>r[key][i]);
+ const both=[...scoreRows(rowsFor("base")).map(row=>["Software",...row]),...scoreRows(rowsFor("other")).map(row=>["Laptop GPU",...row])];
+ table(events,["Vulkan","Method","Right at onset","Right one later","Correct to end","Wrong votes from onset","Wrong at end"],both);
+ events.append(node("p","The two rendering paths on each driver agree on phase. These comparisons measure image quality and phase decisions. Handset timing still needs a separate test."));
+ const check=block("Where the vote changed");
+ const onset=(r,k)=>r.expected[r.frame-7]===r[k][r.frame-7];
+ const lost=r=>onset(r,"lark")&&!onset(r,"kestrel");
+ const gained=r=>!onset(r,"lark")&&onset(r,"kestrel");
+ const namesWhere=(key,pred)=>indexes.filter(i=>pred(r[key][i])).join(", ")||"—";
+ table(check,["Vulkan","Recovered at onset","New miss at onset","New miss at end"],[["base","Software"],["other","Laptop GPU"]].map(([key,name])=>[
+  name,namesWhere(key,gained),namesWhere(key,lost),
+  namesWhere(key,row=>row.lark.at(-1)===row.expected.at(-1)&&row.kestrel.at(-1)!==row.expected.at(-1))
+ ]));
+ check.append(node("p","Numbers identify the original paths. Select a path to compare every phase vote. The highlighted column marks the first affected arrival."));
+ const titles=indexes.map(i=>{
+   const a=r.base[i],b=r.other[i];
+   const note=lost(a)||lost(b)?"new miss":gained(a)||gained(b)?"recovered":a.kestrel!==b.kestrel?"drivers differ":"same onset result";
+   return [String(i),"Path "+i+" · "+note];
+ });
+ select(box(check,"choices"),"Inspect path","vkCase",titles);
+ const i=Number(state.vkCase);
+ check.append(node("h3","Software Vulkan"));
+ clock(check,r.base[i]);
+ check.append(node("h3","Laptop GPU"));
+ clock(check,r.other[i]);
+}
+function cost(){
+ const b=block("Adreno 740 · offline compiler",note("Instruction counts apply to each program independently. The display runs at output resolution, and the phase and tally programs cover much smaller areas. Adding their counts does not predict latency."));
+ const labels={phase:"Phase",tally:"Tally",any:"Display",show_any:"Debug display"};
+ const lines=[];
+ for(const [stage,s] of Object.entries(labels))for(const name of pair){
+  const obj=data.stages[name][stage];
+  lines.push([s,label(name),...["Instruction Count","Registers used","Max Waves Per Core","STP Count","LDP Count"].map(k=>obj[k])]);
+ }
+ table(b,["Stage","Method","Instructions","Registers","Max waves","Stores","Loads"],lines);
+ const work=block("Sample calls",note("The instrumented replays must reproduce the uninstrumented phase and output. Counts describe logical reads in the instrumented searches. Driver scheduling, cache reuse and the other passes are outside the counter."));
+ const totals=[];
+ for(const [key,title] of [["patch","Small patches"],["full","Established pans"],["early","Moving starts"]]){
+  for(const name of pair){
+   const [frames,change,matches,flow,sites,window,fits,centered,still]=data.counts[key][name+"_worker"];
+   const phase=change+192*matches;
+   const tally=flow+8*sites+window+8*fits+12*centered+still;
+   totals.push([title,label(name),frames,fmt(phase/frames,2),fmt(tally/frames,2)]);
+  }
+ }
+ table(work,["Panel","Method","Frames","Phase reads / invocation","Shared tally reads / frame"],totals);
+ work.append(note("Per-invocation phase searches and the shared camera tally have different multiplicities. The counters exclude any uninstrumented work."));
+ const files=block("Reproduction",note("The trial is opt-in and native only. The charts are host measurements. Default selection still needs hardware, visual and pacing checks."));
+ for(const key of [...main,...Object.keys(names).filter(x=>x.startsWith("no-")),"worker"]){
+  files.append(heading(names[key]||"Integer reference worker",3),node("code",data.programs[key]));
+ }
+}
+// The detail cards pool samples. This view instead counts individual
+// disagreements, using the full precision comparisons in the JSON.
+function exceptions(){
+ const banks=data.cases[state.route],controls=box(page,"choices")
+ select(controls,"Test set","panel",[
+  ["pans","Pans and reversals"],["sweep","Input sizes"],["sheets","Nine sheets"],
+  ["challenge","Held velocities"],["development","Development velocities"]
+ ])
+ route(controls)
+ const rows=banks[state.panel]
+ const references=["lark","balanced",...(state.panel==="sweep"?[]:["full"])]
+ select(controls,"Compare with","against",references.map(id=>[id,names[id]]))
+ select(controls,"Show increases in","lossMetric",[
+  ["any","Any of the six"],["errors","Any motion error"],["0","Image error"],["1","Adjacent error"],
+  ["2","Repeat error"],["3","Fine error"],["4","Contrast distance"],["5","Residual"],["all","All cases"]
+ ])
+ if(!rows.length){block("No cases in this set");return}
+ const ref=state.against
+ const stats=rows.map(r=>r.against[ref])
+ const columns=["Image","Adjacent",["challenge","development"].includes(state.panel)?"Eight apart":"Four apart","Fine error","Contrast gap","Residual"]
+ const counters=box(page,"metrics")
+ for(let j=0;j<6;j++){
+  const count=stats.filter(s=>s.lost.includes(j)).length
+  metric(counters,columns[j],count+" / "+rows.length,"higher vs "+names[ref],count?"bad":"good")
+ }
+ const show=state.lossMetric
+ const indices=show==="any"||show==="all"?[0,1,2,3,4,5]:show==="errors"?[0,1,2,3]:[Number(show)]
+ const worst=d=>Math.max(...indices.map(k=>d.delta[k]??Infinity))
+ const items=rows.map((r,i)=>({name:r.name,i,...stats[i]})).filter(r=>show==="all"||r.lost.some(k=>indices.includes(k)))
+ items.sort((a,b)=>worst(b)-worst(a)||a.i-b.i)
+ const title=items.length+" of "+rows.length+" cases"+(show==="all"?"":" with increases")
+ const b=block(title,note("Each cell is Kestrel’s percentage change against "+names[ref]+". Lower is better. Contrast gap is the distance from target contrast 1. Cases are counted before rounding. The test sets overlap, so their totals should stay separate."))
+ const badge=(d,lost)=>{
+  if(d===null)return node("span","From zero","bad")
+  const tiny=lost||d!==0
+  const text=tiny&&Math.abs(d)<.005?(lost?"+<0.005%":"−<0.005%"):signed(d)
+  return node("span",text,lost?"bad":d<0?"good":"note")
+ }
+ const headings=["Motion in output pixels",...columns]
+ if(items.length){
+  table(b,headings,items.map(r=>[r.name,...r.delta.map((v,k)=>badge(v,r.lost.includes(k)))]))
+ }else b.append(note("All cases matched or improved on the selected measures."))
+ const raw=block("Absolute values",note("The table below shows aligned contrast itself and the five error values in their original units."))
+ const selectBox=box(raw,"choices")
+ select(selectBox,"Case","individual",(items.length?items:rows.map((r,i)=>({name:r.name,i}))).map(r=>[String(r.i),r.name]))
+ const values=rows[Number(state.individual)].values
+ table(raw,["Model",...columns.slice(0,4),"Contrast","Residual"],Object.entries(values).map(([k,v])=>[label(k),...v.map(n=>fmt(n,6))]))
+}
+
+const tabs={detail:["Reconstruction",detail],spatial:["Single vs jitter",spatial],scales:["Scale sweep",scales],recovery:["Skip recovery",recovery],playback:["Game and worker",playback],exceptions:["Regressions",exceptions],driver:["Vulkan replay",driver],cost:["Shader cost",cost]};
+function refresh(key){
+ const y=window.scrollY;
+ for(const b of byId("tabs").children)b.setAttribute("aria-pressed",String(b.id==="tab-"+state.tab));
+ page.replaceChildren();
+ tabs[state.tab][1]();
+ if(key){byId(key)?.focus({preventScroll:true});window.scrollTo(0,y)}
+}
+for(const [id,[title]] of Object.entries(tabs)){
+ const b=button(byId("tabs"),title,()=>{state.tab=id;refresh()});
+ b.id="tab-"+id;
+}
+refresh();
+</script>
+</html>
