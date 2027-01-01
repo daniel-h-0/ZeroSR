@@ -79,7 +79,7 @@ struct Engine : Spatial {
 
     void prepareHints(const mp::Record &r) {
         hasCameraHint = (r.flags & mp::camera) != 0;
-        float arr[mp::rows][mp::columns][4];
+        auto *arr = reinterpret_cast<float (*)[mp::columns][4]>(hints->map);
         for (int y = 0; y < mp::rows; ++y)
             for (int x = 0; x < mp::columns; ++x) {
                 const auto &v = r.grid[y][x];
@@ -89,7 +89,6 @@ struct Engine : Spatial {
                 p[0] = (r.flags & mp::local) ? v.dx / 16.f : p[2];
                 p[1] = (r.flags & mp::local) ? v.dy / 16.f : p[3];
             }
-        std::memcpy(hints->map, arr, sizeof(arr));
     }
     void search(Im current, unsigned i) {
         auto &now = pyr[i], &prev = pyr[i ^ 1];
