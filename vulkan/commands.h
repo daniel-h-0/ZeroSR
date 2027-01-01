@@ -74,7 +74,7 @@ struct Commands : Resources {
         CmdCopyImage(cb, a->image, VK_IMAGE_LAYOUT_GENERAL, b->image, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
         barrier();
     }
-    void dispatch(const string &name, uint32_t w, uint32_t h, std::initializer_list<std::pair<unsigned, Im>> set,
+    void dispatch(std::string_view name, uint32_t w, uint32_t h, std::initializer_list<std::pair<unsigned, Im>> set,
                   const Constants &params = Constants(), Buf data = nullptr) {
         auto &p = pipeline(name);
         VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
@@ -115,7 +115,7 @@ struct Commands : Resources {
                 if (k >= 48)
                     img[n].sampler = samplers[k - 48];
                 else {
-                    require(table[k], name + " is missing slot " + std::to_string(k));
+                    require(table[k], string(name) + " is missing slot " + std::to_string(k));
                     img[n].imageView = table[k]->view;
                     img[n].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
                     for (unsigned t = 0; t < k && k >= 32; ++t)
