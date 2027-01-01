@@ -2,8 +2,8 @@
 
 ## Merlin native trial
 
-[Build, replay and measurements](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/e402cb6e85e911a9f6456e446de5ce12b1b5284a/integration/droiddeck-dev/zerosr/measurements/MERLIN.md)
-are in `zerofg-neuron-plus` at `e402cb6e85e911a9f6456e446de5ce12b1b5284a`.
+[Build, replay and measurements](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/2a5b5c460c86a871d2de82557eecde1dde7d6aea/integration/droiddeck-dev/zerosr/measurements/MERLIN.md)
+are in `zerofg-neuron-plus` at `2a5b5c460c86a871d2de82557eecde1dde7d6aea`.
 Use a trusted checkout at that revision next to ZeroSR, Python 3.11 or
 later and NumPy. For a different location, supply `--kit` to the command
 and set `ZEROFG_KIT` for the tests.
@@ -25,6 +25,11 @@ digests. The report checks them before comparing routes.
   aligned contrast against Kestrel, with lower image and motion errors.
   Kestrel still has slightly more contrast on reverse 720p and at 738p.
   Compare the clock and display components in rows 4, 22 and 51.
+* **Original six pans.** Pooling sharp inputs, contrast still falls
+  4.8–5.0% short of Balanced, even though all four errors fall. Inspect
+  the horizontal (+1.25, 0) control on sheet 2. It loses about 20% of
+  aligned contrast against Balanced. The vertical half-pixel control
+  matches Kestrel exactly.
 * **True skips.** The camera follows the same path in both members of
   a pair. Only one actually loses three exposures. On full-size images,
   both are correct immediately in 40/48 pairs with Merlin and 29/48 with
