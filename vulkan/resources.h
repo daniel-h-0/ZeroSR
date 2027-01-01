@@ -151,8 +151,9 @@ struct Resources : Api {
             std::istringstream ss(line);
             string name, entry;
             require(bool(ss >> name >> entry), "malformed shader list");
-            require(!specs.count(name), "duplicate kernel");
-            auto &spec = specs[name];
+            auto [it, inserted] = specs.try_emplace(name);
+            require(inserted, "duplicate kernel");
+            auto &spec = it->second;
             spec.first = entry;
             for (unsigned slot; ss >> slot;) {
                 type(slot);

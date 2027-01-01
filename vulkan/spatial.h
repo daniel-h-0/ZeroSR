@@ -40,10 +40,11 @@ struct Spatial : Commands, Scale {
     void add(Im input, Im output, Im skip, unsigned act, const direct15::Layer &l,
              const std::vector<float> &bias) {
         unsigned i = input->layers * 4, o = output->layers * 4;
-        require(i >= unsigned(l.inputs) && o >= unsigned(l.outputs) && bias.size() == size_t(l.outputs),
+        require(i >= unsigned(l.inputs) && o >= unsigned(l.outputs) &&
+                    (bias.empty() || bias.size() == size_t(l.outputs)),
                 "unsupported layer");
         std::vector<float> data((1 + 9 * i) * o);
-        std::copy(bias.begin(), bias.end(), data.begin());
+        if (!bias.empty()) std::copy(bias.begin(), bias.end(), data.begin());
         for (int t = 0; t < 9; ++t)
             for (int c = 0; c < l.inputs; ++c)
                 std::copy_n(l.weights.data() + (t * l.inputs + c) * l.outputs, l.outputs,
@@ -123,7 +124,7 @@ struct Spatial : Commands, Scale {
                 auto &l = layers[i];
                 bool last = i + 1 == layers.size();
                 Im out = last ? image(w, h, fmt, side) : pair[i % 2];
-                add(prev, out, prev, !last, l, std::vector<float>(l.outputs));
+                add(prev, out, prev, !last, l, {});
                 prev = out;
             }
         } else {
