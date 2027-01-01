@@ -20,10 +20,10 @@ struct GridLayer {
 // vector per input channel and kernel position. The 3x3 head uses 12 lanes.
 inline std::vector<float> gridConstants(const GridLayer &layer) {
     const unsigned padded = (layer.outputs + 3) / 4 * 4;
-    auto data = layer.slopes;
-    const size_t start = data.size();
+    const size_t start = layer.slopes.size();
     const size_t rows = layer.weights.size() / layer.outputs;
-    data.resize(start + rows * padded);
+    std::vector<float> data(start + rows * padded);
+    std::copy(layer.slopes.begin(), layer.slopes.end(), data.begin());
     for (size_t t = 0; t < rows; ++t)
         std::copy_n(layer.weights.data() + t * layer.outputs, layer.outputs,
                     data.data() + start + t * padded);
