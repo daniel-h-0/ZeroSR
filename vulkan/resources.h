@@ -29,8 +29,8 @@ using Buf = Buffer *;
 struct Resources : Api {
     std::deque<Image> images;
     std::deque<Buffer> buffers;
-    std::map<string, Pipeline> pipelines;
-    std::map<string, std::pair<string, std::vector<unsigned>>> specs;
+    std::map<string, Pipeline, std::less<>> pipelines;
+    std::map<string, std::pair<string, std::vector<unsigned>>, std::less<>> specs;
     fs::path base;
     VkCommandPool commandPool{};
     VkCommandBuffer cb{};
@@ -207,11 +207,14 @@ struct Resources : Api {
         if (slot == 48 || slot == 49) return VK_DESCRIPTOR_TYPE_SAMPLER;
         throw std::runtime_error("unknown shader slot " + std::to_string(slot));
     }
-    Pipeline &pipeline(const string &key) {
-        auto &p = pipelines[key];
-        if (p.pipe) return p;
-        require(specs.count(key), "missing shader " + key);
-        auto &spec = specs.at(key);
+    Pipeline &pipeline(std::string_view key) {
+        auto it = pipelines.find(key);
+        if (it != pipelines.end() && it->second.pipe) return it->second;
+        const string ownedKey(key);
+        auto &p = pipelines[ownedKey];
+        auto specIt = specs.find(key);
+        require(specIt != specs.end(), "missing shader " + ownedKey);
+        auto &spec = specIt->second;
         p.tags = spec.second;
         std::vector<VkDescriptorSetLayoutBinding> bindings;
         for (auto slot : p.tags) bindings.push_back({slot, type(slot), 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
@@ -223,7 +226,7 @@ struct Resources : Api {
         cl.setLayoutCount = 1;
         cl.pSetLayouts = &p.layout;
         ZVK(CreatePipelineLayout(device, &cl, nullptr, &p.pl));
-        auto file = base / (key + ".spv");
+        auto file = base / (ownedKey + ".spv");
         auto size = fs::file_size(file);
         require(size && size % 4 == 0 && size < (64u << 20), "unexpected shader length");
         std::vector<uint32_t> code(size / 4);
@@ -245,9 +248,9 @@ struct Resources : Api {
         VkResult rc = CreateComputePipelines(device, pipelineCache, 1, &ci, nullptr, &p.pipe);
         auto elapsed =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
-        if (std::getenv("ZSR_COMPILE_TIMES")) std::fprintf(stderr, "create %s %.3f ms\n", key.c_str(), elapsed);
+        if (std::getenv("ZSR_COMPILE_TIMES")) std::fprintf(stderr, "create %s %.3f ms\n", ownedKey.c_str(), elapsed);
         DestroyShaderModule(device, m, nullptr);
-        result(rc, key.c_str());
+        result(rc, ownedKey.c_str());
         return p;
     }
 };
