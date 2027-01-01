@@ -19,6 +19,7 @@ struct Image {
 };
 struct Pipeline {
     std::vector<unsigned> tags;
+    std::vector<VkDescriptorType> descriptorTypes;
     VkDescriptorSetLayout layout{};
     VkPipelineLayout pl{};
     VkPipeline pipe{};
@@ -216,8 +217,13 @@ struct Resources : Api {
         require(specIt != specs.end(), "missing shader " + ownedKey);
         auto &spec = specIt->second;
         p.tags = spec.second;
+        p.descriptorTypes.clear();
         std::vector<VkDescriptorSetLayoutBinding> bindings;
-        for (auto slot : p.tags) bindings.push_back({slot, type(slot), 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
+        for (auto slot : p.tags) {
+            auto descriptorType = type(slot);
+            p.descriptorTypes.push_back(descriptorType);
+            bindings.push_back({slot, descriptorType, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
+        }
         VkDescriptorSetLayoutCreateInfo ds{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         ds.bindingCount = uint32_t(bindings.size());
         ds.pBindings = bindings.data();

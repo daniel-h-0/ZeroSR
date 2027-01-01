@@ -98,7 +98,7 @@ struct Commands : Resources {
             d.dstSet = ds;
             d.dstBinding = k;
             d.descriptorCount = 1;
-            d.descriptorType = type(k);
+            d.descriptorType = p.descriptorTypes[n];
             if (k == 26 || k == 18 || k == 39) {
                 require(data, "missing buffer");
                 buf[n] = {data->buffer, 0, data->size};
