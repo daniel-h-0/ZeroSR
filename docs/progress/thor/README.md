@@ -8,7 +8,7 @@
 * **Merlin's clock is cheap.** Put in front of the older R8 display it takes **3.44 ms**, 4.7 times less, and runs on both drivers. We call this combination `r8_merlin_clock`.
 * **It keeps the clock, not the detail.** It recognises three skipped pictures at once, as Merlin does. Merlin's extra contrast comes from the display network, which this combination leaves out.
 
-**`r8_merlin_clock`, the OpenGL fix and the HDR check below are in neither Zero 13 nor the published Neuron+ source yet.** This page records what the development code did on one device.
+**`r8_merlin_clock` and the HDR check below are not in Zero 13 or the published Neuron+ source yet; the OpenGL `VK_EXT_multi_draw` fix is in the Neuron+ source on `main`, not in Zero 13.** This page records what the development code did on one device.
 
 ## GPU time by method
 
