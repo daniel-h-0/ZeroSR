@@ -1,5 +1,7 @@
 # OpenMW reconstruction quality
 
+[**Merlin and jitter on a handheld GPU**](thor/README.md), 1–2 January 2027. Measured in replays and games on the device, not on the OpenMW crops below.
+
 [87 game cases with Grid](rc1/README.md) · [Historical image gallery](../gallery.md) · [Thor shared-motion replay](../../vulkan/SHARED_HISTORY.md#thor-diagonal-coverage-replay-20-december-2026)
 
 [**Grid and Grid Lite**](grid/README.md) · [Interactive comparison](https://github.com/daniel-h-0/ZeroSR/releases/download/grid-v1/ZeroSR-Grid.html) · [Vulkan replay kit](../../tools/grid/README.md)
