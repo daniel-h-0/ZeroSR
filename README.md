@@ -7,7 +7,9 @@ ZeroSR turns a small, aliased game picture into a large, steady one. For every r
 
 ![Diagram. The game, the GPU and the NPU are three lanes. The jitter layer in the game shifts each frame. On the GPU the compositor upscales it with a network from the NPU, accumulates frames and sharpens the result. Neuron+ on the NPU makes the frames between two results.](docs/figures/overview.svg)
 
-**[Compare fractional motion and skipped frames](comparison/reconstruction/README.md)** · Merlin retains more aligned detail than Balanced in both sharp 1.5× test pans. Compare reverse 702p, inspect each skip and acceleration pair, and check the remaining 738p and mobile cost concerns.
+**[Compare fractional motion and skipped frames](comparison/reconstruction/README.md)** · Merlin retains more aligned detail than Balanced in both sharp 1.5× test pans. Compare reverse 702p, inspect each skip and acceleration pair, and check the remaining 738p concern.
+
+**[Merlin on a handheld GPU](docs/progress/thor/README.md)** · On an Adreno 740 full Merlin takes 16.1 ms for one 720p → 1080p picture, too slow for play. Its skip detection with the older R8 display takes 3.4 ms and also runs on Qualcomm's own driver, but without Merlin's extra detail. Development code, not in Zero 13.
 
 ## Where each part lives
 

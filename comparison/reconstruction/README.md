@@ -44,6 +44,10 @@ digests. The report checks them before comparing routes.
   temporal reconstruction and does not qualify a hardware default or
   change single-frame scaling. The shared phase tally now uses 24
   registers instead of 16 in the offline Adreno 740 compiler model.
+* **On a handheld.** [Full Merlin took 16.1 ms](../../docs/progress/thor/README.md)
+  for a moving 720p → 1080p picture on an Adreno 740 with Turnip, and
+  its display shader failed on the stock driver. Its clock with the R8
+  display took 3.4 ms. That combination has no picture scores yet.
 
 ## Kestrel native trial
 
@@ -91,7 +95,9 @@ in that file. No game images or training data are required.
    versus 7 for Lark. Both drivers still have two clips ending wrong.
 8. **Shader cost.** Compare the shared tally, phase and display passes.
    Compiler statistics and sample counts leave mobile time and power
-   open. Keep this experiment opt-in.
+   open. A later [handheld replay](../../docs/progress/thor/README.md)
+   measured 14.9 ms at 720p on Turnip and a failed display shader on
+   the stock driver. Keep this experiment opt-in.
 
 ## Lark native trial
 

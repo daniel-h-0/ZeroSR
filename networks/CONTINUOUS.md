@@ -353,7 +353,9 @@ The final feature planes matched at all 11 sizes.
 See the [worker protocol and results](https://github.com/daniel-h-0/zerofg-neuron-plus/blob/main/integration/droiddeck-dev/zerosr/measurements/HTP.md#continuous-grid-lite-on-thor)
 for measured percentiles, test data and startup times. Timings exclude
 Vulkan reconstruction, frame generation and presentation. The v81
-graph passed offline compilation only.
+graph passed offline compilation only. A [short check in January](../docs/progress/thor/README.md#npu-upscaling)
+gave 2.01 ms for the same size in the installed package, and 2.23 ms for
+the shared-knot model at 1365 × 767 → 1920 × 1080.
 
 ### Thor continuous projection, 20 December 2026
 
